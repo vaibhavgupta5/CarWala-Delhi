@@ -24,7 +24,7 @@
 - **Mirrored halves.** Most vehicles are symmetrical, so one half is stored once and shown twice: `body_half_l` and `body_half_r` share a mesh, the second with a scale of -1 on x. Whatever is not symmetrical is in `body_mesh`.
 - Names on the vehicles are parodies. The shapes are modelled on real vehicles, whose names and trademarks belong to their owners.
 
-The licence for the models is in the [README](../README.md#licence).
+The models are under [CC BY 4.0](../models/LICENSE.txt): use them anywhere, commercial work included, and [give credit](../models/README.md).
 
 ## Vehicles you can drive
 

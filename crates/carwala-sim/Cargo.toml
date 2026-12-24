@@ -1,5 +1,6 @@
 [package]
 name = "carwala-sim"
+license = "MIT"
 version = "0.1.0"
 edition = "2024"
 description = "Carwala simulation core: vehicle physics on Rapier. Runs as WASM in the browser and natively on the future multiplayer server."

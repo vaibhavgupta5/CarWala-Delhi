@@ -1,5 +1,6 @@
 [package]
 name = "carwala-server"
+license = "MIT"
 version = "0.1.0"
 edition = "2024"
 description = "Carwala multiplayer server: accounts, coin ledger, rooms, leaderboards and ghosts over WebSocket."

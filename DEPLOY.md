@@ -290,7 +290,7 @@ In the order I would do them:
 - [ ] **Strangers and chat.** Quick play puts strangers in one room with open chat, and there is no report button or word filter. Private rooms only is the safe way to start.
 - [ ] **Open sign-up.** Anyone can create accounts with no limit on how many. Fine among friends; add a limit per address before sharing widely.
 - [ ] **Online voices.** If a voice clip fails to load, the line's text goes to Google Translate's free web voice, which has no public agreement behind it. Consider having that off by default.
-- [ ] **Licence.** The repository is public but has no licence file, so nobody knows what they may reuse.
+- [x] **Licence.** MIT for the code, CC BY 4.0 for the models. The voices, map data, music and fonts keep their own terms (see the README).
 
 ## What was tested here
 

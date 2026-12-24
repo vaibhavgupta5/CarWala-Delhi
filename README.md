@@ -204,9 +204,12 @@ Adding a car starts with its spec: see [scripts/cars/README.md](scripts/cars/REA
 
 ### Licence
 
-Carwala is meant to be open source, and the models are here for you to reuse. The formal licence file is still to be added; until it is, please open an issue before you publish something built on them.
+- **Code:** [MIT](LICENSE). Use it for anything, as long as you keep the copyright notice.
+- **3D models:** [CC BY 4.0](models/LICENSE.txt), for everything in `models/` and the game's packed copies (`public/cars`, `public/people.bin`, `public/traffic.bin`, `public/planes.bin`). Use them in any project, commercial ones too, and give credit:
 
-These parts have terms of their own:
+  > "Carwala models" by Vaibhav Gupta, https://github.com/vaibhavgupta5/CarWala-Delhi, CC BY 4.0
+
+These parts come from others and keep their own terms:
 
 | Part | Source | Terms |
 | --- | --- | --- |
@@ -215,7 +218,7 @@ These parts have terms of their own:
 | Sound effects | Freesound recordings, listed in [public/audio/CREDITS.md](public/audio/CREDITS.md) | CC0 |
 | Menu music | "The Last Laugh" by AberrantRealities, from Pixabay | Pixabay Content License: for use in the game, not as a separate track |
 | Fonts (`public/fonts`) | Barlow Condensed, Saira Stencil One, Noto Sans Devanagari | SIL Open Font License 1.1 |
-| Planes (`models/planes`) | Based on ["Jet airplane"](https://opengameart.org/content/jet-airplane) by weirdybeardyman, from OpenGameArt; reshaped and repainted. The airlines are fictional | CC0 (the original) |
+| Planes (`models/planes`) | Based on ["Jet airplane"](https://opengameart.org/content/jet-airplane) by weirdybeardyman, from OpenGameArt; reshaped and repainted. The airlines are fictional | CC0 for the original (`passenger-jet-original.glb`), CC BY 4.0 for the others |
 
 The landmark models stand on footprints taken from OpenStreetMap, so credit it when you reuse them.
 
