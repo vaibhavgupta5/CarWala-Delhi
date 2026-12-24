@@ -1,0 +1,4010 @@
+{
+ "animals/cow-grey": {
+  "file": "models/animals/cow-grey.glb",
+  "bytes": 210124,
+  "triangles": 2761,
+  "vertices": 2590,
+  "size": [
+   0.61,
+   1.72,
+   2.2
+  ],
+  "materials": [
+   "coat"
+  ],
+  "nodes": [
+   "cow-grey",
+   "cow",
+   "cow_mesh"
+  ],
+  "bones": 0
+ },
+ "animals/cow-patched": {
+  "file": "models/animals/cow-patched.glb",
+  "bytes": 273120,
+  "triangles": 2761,
+  "vertices": 2590,
+  "size": [
+   0.61,
+   1.72,
+   2.2
+  ],
+  "materials": [
+   "coat"
+  ],
+  "nodes": [
+   "cow-patched",
+   "cow",
+   "cow_mesh"
+  ],
+  "bones": 0
+ },
+ "animals/cow-zebu": {
+  "file": "models/animals/cow-zebu.glb",
+  "bytes": 213052,
+  "triangles": 2761,
+  "vertices": 2590,
+  "size": [
+   0.61,
+   1.72,
+   2.2
+  ],
+  "materials": [
+   "coat"
+  ],
+  "nodes": [
+   "cow-zebu",
+   "cow",
+   "cow_mesh"
+  ],
+  "bones": 0
+ },
+ "animals/dog-black": {
+  "file": "models/animals/dog-black.glb",
+  "bytes": 162796,
+  "triangles": 1578,
+  "vertices": 1571,
+  "size": [
+   0.19,
+   0.73,
+   0.84
+  ],
+  "materials": [
+   "coat"
+  ],
+  "nodes": [
+   "dog-black",
+   "dog",
+   "dog_mesh"
+  ],
+  "bones": 0
+ },
+ "animals/dog-indie": {
+  "file": "models/animals/dog-indie.glb",
+  "bytes": 149260,
+  "triangles": 1578,
+  "vertices": 1571,
+  "size": [
+   0.19,
+   0.73,
+   0.84
+  ],
+  "materials": [
+   "coat"
+  ],
+  "nodes": [
+   "dog-indie",
+   "dog",
+   "dog_mesh"
+  ],
+  "bones": 0
+ },
+ "animals/dog-patched": {
+  "file": "models/animals/dog-patched.glb",
+  "bytes": 197636,
+  "triangles": 1578,
+  "vertices": 1571,
+  "size": [
+   0.19,
+   0.73,
+   0.84
+  ],
+  "materials": [
+   "coat"
+  ],
+  "nodes": [
+   "dog-patched",
+   "dog",
+   "dog_mesh"
+  ],
+  "bones": 0
+ },
+ "landmarks/bara-gumbad": {
+  "file": "models/landmarks/bara-gumbad.glb",
+  "bytes": 583680,
+  "triangles": 4257,
+  "vertices": 6452,
+  "size": [
+   46.74,
+   26.46,
+   45.48
+  ],
+  "materials": [
+   "concrete",
+   "sandstonePave",
+   "marble",
+   "redstone"
+  ],
+  "nodes": [
+   "bara-gumbad",
+   "bara-gumbad_1",
+   "bara-gumbad_concrete",
+   "bara-gumbad_sandstonePave",
+   "bara-gumbad_marble",
+   "bara-gumbad_redstone"
+  ],
+  "bones": 0
+ },
+ "landmarks/city-gate": {
+  "file": "models/landmarks/city-gate.glb",
+  "bytes": 295724,
+  "triangles": 1242,
+  "vertices": 2226,
+  "size": [
+   19.03,
+   14.49,
+   14.92
+  ],
+  "materials": [
+   "concrete",
+   "marble",
+   "redstone"
+  ],
+  "nodes": [
+   "city-gate",
+   "city-gate_1",
+   "city-gate_concrete",
+   "city-gate_marble",
+   "city-gate_redstone"
+  ],
+  "bones": 0
+ },
+ "landmarks/firoz-shah-tomb": {
+  "file": "models/landmarks/firoz-shah-tomb.glb",
+  "bytes": 347748,
+  "triangles": 2098,
+  "vertices": 3396,
+  "size": [
+   15.6,
+   19.95,
+   15.6
+  ],
+  "materials": [
+   "concrete",
+   "marble",
+   "redstone"
+  ],
+  "nodes": [
+   "firoz-shah-tomb",
+   "firoz-shah-tomb_1",
+   "firoz-shah-tomb_concrete",
+   "firoz-shah-tomb_marble",
+   "firoz-shah-tomb_redstone"
+  ],
+  "bones": 0
+ },
+ "landmarks/gurdwara-bangla-sahib": {
+  "file": "models/landmarks/gurdwara-bangla-sahib.glb",
+  "bytes": 401264,
+  "triangles": 8638,
+  "vertices": 9334,
+  "size": [
+   39.22,
+   34.2,
+   45.8
+  ],
+  "materials": [
+   "steel",
+   "marble"
+  ],
+  "nodes": [
+   "gurdwara-bangla-sahib",
+   "gurdwara-bangla-sahib_1",
+   "gurdwara-bangla-sahib_mesh",
+   "gurdwara-bangla-sahib_marble"
+  ],
+  "bones": 0
+ },
+ "landmarks/gurdwara-sis-ganj": {
+  "file": "models/landmarks/gurdwara-sis-ganj.glb",
+  "bytes": 394356,
+  "triangles": 9354,
+  "vertices": 9314,
+  "size": [
+   78.49,
+   37.9,
+   37.87
+  ],
+  "materials": [
+   "steel",
+   "marble"
+  ],
+  "nodes": [
+   "gurdwara-sis-ganj",
+   "gurdwara-sis-ganj_1",
+   "gurdwara-sis-ganj_mesh",
+   "gurdwara-sis-ganj_marble"
+  ],
+  "bones": 0
+ },
+ "landmarks/hauz-khas-madrasa": {
+  "file": "models/landmarks/hauz-khas-madrasa.glb",
+  "bytes": 568968,
+  "triangles": 7540,
+  "vertices": 10313,
+  "size": [
+   114.36,
+   13.91,
+   95.48
+  ],
+  "materials": [
+   "concrete",
+   "marble"
+  ],
+  "nodes": [
+   "hauz-khas-madrasa",
+   "hauz-khas-madrasa_1",
+   "hauz-khas-madrasa_concrete",
+   "hauz-khas-madrasa_marble"
+  ],
+  "bones": 0
+ },
+ "landmarks/humayuns-tomb": {
+  "file": "models/landmarks/humayuns-tomb.glb",
+  "bytes": 898244,
+  "triangles": 11016,
+  "vertices": 15845,
+  "size": [
+   96.21,
+   47.47,
+   110.22
+  ],
+  "materials": [
+   "steel",
+   "sandstonePave",
+   "redstone",
+   "marble"
+  ],
+  "nodes": [
+   "humayuns-tomb",
+   "humayuns-tomb_1",
+   "humayuns-tomb_mesh",
+   "humayuns-tomb_sandstonePave",
+   "humayuns-tomb_redstone",
+   "humayuns-tomb_marble"
+  ],
+  "bones": 0
+ },
+ "landmarks/india-gate": {
+  "file": "models/landmarks/india-gate.glb",
+  "bytes": 142932,
+  "triangles": 684,
+  "vertices": 948,
+  "size": [
+   27.3,
+   42,
+   17.8
+  ],
+  "materials": [
+   "redstone",
+   "marble"
+  ],
+  "nodes": [
+   "india-gate",
+   "india-gate_1",
+   "india-gate_redstone",
+   "india-gate_marble"
+  ],
+  "bones": 0
+ },
+ "landmarks/india-gate-canopy": {
+  "file": "models/landmarks/india-gate-canopy.glb",
+  "bytes": 153772,
+  "triangles": 1106,
+  "vertices": 1156,
+  "size": [
+   16,
+   22.82,
+   16
+  ],
+  "materials": [
+   "redstone",
+   "marble"
+  ],
+  "nodes": [
+   "india-gate-canopy",
+   "india-gate-canopy_1",
+   "india-gate-canopy_redstone",
+   "india-gate-canopy_marble"
+  ],
+  "bones": 0
+ },
+ "landmarks/isa-khan-tomb": {
+  "file": "models/landmarks/isa-khan-tomb.glb",
+  "bytes": 600852,
+  "triangles": 6542,
+  "vertices": 9055,
+  "size": [
+   25.53,
+   21.33,
+   25.53
+  ],
+  "materials": [
+   "concrete",
+   "marble",
+   "redstone"
+  ],
+  "nodes": [
+   "isa-khan-tomb",
+   "isa-khan-tomb_1",
+   "isa-khan-tomb_concrete",
+   "isa-khan-tomb_marble",
+   "isa-khan-tomb_redstone"
+  ],
+  "bones": 0
+ },
+ "landmarks/jai-prakash-yantra": {
+  "file": "models/landmarks/jai-prakash-yantra.glb",
+  "bytes": 29820,
+  "triangles": 444,
+  "vertices": 439,
+  "size": [
+   9.85,
+   2.6,
+   9.85
+  ],
+  "materials": [
+   "tank",
+   "marble"
+  ],
+  "nodes": [
+   "jai-prakash-yantra",
+   "jai-prakash-yantra_1",
+   "jai-prakash-yantra_mesh",
+   "jai-prakash-yantra_marble"
+  ],
+  "bones": 0
+ },
+ "landmarks/jama-masjid": {
+  "file": "models/landmarks/jama-masjid.glb",
+  "bytes": 1536404,
+  "triangles": 22793,
+  "vertices": 29761,
+  "size": [
+   161.53,
+   53.02,
+   145.42
+  ],
+  "materials": [
+   "steel",
+   "redstone",
+   "sandstonePave",
+   "marble",
+   "dome",
+   "stripes",
+   "water"
+  ],
+  "nodes": [
+   "jama-masjid",
+   "jama-masjid_1",
+   "jama-masjid_mesh",
+   "jama-masjid_redstone",
+   "jama-masjid_sandstonePave",
+   "jama-masjid_marble",
+   "jama-masjid_dome",
+   "jama-masjid_stripes",
+   "jama-masjid_water"
+  ],
+  "bones": 0
+ },
+ "landmarks/lahori-gate": {
+  "file": "models/landmarks/lahori-gate.glb",
+  "bytes": 502192,
+  "triangles": 7003,
+  "vertices": 9154,
+  "size": [
+   49.32,
+   34.71,
+   21.65
+  ],
+  "materials": [
+   "steel",
+   "redstone",
+   "marble"
+  ],
+  "nodes": [
+   "lahori-gate",
+   "lahori-gate_1",
+   "lahori-gate_mesh",
+   "lahori-gate_redstone",
+   "lahori-gate_marble"
+  ],
+  "bones": 0
+ },
+ "landmarks/misra-yantra": {
+  "file": "models/landmarks/misra-yantra.glb",
+  "bytes": 25652,
+  "triangles": 220,
+  "vertices": 364,
+  "size": [
+   12.49,
+   7.85,
+   10.01
+  ],
+  "materials": [
+   "tank",
+   "tank_2",
+   "marble"
+  ],
+  "nodes": [
+   "misra-yantra",
+   "misra-yantra_1",
+   "misra-yantra_mesh",
+   "misra-yantra_marble"
+  ],
+  "bones": 0
+ },
+ "landmarks/muhammad-shah-tomb": {
+  "file": "models/landmarks/muhammad-shah-tomb.glb",
+  "bytes": 594936,
+  "triangles": 6446,
+  "vertices": 8923,
+  "size": [
+   23.79,
+   20.76,
+   23.79
+  ],
+  "materials": [
+   "concrete",
+   "marble",
+   "redstone"
+  ],
+  "nodes": [
+   "muhammad-shah-tomb",
+   "muhammad-shah-tomb_1",
+   "muhammad-shah-tomb_concrete",
+   "muhammad-shah-tomb_marble",
+   "muhammad-shah-tomb_redstone"
+  ],
+  "bones": 0
+ },
+ "landmarks/ram-yantra": {
+  "file": "models/landmarks/ram-yantra.glb",
+  "bytes": 45828,
+  "triangles": 656,
+  "vertices": 1107,
+  "size": [
+   17.32,
+   7.8,
+   17.32
+  ],
+  "materials": [
+   "tank",
+   "tank_2",
+   "marble"
+  ],
+  "nodes": [
+   "ram-yantra",
+   "ram-yantra_1",
+   "ram-yantra_mesh",
+   "ram-yantra_marble"
+  ],
+  "bones": 0
+ },
+ "landmarks/red-fort-wall": {
+  "file": "models/landmarks/red-fort-wall.glb",
+  "bytes": 158112,
+  "triangles": 928,
+  "vertices": 1285,
+  "size": [
+   70.18,
+   30.43,
+   22.18
+  ],
+  "materials": [
+   "steel",
+   "redstone",
+   "marble"
+  ],
+  "nodes": [
+   "red-fort-wall",
+   "red-fort-wall_1",
+   "red-fort-wall_mesh",
+   "red-fort-wall_redstone",
+   "red-fort-wall_marble"
+  ],
+  "bones": 0
+ },
+ "landmarks/sabz-burj": {
+  "file": "models/landmarks/sabz-burj.glb",
+  "bytes": 409812,
+  "triangles": 1786,
+  "vertices": 2477,
+  "size": [
+   15.7,
+   22.33,
+   15.7
+  ],
+  "materials": [
+   "redstone",
+   "sandstonePave",
+   "concrete",
+   "marble"
+  ],
+  "nodes": [
+   "sabz-burj",
+   "sabz-burj_1",
+   "sabz-burj_redstone",
+   "sabz-burj_sandstonePave",
+   "sabz-burj_concrete",
+   "sabz-burj_marble"
+  ],
+  "bones": 0
+ },
+ "landmarks/samrat-yantra": {
+  "file": "models/landmarks/samrat-yantra.glb",
+  "bytes": 31900,
+  "triangles": 332,
+  "vertices": 588,
+  "size": [
+   27.44,
+   21.8,
+   27.37
+  ],
+  "materials": [
+   "tank",
+   "tank_2",
+   "marble"
+  ],
+  "nodes": [
+   "samrat-yantra",
+   "samrat-yantra_1",
+   "samrat-yantra_mesh",
+   "samrat-yantra_marble"
+  ],
+  "bones": 0
+ },
+ "landmarks/shisha-gumbad": {
+  "file": "models/landmarks/shisha-gumbad.glb",
+  "bytes": 348168,
+  "triangles": 2130,
+  "vertices": 3404,
+  "size": [
+   16.2,
+   19.13,
+   16.2
+  ],
+  "materials": [
+   "concrete",
+   "marble",
+   "redstone"
+  ],
+  "nodes": [
+   "shisha-gumbad",
+   "shisha-gumbad_1",
+   "shisha-gumbad_concrete",
+   "shisha-gumbad_marble",
+   "shisha-gumbad_redstone"
+  ],
+  "bones": 0
+ },
+ "landmarks/sikandar-lodi-tomb": {
+  "file": "models/landmarks/sikandar-lodi-tomb.glb",
+  "bytes": 432348,
+  "triangles": 3182,
+  "vertices": 5347,
+  "size": [
+   22.83,
+   20.45,
+   22.83
+  ],
+  "materials": [
+   "concrete",
+   "marble",
+   "redstone"
+  ],
+  "nodes": [
+   "sikandar-lodi-tomb",
+   "sikandar-lodi-tomb_1",
+   "sikandar-lodi-tomb_concrete",
+   "sikandar-lodi-tomb_marble",
+   "sikandar-lodi-tomb_redstone"
+  ],
+  "bones": 0
+ },
+ "parts/gang-suv-kit": {
+  "file": "models/parts/gang-suv-kit.glb",
+  "bytes": 28480,
+  "triangles": 892,
+  "vertices": 876,
+  "size": [
+   1.99,
+   1.69,
+   3.45
+  ],
+  "materials": [
+   "steel",
+   "colour_101114",
+   "lamp"
+  ],
+  "nodes": [
+   "gang-suv-kit",
+   "kit",
+   "kit_mesh"
+  ],
+  "bones": 0
+ },
+ "parts/rim-five-spoke": {
+  "file": "models/parts/rim-five-spoke.glb",
+  "bytes": 137560,
+  "triangles": 4260,
+  "vertices": 2907,
+  "size": [
+   0.22,
+   0.64,
+   0.64
+  ],
+  "materials": [
+   "metal",
+   "hub",
+   "chrome",
+   "tyre",
+   "brake_disc"
+  ],
+  "nodes": [
+   "rim-five-spoke",
+   "wheel",
+   "wheel_mesh",
+   "wheel_tyre",
+   "wheel_brake_disc"
+  ],
+  "bones": 0
+ },
+ "parts/rim-mesh": {
+  "file": "models/parts/rim-mesh.glb",
+  "bytes": 188468,
+  "triangles": 4920,
+  "vertices": 4863,
+  "size": [
+   0.22,
+   0.64,
+   0.64
+  ],
+  "materials": [
+   "metal",
+   "hub",
+   "chrome",
+   "tyre",
+   "brake_disc"
+  ],
+  "nodes": [
+   "rim-mesh",
+   "wheel",
+   "wheel_mesh",
+   "wheel_tyre",
+   "wheel_brake_disc"
+  ],
+  "bones": 0
+ },
+ "parts/rim-split-spoke": {
+  "file": "models/parts/rim-split-spoke.glb",
+  "bytes": 156072,
+  "triangles": 4480,
+  "vertices": 3623,
+  "size": [
+   0.22,
+   0.64,
+   0.64
+  ],
+  "materials": [
+   "metal",
+   "hub",
+   "chrome",
+   "tyre",
+   "brake_disc"
+  ],
+  "nodes": [
+   "rim-split-spoke",
+   "wheel",
+   "wheel_mesh",
+   "wheel_tyre",
+   "wheel_brake_disc"
+  ],
+  "bones": 0
+ },
+ "parts/rim-steelie": {
+  "file": "models/parts/rim-steelie.glb",
+  "bytes": 144212,
+  "triangles": 4808,
+  "vertices": 3047,
+  "size": [
+   0.22,
+   0.64,
+   0.64
+  ],
+  "materials": [
+   "metal",
+   "hub",
+   "chrome",
+   "tyre",
+   "brake_disc"
+  ],
+  "nodes": [
+   "rim-steelie",
+   "wheel",
+   "wheel_mesh",
+   "wheel_tyre",
+   "wheel_brake_disc"
+  ],
+  "bones": 0
+ },
+ "parts/rim-turbine": {
+  "file": "models/parts/rim-turbine.glb",
+  "bytes": 162548,
+  "triangles": 4568,
+  "vertices": 3871,
+  "size": [
+   0.22,
+   0.64,
+   0.64
+  ],
+  "materials": [
+   "metal",
+   "hub",
+   "chrome",
+   "tyre",
+   "brake_disc"
+  ],
+  "nodes": [
+   "rim-turbine",
+   "wheel",
+   "wheel_mesh",
+   "wheel_tyre",
+   "wheel_brake_disc"
+  ],
+  "bones": 0
+ },
+ "parts/spoiler-ducktail": {
+  "file": "models/parts/spoiler-ducktail.glb",
+  "bytes": 22732,
+  "triangles": 416,
+  "vertices": 782,
+  "size": [
+   1.2,
+   0.18,
+   0.24
+  ],
+  "materials": [
+   "paint"
+  ],
+  "nodes": [
+   "spoiler-ducktail",
+   "spoiler",
+   "spoiler_mesh"
+  ],
+  "bones": 0
+ },
+ "parts/spoiler-gt-wing": {
+  "file": "models/parts/spoiler-gt-wing.glb",
+  "bytes": 37128,
+  "triangles": 1660,
+  "vertices": 1038,
+  "size": [
+   1.18,
+   0.23,
+   0.38
+  ],
+  "materials": [
+   "soot",
+   "colour_0e0f11",
+   "metal"
+  ],
+  "nodes": [
+   "spoiler-gt-wing",
+   "spoiler",
+   "spoiler_mesh"
+  ],
+  "bones": 0
+ },
+ "parts/spoiler-lip": {
+  "file": "models/parts/spoiler-lip.glb",
+  "bytes": 13656,
+  "triangles": 246,
+  "vertices": 446,
+  "size": [
+   1.13,
+   0.12,
+   0.14
+  ],
+  "materials": [
+   "paint"
+  ],
+  "nodes": [
+   "spoiler-lip",
+   "spoiler",
+   "spoiler_mesh"
+  ],
+  "bones": 0
+ },
+ "parts/spoiler-pedestal": {
+  "file": "models/parts/spoiler-pedestal.glb",
+  "bytes": 21904,
+  "triangles": 788,
+  "vertices": 622,
+  "size": [
+   1.18,
+   0.19,
+   0.38
+  ],
+  "materials": [
+   "soot",
+   "colour_0e0f11",
+   "metal"
+  ],
+  "nodes": [
+   "spoiler-pedestal",
+   "spoiler",
+   "spoiler_mesh"
+  ],
+  "bones": 0
+ },
+ "people/elder": {
+  "file": "models/people/elder.glb",
+  "bytes": 96316,
+  "triangles": 2415,
+  "vertices": 1452,
+  "size": [
+   0.46,
+   1.73,
+   0.59
+  ],
+  "materials": [
+   "skin",
+   "top",
+   "bottom",
+   "hair",
+   "shoes",
+   "details"
+  ],
+  "nodes": [
+   "elder",
+   "hips",
+   "spine",
+   "head",
+   "upper_arm_l",
+   "lower_arm_l",
+   "upper_arm_r",
+   "lower_arm_r",
+   "upper_leg_l",
+   "lower_leg_l",
+   "foot_l",
+   "upper_leg_r",
+   "lower_leg_r",
+   "foot_r",
+   "elder_mesh"
+  ],
+  "bones": 13
+ },
+ "people/gang-band": {
+  "file": "models/people/gang-band.glb",
+  "bytes": 98200,
+  "triangles": 2292,
+  "vertices": 1495,
+  "size": [
+   0.54,
+   1.74,
+   0.33
+  ],
+  "materials": [
+   "skin",
+   "top",
+   "bottom",
+   "hair",
+   "accent",
+   "shoes",
+   "details"
+  ],
+  "nodes": [
+   "gang-band",
+   "hips",
+   "spine",
+   "head",
+   "upper_arm_l",
+   "lower_arm_l",
+   "upper_arm_r",
+   "lower_arm_r",
+   "upper_leg_l",
+   "lower_leg_l",
+   "foot_l",
+   "upper_leg_r",
+   "lower_leg_r",
+   "foot_r",
+   "gang-band_mesh"
+  ],
+  "bones": 13
+ },
+ "people/gang-boss": {
+  "file": "models/people/gang-boss.glb",
+  "bytes": 94856,
+  "triangles": 2248,
+  "vertices": 1436,
+  "size": [
+   0.54,
+   1.73,
+   0.35
+  ],
+  "materials": [
+   "skin",
+   "top",
+   "bottom",
+   "hair",
+   "accent",
+   "shoes",
+   "details"
+  ],
+  "nodes": [
+   "gang-boss",
+   "hips",
+   "spine",
+   "head",
+   "upper_arm_l",
+   "lower_arm_l",
+   "upper_arm_r",
+   "lower_arm_r",
+   "upper_leg_l",
+   "lower_leg_l",
+   "foot_l",
+   "upper_leg_r",
+   "lower_leg_r",
+   "foot_r",
+   "gang-boss_mesh"
+  ],
+  "bones": 13
+ },
+ "people/gang-street": {
+  "file": "models/people/gang-street.glb",
+  "bytes": 92476,
+  "triangles": 2216,
+  "vertices": 1393,
+  "size": [
+   0.54,
+   1.97,
+   0.33
+  ],
+  "materials": [
+   "skin",
+   "top",
+   "bottom",
+   "hair",
+   "accent",
+   "shoes",
+   "details"
+  ],
+  "nodes": [
+   "gang-street",
+   "hips",
+   "spine",
+   "head",
+   "upper_arm_l",
+   "lower_arm_l",
+   "upper_arm_r",
+   "lower_arm_r",
+   "upper_leg_l",
+   "lower_leg_l",
+   "foot_l",
+   "upper_leg_r",
+   "lower_leg_r",
+   "foot_r",
+   "gang-street_mesh"
+  ],
+  "bones": 13
+ },
+ "people/gang-suit": {
+  "file": "models/people/gang-suit.glb",
+  "bytes": 87420,
+  "triangles": 2075,
+  "vertices": 1313,
+  "size": [
+   0.54,
+   1.73,
+   0.35
+  ],
+  "materials": [
+   "skin",
+   "top",
+   "bottom",
+   "hair",
+   "accent",
+   "shoes",
+   "details"
+  ],
+  "nodes": [
+   "gang-suit",
+   "hips",
+   "spine",
+   "head",
+   "upper_arm_l",
+   "lower_arm_l",
+   "upper_arm_r",
+   "lower_arm_r",
+   "upper_leg_l",
+   "lower_leg_l",
+   "foot_l",
+   "upper_leg_r",
+   "lower_leg_r",
+   "foot_r",
+   "gang-suit_mesh"
+  ],
+  "bones": 13
+ },
+ "people/kurta": {
+  "file": "models/people/kurta.glb",
+  "bytes": 93320,
+  "triangles": 2339,
+  "vertices": 1403,
+  "size": [
+   0.46,
+   1.73,
+   0.35
+  ],
+  "materials": [
+   "skin",
+   "top",
+   "bottom",
+   "hair",
+   "shoes",
+   "details"
+  ],
+  "nodes": [
+   "kurta",
+   "hips",
+   "spine",
+   "head",
+   "upper_arm_l",
+   "lower_arm_l",
+   "upper_arm_r",
+   "lower_arm_r",
+   "upper_leg_l",
+   "lower_leg_l",
+   "foot_l",
+   "upper_leg_r",
+   "lower_leg_r",
+   "foot_r",
+   "kurta_mesh"
+  ],
+  "bones": 13
+ },
+ "people/man": {
+  "file": "models/people/man.glb",
+  "bytes": 87884,
+  "triangles": 2180,
+  "vertices": 1317,
+  "size": [
+   0.46,
+   1.73,
+   0.35
+  ],
+  "materials": [
+   "skin",
+   "top",
+   "bottom",
+   "hair",
+   "shoes",
+   "details"
+  ],
+  "nodes": [
+   "man",
+   "hips",
+   "spine",
+   "head",
+   "upper_arm_l",
+   "lower_arm_l",
+   "upper_arm_r",
+   "lower_arm_r",
+   "upper_leg_l",
+   "lower_leg_l",
+   "foot_l",
+   "upper_leg_r",
+   "lower_leg_r",
+   "foot_r",
+   "man_mesh"
+  ],
+  "bones": 13
+ },
+ "people/salwar": {
+  "file": "models/people/salwar.glb",
+  "bytes": 101532,
+  "triangles": 2314,
+  "vertices": 1556,
+  "size": [
+   0.47,
+   1.73,
+   0.37
+  ],
+  "materials": [
+   "skin",
+   "top",
+   "bottom",
+   "hair",
+   "accent",
+   "shoes",
+   "details"
+  ],
+  "nodes": [
+   "salwar",
+   "hips",
+   "spine",
+   "head",
+   "upper_arm_l",
+   "lower_arm_l",
+   "upper_arm_r",
+   "lower_arm_r",
+   "upper_leg_l",
+   "lower_leg_l",
+   "foot_l",
+   "upper_leg_r",
+   "lower_leg_r",
+   "foot_r",
+   "salwar_mesh"
+  ],
+  "bones": 13
+ },
+ "people/saree": {
+  "file": "models/people/saree.glb",
+  "bytes": 103900,
+  "triangles": 2394,
+  "vertices": 1600,
+  "size": [
+   0.41,
+   1.73,
+   0.35
+  ],
+  "materials": [
+   "skin",
+   "top",
+   "hair",
+   "accent",
+   "shoes",
+   "details"
+  ],
+  "nodes": [
+   "saree",
+   "hips",
+   "spine",
+   "head",
+   "upper_arm_l",
+   "lower_arm_l",
+   "upper_arm_r",
+   "lower_arm_r",
+   "upper_leg_l",
+   "lower_leg_l",
+   "foot_l",
+   "upper_leg_r",
+   "lower_leg_r",
+   "foot_r",
+   "saree_mesh"
+  ],
+  "bones": 13
+ },
+ "people/sikh": {
+  "file": "models/people/sikh.glb",
+  "bytes": 96788,
+  "triangles": 2390,
+  "vertices": 1456,
+  "size": [
+   0.46,
+   1.79,
+   0.33
+  ],
+  "materials": [
+   "skin",
+   "top",
+   "bottom",
+   "hair",
+   "accent",
+   "shoes",
+   "details"
+  ],
+  "nodes": [
+   "sikh",
+   "hips",
+   "spine",
+   "head",
+   "upper_arm_l",
+   "lower_arm_l",
+   "upper_arm_r",
+   "lower_arm_r",
+   "upper_leg_l",
+   "lower_leg_l",
+   "foot_l",
+   "upper_leg_r",
+   "lower_leg_r",
+   "foot_r",
+   "sikh_mesh"
+  ],
+  "bones": 13
+ },
+ "props/ac": {
+  "file": "models/props/ac.glb",
+  "bytes": 8284,
+  "triangles": 36,
+  "vertices": 72,
+  "size": [
+   0.8,
+   0.59,
+   0.38
+  ],
+  "materials": [
+   "printed"
+  ],
+  "nodes": [
+   "ac",
+   "ac_1",
+   "ac_mesh"
+  ],
+  "bones": 0
+ },
+ "props/awning": {
+  "file": "models/props/awning.glb",
+  "bytes": 7152,
+  "triangles": 4,
+  "vertices": 8,
+  "size": [
+   1,
+   0.44,
+   0.98
+  ],
+  "materials": [
+   "printed_2"
+  ],
+  "nodes": [
+   "awning",
+   "awning_1",
+   "awning_mesh"
+  ],
+  "bones": 0
+ },
+ "props/bollard": {
+  "file": "models/props/bollard.glb",
+  "bytes": 12360,
+  "triangles": 40,
+  "vertices": 44,
+  "size": [
+   0.2,
+   0.83,
+   0.2
+  ],
+  "materials": [
+   "printed"
+  ],
+  "nodes": [
+   "bollard",
+   "bollard_1",
+   "bollard_mesh"
+  ],
+  "bones": 0
+ },
+ "props/booth": {
+  "file": "models/props/booth.glb",
+  "bytes": 14588,
+  "triangles": 64,
+  "vertices": 109,
+  "size": [
+   3,
+   3.28,
+   3
+  ],
+  "materials": [
+   "printed"
+  ],
+  "nodes": [
+   "booth",
+   "booth_1",
+   "booth_mesh"
+  ],
+  "bones": 0
+ },
+ "props/city-wall": {
+  "file": "models/props/city-wall.glb",
+  "bytes": 131084,
+  "triangles": 1380,
+  "vertices": 1920,
+  "size": [
+   40,
+   15,
+   7.4
+  ],
+  "materials": [
+   "colour_d9b48c",
+   "printed",
+   "printed_2"
+  ],
+  "nodes": [
+   "city-wall",
+   "city-wall_1",
+   "city-wall_mesh",
+   "city-wall_printed",
+   "city-wall_printed_2"
+  ],
+  "bones": 0
+ },
+ "props/city-wall-bastion": {
+  "file": "models/props/city-wall-bastion.glb",
+  "bytes": 76020,
+  "triangles": 452,
+  "vertices": 413,
+  "size": [
+   19.8,
+   23.1,
+   19.8
+  ],
+  "materials": [
+   "colour_d9b48c",
+   "colour_ece6da",
+   "colour_3a2a10",
+   "printed",
+   "printed_2"
+  ],
+  "nodes": [
+   "city-wall-bastion",
+   "city-wall-bastion_1",
+   "city-wall-bastion_mesh",
+   "city-wall-bastion_printed",
+   "city-wall-bastion_printed_2"
+  ],
+  "bones": 0
+ },
+ "props/guard": {
+  "file": "models/props/guard.glb",
+  "bytes": 4104,
+  "triangles": 24,
+  "vertices": 26,
+  "size": [
+   0.84,
+   1.4,
+   0.84
+  ],
+  "materials": [
+   "printed_2"
+  ],
+  "nodes": [
+   "guard",
+   "guard_1",
+   "guard_mesh"
+  ],
+  "bones": 0
+ },
+ "props/metro-entrance": {
+  "file": "models/props/metro-entrance.glb",
+  "bytes": 25300,
+  "triangles": 160,
+  "vertices": 308,
+  "size": [
+   4,
+   3.52,
+   7.8
+  ],
+  "materials": [
+   "colour_8d8780",
+   "metal",
+   "colour_cfd6dc",
+   "printed",
+   "printed_2"
+  ],
+  "nodes": [
+   "metro-entrance",
+   "metro-entrance_1",
+   "metro-entrance_mesh",
+   "metro-entrance_printed",
+   "metro-entrance_printed_2"
+  ],
+  "bones": 0
+ },
+ "props/metro-sign": {
+  "file": "models/props/metro-sign.glb",
+  "bytes": 15176,
+  "triangles": 48,
+  "vertices": 66,
+  "size": [
+   2.2,
+   4.64,
+   0.16
+  ],
+  "materials": [
+   "metal",
+   "printed"
+  ],
+  "nodes": [
+   "metro-sign",
+   "metro-sign_1",
+   "metro-sign_mesh",
+   "metro-sign_printed"
+  ],
+  "bones": 0
+ },
+ "props/pole": {
+  "file": "models/props/pole.glb",
+  "bytes": 14712,
+  "triangles": 254,
+  "vertices": 502,
+  "size": [
+   1.5,
+   8,
+   0.81
+  ],
+  "materials": [
+   "colour_9a978f"
+  ],
+  "nodes": [
+   "pole",
+   "pole_1",
+   "pole_mesh"
+  ],
+  "bones": 0
+ },
+ "props/ramp": {
+  "file": "models/props/ramp.glb",
+  "bytes": 27320,
+  "triangles": 356,
+  "vertices": 426,
+  "size": [
+   3.3,
+   1.45,
+   13.2
+  ],
+  "materials": [
+   "metal",
+   "metal_2",
+   "printed",
+   "printed_2"
+  ],
+  "nodes": [
+   "ramp",
+   "ramp_1",
+   "ramp_mesh",
+   "ramp_printed",
+   "ramp_printed_2"
+  ],
+  "bones": 0
+ },
+ "props/rock": {
+  "file": "models/props/rock.glb",
+  "bytes": 12308,
+  "triangles": 80,
+  "vertices": 240,
+  "size": [
+   1.21,
+   0.92,
+   1.26
+  ],
+  "materials": [
+   "printed_2"
+  ],
+  "nodes": [
+   "rock",
+   "rock_1",
+   "rock_mesh"
+  ],
+  "bones": 0
+ },
+ "props/shrub": {
+  "file": "models/props/shrub.glb",
+  "bytes": 59524,
+  "triangles": 88,
+  "vertices": 236,
+  "size": [
+   1.41,
+   1.23,
+   1.51
+  ],
+  "materials": [
+   "colour_415b24",
+   "printed_2"
+  ],
+  "nodes": [
+   "shrub",
+   "shrub_1",
+   "shrub_mesh",
+   "shrub_printed_2"
+  ],
+  "bones": 0
+ },
+ "props/signal": {
+  "file": "models/props/signal.glb",
+  "bytes": 19136,
+  "triangles": 158,
+  "vertices": 195,
+  "size": [
+   0.6,
+   3.7,
+   0.41
+  ],
+  "materials": [
+   "colour_ff0000",
+   "colour_896c00",
+   "colour_00ffa0",
+   "printed"
+  ],
+  "nodes": [
+   "signal",
+   "signal_1",
+   "signal_mesh",
+   "signal_printed"
+  ],
+  "bones": 0
+ },
+ "props/stall": {
+  "file": "models/props/stall.glb",
+  "bytes": 25900,
+  "triangles": 298,
+  "vertices": 416,
+  "size": [
+   3.1,
+   2.41,
+   2.36
+  ],
+  "materials": [
+   "printed"
+  ],
+  "nodes": [
+   "stall",
+   "stall_1",
+   "stall_mesh"
+  ],
+  "bones": 0
+ },
+ "props/streetlight": {
+  "file": "models/props/streetlight.glb",
+  "bytes": 5108,
+  "triangles": 100,
+  "vertices": 117,
+  "size": [
+   0.4,
+   9.21,
+   2.42
+  ],
+  "materials": [
+   "metal",
+   "colour_33302a"
+  ],
+  "nodes": [
+   "streetlight",
+   "streetlight_1",
+   "streetlight_mesh"
+  ],
+  "bones": 0
+ },
+ "props/tank": {
+  "file": "models/props/tank.glb",
+  "bytes": 2448,
+  "triangles": 40,
+  "vertices": 42,
+  "size": [
+   1.05,
+   1.25,
+   1.1
+  ],
+  "materials": [
+   "colour_1d1e20"
+  ],
+  "nodes": [
+   "tank",
+   "tank_1",
+   "tank_mesh"
+  ],
+  "bones": 0
+ },
+ "props/tree": {
+  "file": "models/props/tree.glb",
+  "bytes": 115364,
+  "triangles": 820,
+  "vertices": 1837,
+  "size": [
+   8.59,
+   10.22,
+   7.92
+  ],
+  "materials": [
+   "colour_415b24",
+   "printed",
+   "printed_3"
+  ],
+  "nodes": [
+   "tree",
+   "tree_1",
+   "tree_mesh",
+   "tree_printed",
+   "tree_printed_3"
+  ],
+  "bones": 0
+ },
+ "traffic/auto": {
+  "file": "models/traffic/auto.glb",
+  "bytes": 111980,
+  "triangles": 2998,
+  "vertices": 2758,
+  "size": [
+   1.45,
+   1.7,
+   2.67
+  ],
+  "materials": [
+   "parts",
+   "parts_2",
+   "parts_3",
+   "parts_4",
+   "parts_5",
+   "parts_6",
+   "parts_7",
+   "parts_8",
+   "clothes",
+   "parts_9"
+  ],
+  "nodes": [
+   "auto",
+   "body",
+   "body_mesh",
+   "wheels",
+   "wheels_mesh"
+  ],
+  "bones": 0
+ },
+ "traffic/bike": {
+  "file": "models/traffic/bike.glb",
+  "bytes": 104352,
+  "triangles": 2496,
+  "vertices": 2572,
+  "size": [
+   0.7,
+   1.79,
+   1.9
+  ],
+  "materials": [
+   "paint",
+   "parts_4",
+   "headlight",
+   "parts_2",
+   "metal",
+   "parts_3",
+   "parts_5",
+   "taillight",
+   "parts_6",
+   "parts_7",
+   "clothes",
+   "parts_8",
+   "parts_9",
+   "parts"
+  ],
+  "nodes": [
+   "bike",
+   "body",
+   "body_mesh",
+   "wheels",
+   "wheels_mesh"
+  ],
+  "bones": 0
+ },
+ "traffic/bus": {
+  "file": "models/traffic/bus.glb",
+  "bytes": 181024,
+  "triangles": 4497,
+  "vertices": 4622,
+  "size": [
+   3.04,
+   3.2,
+   11.97
+  ],
+  "materials": [
+   "paint",
+   "parts",
+   "parts_4",
+   "parts_2",
+   "parts_5",
+   "parts_6",
+   "parts_7",
+   "parts_8",
+   "headlight",
+   "taillight",
+   "parts_3"
+  ],
+  "nodes": [
+   "bus",
+   "body",
+   "body_mesh",
+   "wheels",
+   "wheels_mesh"
+  ],
+  "bones": 0
+ },
+ "traffic/car": {
+  "file": "models/traffic/car.glb",
+  "bytes": 191664,
+  "triangles": 4511,
+  "vertices": 4993,
+  "size": [
+   1.93,
+   1.51,
+   4.01
+  ],
+  "materials": [
+   "parts",
+   "parts_2",
+   "paint",
+   "parts_3",
+   "headlight",
+   "taillight",
+   "parts_4",
+   "parts_5"
+  ],
+  "nodes": [
+   "car",
+   "body",
+   "body_mesh",
+   "wheels",
+   "wheels_mesh"
+  ],
+  "bones": 0
+ },
+ "traffic/chaat": {
+  "file": "models/traffic/chaat.glb",
+  "bytes": 91168,
+  "triangles": 2491,
+  "vertices": 2239,
+  "size": [
+   1.96,
+   2.08,
+   1.96
+  ],
+  "materials": [
+   "parts_2",
+   "paint",
+   "parts_3",
+   "parts_4",
+   "parts_5",
+   "parts_6",
+   "parts",
+   "metal"
+  ],
+  "nodes": [
+   "chaat",
+   "body",
+   "body_mesh",
+   "wheels",
+   "wheels_mesh"
+  ],
+  "bones": 0
+ },
+ "traffic/cyclerick": {
+  "file": "models/traffic/cyclerick.glb",
+  "bytes": 92756,
+  "triangles": 2495,
+  "vertices": 2248,
+  "size": [
+   1.12,
+   1.87,
+   2.54
+  ],
+  "materials": [
+   "paint",
+   "parts_2",
+   "parts_3",
+   "parts_4",
+   "metal",
+   "paint_2",
+   "parts_5",
+   "taillight",
+   "clothes",
+   "parts"
+  ],
+  "nodes": [
+   "cyclerick",
+   "body",
+   "body_mesh",
+   "wheels",
+   "wheels_mesh"
+  ],
+  "bones": 0
+ },
+ "traffic/erick": {
+  "file": "models/traffic/erick.glb",
+  "bytes": 118944,
+  "triangles": 3000,
+  "vertices": 2944,
+  "size": [
+   1.12,
+   1.84,
+   2.77
+  ],
+  "materials": [
+   "parts",
+   "parts_5",
+   "paint",
+   "metal",
+   "parts_2",
+   "parts_3",
+   "headlight",
+   "parts_6",
+   "paint_2",
+   "taillight",
+   "clothes",
+   "parts_4"
+  ],
+  "nodes": [
+   "erick",
+   "body",
+   "body_mesh",
+   "wheels",
+   "wheels_mesh"
+  ],
+  "bones": 0
+ },
+ "traffic/hatch": {
+  "file": "models/traffic/hatch.glb",
+  "bytes": 206968,
+  "triangles": 4548,
+  "vertices": 5464,
+  "size": [
+   1.92,
+   1.67,
+   3.67
+  ],
+  "materials": [
+   "parts",
+   "parts_2",
+   "paint",
+   "parts_3",
+   "headlight",
+   "taillight",
+   "parts_4",
+   "parts_5"
+  ],
+  "nodes": [
+   "hatch",
+   "body",
+   "body_mesh",
+   "wheels",
+   "wheels_mesh"
+  ],
+  "bones": 0
+ },
+ "traffic/mpv": {
+  "file": "models/traffic/mpv.glb",
+  "bytes": 196068,
+  "triangles": 4487,
+  "vertices": 5135,
+  "size": [
+   2.1,
+   1.69,
+   4.42
+  ],
+  "materials": [
+   "parts",
+   "parts_2",
+   "parts_3",
+   "headlight",
+   "paint",
+   "taillight",
+   "parts_4",
+   "parts_5"
+  ],
+  "nodes": [
+   "mpv",
+   "body",
+   "body_mesh",
+   "wheels",
+   "wheels_mesh"
+  ],
+  "bones": 0
+ },
+ "traffic/suv": {
+  "file": "models/traffic/suv.glb",
+  "bytes": 191996,
+  "triangles": 4576,
+  "vertices": 4991,
+  "size": [
+   1.95,
+   1.62,
+   4.36
+  ],
+  "materials": [
+   "parts",
+   "parts_2",
+   "parts_3",
+   "headlight",
+   "paint",
+   "taillight",
+   "parts_4",
+   "parts_5"
+  ],
+  "nodes": [
+   "suv",
+   "body",
+   "body_mesh",
+   "wheels",
+   "wheels_mesh"
+  ],
+  "bones": 0
+ },
+ "traffic/taxi": {
+  "file": "models/traffic/taxi.glb",
+  "bytes": 191652,
+  "triangles": 4511,
+  "vertices": 4993,
+  "size": [
+   1.93,
+   1.51,
+   4.01
+  ],
+  "materials": [
+   "parts",
+   "parts_2",
+   "paint",
+   "parts_3",
+   "headlight",
+   "taillight",
+   "parts_4",
+   "parts_5"
+  ],
+  "nodes": [
+   "taxi",
+   "body",
+   "body_mesh",
+   "wheels",
+   "wheels_mesh"
+  ],
+  "bones": 0
+ },
+ "traffic/tempo": {
+  "file": "models/traffic/tempo.glb",
+  "bytes": 107512,
+  "triangles": 2997,
+  "vertices": 2599,
+  "size": [
+   1.73,
+   1.8,
+   3.78
+  ],
+  "materials": [
+   "paint",
+   "parts_4",
+   "parts_5",
+   "parts",
+   "parts_2",
+   "parts_6",
+   "parts_7",
+   "headlight",
+   "parts_8",
+   "parts_3",
+   "taillight"
+  ],
+  "nodes": [
+   "tempo",
+   "body",
+   "body_mesh",
+   "wheels",
+   "wheels_mesh"
+  ],
+  "bones": 0
+ },
+ "traffic/thela": {
+  "file": "models/traffic/thela.glb",
+  "bytes": 95000,
+  "triangles": 2494,
+  "vertices": 2338,
+  "size": [
+   1.08,
+   1.77,
+   2.68
+  ],
+  "materials": [
+   "parts_2",
+   "parts_3",
+   "paint",
+   "parts_4",
+   "parts_5",
+   "parts_6",
+   "clothes",
+   "parts",
+   "metal"
+  ],
+  "nodes": [
+   "thela",
+   "body",
+   "body_mesh",
+   "wheels",
+   "wheels_mesh"
+  ],
+  "bones": 0
+ },
+ "traffic/van": {
+  "file": "models/traffic/van.glb",
+  "bytes": 196768,
+  "triangles": 4426,
+  "vertices": 5158,
+  "size": [
+   1.66,
+   1.64,
+   3.39
+  ],
+  "materials": [
+   "parts",
+   "parts_2",
+   "parts_3",
+   "parts_4",
+   "headlight",
+   "paint",
+   "taillight",
+   "parts_5",
+   "parts_6"
+  ],
+  "nodes": [
+   "van",
+   "body",
+   "body_mesh",
+   "wheels",
+   "wheels_mesh"
+  ],
+  "bones": 0
+ },
+ "trains/coach": {
+  "file": "models/trains/coach.glb",
+  "bytes": 36964,
+  "triangles": 808,
+  "vertices": 1228,
+  "size": [
+   3.3,
+   4.2,
+   24.2
+  ],
+  "materials": [
+   "colour_9e2a2b",
+   "colour_0c1418",
+   "colour_2a2c2f",
+   "colour_d8cfb8"
+  ],
+  "nodes": [
+   "coach",
+   "coach_1",
+   "coach_mesh"
+  ],
+  "bones": 0
+ },
+ "trains/loco": {
+  "file": "models/trains/loco.glb",
+  "bytes": 44788,
+  "triangles": 936,
+  "vertices": 1504,
+  "size": [
+   3.19,
+   4.98,
+   19.98
+  ],
+  "materials": [
+   "colour_b3262b",
+   "colour_0c1418",
+   "colour_2a2c2f",
+   "colour_f3e9c8",
+   "colour_fff4dc"
+  ],
+  "nodes": [
+   "loco",
+   "loco_1",
+   "loco_mesh"
+  ],
+  "bones": 0
+ },
+ "trains/metro": {
+  "file": "models/trains/metro.glb",
+  "bytes": 45360,
+  "triangles": 964,
+  "vertices": 1540,
+  "size": [
+   3.12,
+   4.88,
+   21.3
+  ],
+  "materials": [
+   "metal",
+   "colour_0c1418",
+   "colour_2a2c2f",
+   "colour_ffc20e"
+  ],
+  "nodes": [
+   "metro",
+   "metro_1",
+   "metro_mesh"
+  ],
+  "bones": 0
+ },
+ "trains/metro-cab": {
+  "file": "models/trains/metro-cab.glb",
+  "bytes": 47764,
+  "triangles": 1000,
+  "vertices": 1612,
+  "size": [
+   3.12,
+   4.21,
+   21.28
+  ],
+  "materials": [
+   "metal",
+   "colour_0c1418",
+   "colour_2a2c2f",
+   "colour_ffc20e",
+   "colour_fff4dc"
+  ],
+  "nodes": [
+   "metro-cab",
+   "metro-cab_1",
+   "metro-cab_mesh"
+  ],
+  "bones": 0
+ },
+ "vehicles/aandhi": {
+  "file": "models/vehicles/aandhi.glb",
+  "bytes": 1386552,
+  "triangles": 99462,
+  "vertices": 41264,
+  "size": [
+   2.09,
+   1.41,
+   4.82
+  ],
+  "materials": [
+   "reflector_bowl",
+   "chrome",
+   "silver",
+   "exhaust",
+   "trim",
+   "dashboard",
+   "housing",
+   "liner",
+   "lining",
+   "mesh",
+   "rubber",
+   "seat",
+   "soot",
+   "underbody",
+   "running_light",
+   "panel_gap",
+   "glass",
+   "gloss_black",
+   "headlight",
+   "glass_2",
+   "glass_3",
+   "glass_4",
+   "glass_5",
+   "mirror",
+   "paint",
+   "colour_8a0d10",
+   "glass_6",
+   "stop_light",
+   "taillight",
+   "reverse_light",
+   "indicator_l",
+   "indicator_r",
+   "printed",
+   "colour_2a2c32",
+   "colour_d0d6de",
+   "colour_8d5a3b",
+   "colour_0d0d0f",
+   "brake_disc",
+   "metal",
+   "metal_2",
+   "chrome_2",
+   "tyre"
+  ],
+  "nodes": [
+   "aandhi",
+   "body",
+   "body_half_l",
+   "body_half_r",
+   "body_mesh",
+   "body_printed",
+   "driver",
+   "driver_mesh",
+   "hub_fl",
+   "hub_fl_mesh",
+   "wheel_fl",
+   "wheel_fl_mesh",
+   "wheel_fl_tyre",
+   "wheel_fl_brake_disc",
+   "hub_fr",
+   "hub_fr_mesh",
+   "wheel_fr",
+   "wheel_fr_mesh",
+   "wheel_fr_tyre",
+   "wheel_fr_brake_disc",
+   "hub_rl",
+   "hub_rl_mesh",
+   "wheel_rl",
+   "wheel_rl_mesh",
+   "wheel_rl_tyre",
+   "wheel_rl_brake_disc",
+   "hub_rr",
+   "hub_rr_mesh",
+   "wheel_rr",
+   "wheel_rr_mesh",
+   "wheel_rr_tyre",
+   "wheel_rr_brake_disc"
+  ],
+  "bones": 0
+ },
+ "vehicles/arjun": {
+  "file": "models/vehicles/arjun.glb",
+  "bytes": 4469268,
+  "triangles": 89737,
+  "vertices": 100936,
+  "size": [
+   3.89,
+   4.55,
+   11.04
+  ],
+  "materials": [
+   "colour_141517",
+   "colour_9c1512",
+   "metal",
+   "headlight",
+   "indicator_l",
+   "indicator_r",
+   "colour_0a1820",
+   "colour_1a1a1b",
+   "colour_16233f",
+   "colour_c99a1c",
+   "colour_8e2434",
+   "metal_2",
+   "metal_3",
+   "taillight",
+   "reverse_light",
+   "paint",
+   "printed",
+   "colour_b9a480",
+   "colour_243a24",
+   "colour_15161a",
+   "colour_0d0d0f",
+   "colour_56553a",
+   "colour_5b5a3e",
+   "colour_4a5130",
+   "colour_8d5a3b",
+   "colour_3b4122",
+   "colour_3f4520",
+   "paint_2",
+   "colour_17181a",
+   "paint_3",
+   "paint_4",
+   "colour_43231b",
+   "colour_26362a",
+   "colour_b09a74",
+   "colour_2b3c29",
+   "metal_4"
+  ],
+  "nodes": [
+   "arjun",
+   "body",
+   "body_mesh",
+   "body_paint",
+   "body_printed",
+   "hub_fl",
+   "wheel_fl",
+   "hub_fr",
+   "wheel_fr",
+   "hub_rl",
+   "wheel_rl",
+   "hub_rr",
+   "wheel_rr",
+   "turret",
+   "turret_half_l",
+   "turret_half_r",
+   "turret_mesh",
+   "turret_paint_2",
+   "turret_printed",
+   "gun",
+   "gun_mesh",
+   "gun_paint_3",
+   "gun_paint_4",
+   "running_gear",
+   "running_gear_half_l",
+   "running_gear_half_r",
+   "running_gear_mesh"
+  ],
+  "bones": 0
+ },
+ "vehicles/armado": {
+  "file": "models/vehicles/armado.glb",
+  "bytes": 1874652,
+  "triangles": 87019,
+  "vertices": 49829,
+  "size": [
+   2.15,
+   3.51,
+   4.73
+  ],
+  "materials": [
+   "colour_3a3b36",
+   "colour_15161a",
+   "glass",
+   "liner",
+   "metal",
+   "metal_2",
+   "headlight",
+   "glass_2",
+   "metal_3",
+   "colour_b3120e",
+   "colour_1b1d20",
+   "taillight",
+   "reverse_light",
+   "colour_1a1a1b",
+   "colour_1b1b1c",
+   "indicator_l",
+   "indicator_r",
+   "metal_4",
+   "colour_5b5a3e",
+   "colour_3f4520",
+   "colour_4a5130",
+   "colour_8d5a3b",
+   "colour_0d0d0f",
+   "colour_3b4122",
+   "paint",
+   "printed",
+   "colour_2e331c",
+   "colour_4a5130_2",
+   "colour_8d5a3b_2",
+   "colour_0d0d0f_2",
+   "paint_2",
+   "metal_5",
+   "metal_6"
+  ],
+  "nodes": [
+   "armado",
+   "body",
+   "body_half_l",
+   "body_half_r",
+   "body_mesh",
+   "body_paint",
+   "body_printed",
+   "hub_fl",
+   "wheel_fl",
+   "wheel_fl_mesh",
+   "hub_fr",
+   "wheel_fr",
+   "wheel_fr_mesh",
+   "hub_rl",
+   "wheel_rl",
+   "wheel_rl_mesh",
+   "hub_rr",
+   "wheel_rr",
+   "wheel_rr_mesh",
+   "turret",
+   "turret_mesh",
+   "turret_paint_2",
+   "gun",
+   "gun_mesh"
+  ],
+  "bones": 0
+ },
+ "vehicles/badshah": {
+  "file": "models/vehicles/badshah.glb",
+  "bytes": 1523120,
+  "triangles": 121459,
+  "vertices": 45102,
+  "size": [
+   2,
+   1.47,
+   4.58
+  ],
+  "materials": [
+   "reflector_bowl",
+   "chrome",
+   "silver",
+   "dashboard",
+   "housing",
+   "liner",
+   "lining",
+   "mesh",
+   "rubber",
+   "seat",
+   "soot",
+   "trim",
+   "underbody",
+   "running_light",
+   "panel_gap",
+   "glass",
+   "gloss_black",
+   "headlight",
+   "glass_2",
+   "glass_3",
+   "mirror",
+   "paint",
+   "colour_8a0d10",
+   "reverse_light",
+   "glass_4",
+   "stop_light",
+   "taillight",
+   "exhaust",
+   "indicator_l",
+   "indicator_r",
+   "printed",
+   "colour_2a2c32",
+   "colour_d0d6de",
+   "colour_8d5a3b",
+   "colour_0d0d0f",
+   "brake_disc",
+   "metal",
+   "metal_2",
+   "chrome_2",
+   "tyre"
+  ],
+  "nodes": [
+   "badshah",
+   "body",
+   "body_half_l",
+   "body_half_r",
+   "body_mesh",
+   "body_printed",
+   "driver",
+   "driver_mesh",
+   "hub_fl",
+   "hub_fl_mesh",
+   "wheel_fl",
+   "wheel_fl_mesh",
+   "wheel_fl_tyre",
+   "wheel_fl_brake_disc",
+   "hub_fr",
+   "hub_fr_mesh",
+   "wheel_fr",
+   "wheel_fr_mesh",
+   "wheel_fr_tyre",
+   "wheel_fr_brake_disc",
+   "hub_rl",
+   "hub_rl_mesh",
+   "wheel_rl",
+   "wheel_rl_mesh",
+   "wheel_rl_tyre",
+   "wheel_rl_brake_disc",
+   "hub_rr",
+   "hub_rr_mesh",
+   "wheel_rr",
+   "wheel_rr_mesh",
+   "wheel_rr_tyre",
+   "wheel_rr_brake_disc"
+  ],
+  "bones": 0
+ },
+ "vehicles/beast": {
+  "file": "models/vehicles/beast.glb",
+  "bytes": 1532620,
+  "triangles": 118598,
+  "vertices": 45237,
+  "size": [
+   2.45,
+   1.86,
+   7.04
+  ],
+  "materials": [
+   "reflector_bowl",
+   "chrome",
+   "gold",
+   "silver",
+   "dashboard",
+   "green",
+   "housing",
+   "liner",
+   "mesh",
+   "navy",
+   "rubber",
+   "saffron",
+   "seat",
+   "soot",
+   "trim",
+   "underbody",
+   "white",
+   "running_light",
+   "panel_gap",
+   "glass",
+   "gloss_black",
+   "headlight",
+   "glass_2",
+   "glass_3",
+   "mirror",
+   "paint",
+   "colour_8a0d10",
+   "reverse_light",
+   "glass_4",
+   "stop_light",
+   "taillight",
+   "exhaust",
+   "indicator_l",
+   "indicator_r",
+   "printed",
+   "colour_2a2c32",
+   "colour_d0d6de",
+   "colour_8d5a3b",
+   "colour_0d0d0f",
+   "brake_disc",
+   "metal",
+   "metal_2",
+   "chrome_2",
+   "tyre"
+  ],
+  "nodes": [
+   "beast",
+   "body",
+   "body_half_l",
+   "body_half_r",
+   "body_mesh",
+   "body_printed",
+   "driver",
+   "driver_mesh",
+   "hub_fl",
+   "hub_fl_mesh",
+   "wheel_fl",
+   "wheel_fl_mesh",
+   "wheel_fl_tyre",
+   "wheel_fl_brake_disc",
+   "hub_fr",
+   "hub_fr_mesh",
+   "wheel_fr",
+   "wheel_fr_mesh",
+   "wheel_fr_tyre",
+   "wheel_fr_brake_disc",
+   "hub_rl",
+   "hub_rl_mesh",
+   "wheel_rl",
+   "wheel_rl_mesh",
+   "wheel_rl_tyre",
+   "wheel_rl_brake_disc",
+   "hub_rr",
+   "hub_rr_mesh",
+   "wheel_rr",
+   "wheel_rr_mesh",
+   "wheel_rr_tyre",
+   "wheel_rr_brake_disc"
+  ],
+  "bones": 0
+ },
+ "vehicles/bijli": {
+  "file": "models/vehicles/bijli.glb",
+  "bytes": 1317276,
+  "triangles": 104439,
+  "vertices": 38174,
+  "size": [
+   1.95,
+   1.9,
+   3.78
+  ],
+  "materials": [
+   "accent",
+   "dashboard",
+   "housing",
+   "liner",
+   "lining",
+   "mesh",
+   "rubber",
+   "seat",
+   "soot",
+   "trim",
+   "underbody",
+   "reflector_bowl",
+   "silver",
+   "smoked_metal",
+   "chrome",
+   "running_light",
+   "panel_gap",
+   "glass",
+   "gloss_black",
+   "headlight",
+   "glass_2",
+   "glass_3",
+   "mirror",
+   "paint",
+   "reverse_light",
+   "glass_4",
+   "stop_light",
+   "taillight",
+   "indicator_l",
+   "indicator_r",
+   "printed",
+   "colour_2a2c32",
+   "colour_3d4a3a",
+   "colour_8d5a3b",
+   "colour_0d0d0f",
+   "brake_disc",
+   "metal",
+   "metal_2",
+   "colour_0c0d0f",
+   "accent_2",
+   "tyre"
+  ],
+  "nodes": [
+   "bijli",
+   "body",
+   "body_half_l",
+   "body_half_r",
+   "body_mesh",
+   "body_printed",
+   "driver",
+   "driver_mesh",
+   "hub_fl",
+   "hub_fl_mesh",
+   "wheel_fl",
+   "wheel_fl_mesh",
+   "wheel_fl_tyre",
+   "wheel_fl_brake_disc",
+   "hub_fr",
+   "hub_fr_mesh",
+   "wheel_fr",
+   "wheel_fr_mesh",
+   "wheel_fr_tyre",
+   "wheel_fr_brake_disc",
+   "hub_rl",
+   "hub_rl_mesh",
+   "wheel_rl",
+   "wheel_rl_mesh",
+   "wheel_rl_tyre",
+   "wheel_rl_brake_disc",
+   "hub_rr",
+   "hub_rr_mesh",
+   "wheel_rr",
+   "wheel_rr_mesh",
+   "wheel_rr_tyre",
+   "wheel_rr_brake_disc"
+  ],
+  "bones": 0
+ },
+ "vehicles/bullet": {
+  "file": "models/vehicles/bullet.glb",
+  "bytes": 1337492,
+  "triangles": 58040,
+  "vertices": 40982,
+  "size": [
+   0.8,
+   1.86,
+   2.15
+  ],
+  "materials": [
+   "paint",
+   "colour_151516",
+   "colour_a8803a",
+   "colour_eee6d0",
+   "chrome",
+   "metal",
+   "colour_0c0d0f",
+   "colour_0e0f11",
+   "metal_2",
+   "colour_141416",
+   "taillight",
+   "colour_1b1c1e",
+   "metal_3",
+   "metal_4",
+   "liner",
+   "indicator_l",
+   "indicator_r",
+   "printed",
+   "colour_2d3a4f",
+   "colour_8d5a3b",
+   "colour_2a2a30",
+   "colour_8a8f96",
+   "colour_0d0d0f",
+   "colour_111111",
+   "colour_101820",
+   "metal_5",
+   "metal_6",
+   "liner_2",
+   "colour_0e0f11_2",
+   "colour_e8e4d6",
+   "colour_b01810",
+   "colour_151516_2",
+   "colour_a8803a_2",
+   "headlight",
+   "glass",
+   "metal_7"
+  ],
+  "nodes": [
+   "bullet",
+   "body",
+   "body_half_l",
+   "body_half_r",
+   "body_mesh",
+   "body_printed",
+   "rider",
+   "rider_mesh",
+   "hub_fl",
+   "hub_fl_mesh",
+   "hub_fl_printed",
+   "wheel_fl",
+   "wheel_fl_mesh",
+   "hub_fr",
+   "wheel_fr",
+   "hub_rl",
+   "wheel_rl",
+   "wheel_rl_mesh",
+   "hub_rr",
+   "wheel_rr"
+  ],
+  "bones": 0
+ },
+ "vehicles/chhotu": {
+  "file": "models/vehicles/chhotu.glb",
+  "bytes": 1218760,
+  "triangles": 94830,
+  "vertices": 35373,
+  "size": [
+   1.63,
+   1.41,
+   3.35
+  ],
+  "materials": [
+   "reflector_bowl",
+   "chrome",
+   "dashboard",
+   "housing",
+   "liner",
+   "lining",
+   "mesh",
+   "rubber",
+   "seat",
+   "trim",
+   "underbody",
+   "panel_gap",
+   "glass",
+   "headlight",
+   "glass_2",
+   "glass_3",
+   "glass_4",
+   "mirror",
+   "paint",
+   "reverse_light",
+   "glass_5",
+   "stop_light",
+   "taillight",
+   "exhaust",
+   "soot",
+   "indicator_l",
+   "indicator_r",
+   "printed",
+   "colour_2a2c32",
+   "colour_d0d6de",
+   "colour_8d5a3b",
+   "colour_0d0d0f",
+   "hub",
+   "colour_a9adb0",
+   "metal",
+   "chrome_2",
+   "tyre",
+   "brake_disc"
+  ],
+  "nodes": [
+   "chhotu",
+   "body",
+   "body_half_l",
+   "body_half_r",
+   "body_mesh",
+   "body_printed",
+   "driver",
+   "driver_mesh",
+   "hub_fl",
+   "hub_fl_mesh",
+   "wheel_fl",
+   "wheel_fl_mesh",
+   "wheel_fl_tyre",
+   "wheel_fl_brake_disc",
+   "hub_fr",
+   "hub_fr_mesh",
+   "wheel_fr",
+   "wheel_fr_mesh",
+   "wheel_fr_tyre",
+   "wheel_fr_brake_disc",
+   "hub_rl",
+   "hub_rl_mesh",
+   "wheel_rl",
+   "wheel_rl_mesh",
+   "wheel_rl_tyre",
+   "wheel_rl_brake_disc",
+   "hub_rr",
+   "hub_rr_mesh",
+   "wheel_rr",
+   "wheel_rr_mesh",
+   "wheel_rr_tyre",
+   "wheel_rr_brake_disc"
+  ],
+  "bones": 0
+ },
+ "vehicles/creta": {
+  "file": "models/vehicles/creta.glb",
+  "bytes": 1477948,
+  "triangles": 116307,
+  "vertices": 43811,
+  "size": [
+   1.95,
+   1.62,
+   4.36
+  ],
+  "materials": [
+   "reflector_bowl",
+   "chrome",
+   "exhaust",
+   "silver",
+   "trim",
+   "dashboard",
+   "housing",
+   "liner",
+   "lining",
+   "mesh",
+   "rubber",
+   "seat",
+   "soot",
+   "underbody",
+   "running_light",
+   "panel_gap",
+   "glass",
+   "gloss_black",
+   "headlight",
+   "glass_2",
+   "glass_3",
+   "mirror",
+   "paint",
+   "colour_8a0d10",
+   "reverse_light",
+   "glass_4",
+   "stop_light",
+   "taillight",
+   "indicator_l",
+   "indicator_r",
+   "printed",
+   "colour_2a2c32",
+   "colour_24344f",
+   "colour_8d5a3b",
+   "colour_0d0d0f",
+   "brake_disc",
+   "metal",
+   "metal_2",
+   "chrome_2",
+   "tyre"
+  ],
+  "nodes": [
+   "creta",
+   "body",
+   "body_half_l",
+   "body_half_r",
+   "body_mesh",
+   "body_printed",
+   "driver",
+   "driver_mesh",
+   "hub_fl",
+   "hub_fl_mesh",
+   "wheel_fl",
+   "wheel_fl_mesh",
+   "wheel_fl_tyre",
+   "wheel_fl_brake_disc",
+   "hub_fr",
+   "hub_fr_mesh",
+   "wheel_fr",
+   "wheel_fr_mesh",
+   "wheel_fr_tyre",
+   "wheel_fr_brake_disc",
+   "hub_rl",
+   "hub_rl_mesh",
+   "wheel_rl",
+   "wheel_rl_mesh",
+   "wheel_rl_tyre",
+   "wheel_rl_brake_disc",
+   "hub_rr",
+   "hub_rr_mesh",
+   "wheel_rr",
+   "wheel_rr_mesh",
+   "wheel_rr_tyre",
+   "wheel_rr_brake_disc"
+  ],
+  "bones": 0
+ },
+ "vehicles/dabba": {
+  "file": "models/vehicles/dabba.glb",
+  "bytes": 1287620,
+  "triangles": 98271,
+  "vertices": 37731,
+  "size": [
+   1.67,
+   1.64,
+   3.38
+  ],
+  "materials": [
+   "reflector_bowl",
+   "chrome",
+   "silver",
+   "trim",
+   "dashboard",
+   "housing",
+   "liner",
+   "lining",
+   "rubber",
+   "seat",
+   "underbody",
+   "panel_gap",
+   "glass",
+   "headlight",
+   "glass_2",
+   "glass_3",
+   "glass_4",
+   "mirror",
+   "paint",
+   "colour_8a0d10",
+   "reverse_light",
+   "glass_5",
+   "stop_light",
+   "taillight",
+   "exhaust",
+   "soot",
+   "indicator_l",
+   "indicator_r",
+   "gloss_black",
+   "printed",
+   "colour_2a2c32",
+   "colour_3d4a3a",
+   "colour_8d5a3b",
+   "colour_0d0d0f",
+   "hub",
+   "colour_a9adb0",
+   "metal",
+   "chrome_2",
+   "tyre",
+   "brake_disc"
+  ],
+  "nodes": [
+   "dabba",
+   "body",
+   "body_half_l",
+   "body_half_r",
+   "body_mesh",
+   "body_printed",
+   "driver",
+   "driver_mesh",
+   "hub_fl",
+   "hub_fl_mesh",
+   "wheel_fl",
+   "wheel_fl_mesh",
+   "wheel_fl_tyre",
+   "wheel_fl_brake_disc",
+   "hub_fr",
+   "hub_fr_mesh",
+   "wheel_fr",
+   "wheel_fr_mesh",
+   "wheel_fr_tyre",
+   "wheel_fr_brake_disc",
+   "hub_rl",
+   "hub_rl_mesh",
+   "wheel_rl",
+   "wheel_rl_mesh",
+   "wheel_rl_tyre",
+   "wheel_rl_brake_disc",
+   "hub_rr",
+   "hub_rr_mesh",
+   "wheel_rr",
+   "wheel_rr_mesh",
+   "wheel_rr_tyre",
+   "wheel_rr_brake_disc"
+  ],
+  "bones": 0
+ },
+ "vehicles/dzire": {
+  "file": "models/vehicles/dzire.glb",
+  "bytes": 1330732,
+  "triangles": 108802,
+  "vertices": 38775,
+  "size": [
+   1.93,
+   1.51,
+   4
+  ],
+  "materials": [
+   "reflector_bowl",
+   "chrome",
+   "silver",
+   "smoked_metal",
+   "dashboard",
+   "housing",
+   "liner",
+   "lining",
+   "mesh",
+   "rubber",
+   "seat",
+   "soot",
+   "trim",
+   "underbody",
+   "running_light",
+   "panel_gap",
+   "glass",
+   "gloss_black",
+   "headlight",
+   "glass_2",
+   "glass_3",
+   "glass_4",
+   "mirror",
+   "paint",
+   "reverse_light",
+   "glass_5",
+   "stop_light",
+   "taillight",
+   "exhaust",
+   "indicator_l",
+   "indicator_r",
+   "printed",
+   "colour_2a2c32",
+   "colour_d0d6de",
+   "colour_8d5a3b",
+   "colour_0d0d0f",
+   "brake_disc",
+   "metal",
+   "metal_2",
+   "chrome_2",
+   "tyre"
+  ],
+  "nodes": [
+   "dzire",
+   "body",
+   "body_half_l",
+   "body_half_r",
+   "body_mesh",
+   "body_printed",
+   "driver",
+   "driver_mesh",
+   "hub_fl",
+   "hub_fl_mesh",
+   "wheel_fl",
+   "wheel_fl_mesh",
+   "wheel_fl_tyre",
+   "wheel_fl_brake_disc",
+   "hub_fr",
+   "hub_fr_mesh",
+   "wheel_fr",
+   "wheel_fr_mesh",
+   "wheel_fr_tyre",
+   "wheel_fr_brake_disc",
+   "hub_rl",
+   "hub_rl_mesh",
+   "wheel_rl",
+   "wheel_rl_mesh",
+   "wheel_rl_tyre",
+   "wheel_rl_brake_disc",
+   "hub_rr",
+   "hub_rr_mesh",
+   "wheel_rr",
+   "wheel_rr_mesh",
+   "wheel_rr_tyre",
+   "wheel_rr_brake_disc"
+  ],
+  "bones": 0
+ },
+ "vehicles/ertiga": {
+  "file": "models/vehicles/ertiga.glb",
+  "bytes": 1575636,
+  "triangles": 125967,
+  "vertices": 46544,
+  "size": [
+   2.1,
+   1.9,
+   4.41
+  ],
+  "materials": [
+   "reflector_bowl",
+   "chrome",
+   "silver",
+   "dashboard",
+   "housing",
+   "liner",
+   "lining",
+   "mesh",
+   "rubber",
+   "seat",
+   "trim",
+   "underbody",
+   "panel_gap",
+   "glass",
+   "gloss_black",
+   "headlight",
+   "glass_2",
+   "glass_3",
+   "mirror",
+   "paint",
+   "colour_8a0d10",
+   "reverse_light",
+   "glass_4",
+   "stop_light",
+   "taillight",
+   "exhaust",
+   "soot",
+   "indicator_l",
+   "indicator_r",
+   "printed",
+   "colour_2a2c32",
+   "colour_3d4a3a",
+   "colour_8d5a3b",
+   "colour_0d0d0f",
+   "brake_disc",
+   "metal",
+   "housing_2",
+   "chrome_2",
+   "tyre"
+  ],
+  "nodes": [
+   "ertiga",
+   "body",
+   "body_half_l",
+   "body_half_r",
+   "body_mesh",
+   "body_printed",
+   "driver",
+   "driver_mesh",
+   "hub_fl",
+   "hub_fl_mesh",
+   "wheel_fl",
+   "wheel_fl_mesh",
+   "wheel_fl_tyre",
+   "wheel_fl_brake_disc",
+   "hub_fr",
+   "hub_fr_mesh",
+   "wheel_fr",
+   "wheel_fr_mesh",
+   "wheel_fr_tyre",
+   "wheel_fr_brake_disc",
+   "hub_rl",
+   "hub_rl_mesh",
+   "wheel_rl",
+   "wheel_rl_mesh",
+   "wheel_rl_tyre",
+   "wheel_rl_brake_disc",
+   "hub_rr",
+   "hub_rr_mesh",
+   "wheel_rr",
+   "wheel_rr_mesh",
+   "wheel_rr_tyre",
+   "wheel_rr_brake_disc"
+  ],
+  "bones": 0
+ },
+ "vehicles/f1": {
+  "file": "models/vehicles/f1.glb",
+  "bytes": 1158852,
+  "triangles": 60505,
+  "vertices": 29014,
+  "size": [
+   2.02,
+   1.07,
+   5.27
+  ],
+  "materials": [
+   "colour_b00a1e",
+   "colour_8d5a3b",
+   "colour_0d0d0f",
+   "colour_e9e7e0",
+   "colour_ffffff",
+   "colour_090a0b",
+   "headlight",
+   "colour_0b0c0e",
+   "colour_26282c",
+   "colour_e8c21a",
+   "paint_2",
+   "metal",
+   "metal_2",
+   "colour_ffffff_2",
+   "taillight",
+   "colour_1a0c0c",
+   "colour_101820",
+   "colour_b00a1e_2",
+   "metal_3",
+   "paint",
+   "glass",
+   "colour_18181a",
+   "metal_4"
+  ],
+  "nodes": [
+   "f1",
+   "body",
+   "body_half_l",
+   "body_half_r",
+   "body_mesh",
+   "body_paint",
+   "body_glass",
+   "hub_fl",
+   "hub_fl_mesh",
+   "wheel_fl",
+   "wheel_fl_mesh",
+   "hub_fr",
+   "hub_fr_mesh",
+   "wheel_fr",
+   "wheel_fr_mesh",
+   "hub_rl",
+   "hub_rl_mesh",
+   "wheel_rl",
+   "wheel_rl_mesh",
+   "hub_rr",
+   "hub_rr_mesh",
+   "wheel_rr",
+   "wheel_rr_mesh"
+  ],
+  "bones": 0
+ },
+ "vehicles/fortuner": {
+  "file": "models/vehicles/fortuner.glb",
+  "bytes": 1543876,
+  "triangles": 116885,
+  "vertices": 45839,
+  "size": [
+   2.08,
+   1.84,
+   4.8
+  ],
+  "materials": [
+   "reflector_bowl",
+   "chrome",
+   "silver",
+   "dashboard",
+   "housing",
+   "liner",
+   "mesh",
+   "rubber",
+   "seat",
+   "soot",
+   "trim",
+   "underbody",
+   "running_light",
+   "panel_gap",
+   "glass",
+   "gloss_black",
+   "headlight",
+   "glass_2",
+   "glass_3",
+   "mirror",
+   "paint",
+   "colour_8a0d10",
+   "reverse_light",
+   "glass_4",
+   "stop_light",
+   "taillight",
+   "exhaust",
+   "indicator_l",
+   "indicator_r",
+   "printed",
+   "colour_2a2c32",
+   "colour_d0d6de",
+   "colour_8d5a3b",
+   "colour_0d0d0f",
+   "brake_disc",
+   "metal",
+   "metal_2",
+   "chrome_2",
+   "tyre"
+  ],
+  "nodes": [
+   "fortuner",
+   "body",
+   "body_half_l",
+   "body_half_r",
+   "body_mesh",
+   "body_printed",
+   "driver",
+   "driver_mesh",
+   "hub_fl",
+   "hub_fl_mesh",
+   "wheel_fl",
+   "wheel_fl_mesh",
+   "wheel_fl_tyre",
+   "wheel_fl_brake_disc",
+   "hub_fr",
+   "hub_fr_mesh",
+   "wheel_fr",
+   "wheel_fr_mesh",
+   "wheel_fr_tyre",
+   "wheel_fr_brake_disc",
+   "hub_rl",
+   "hub_rl_mesh",
+   "wheel_rl",
+   "wheel_rl_mesh",
+   "wheel_rl_tyre",
+   "wheel_rl_brake_disc",
+   "hub_rr",
+   "hub_rr_mesh",
+   "wheel_rr",
+   "wheel_rr_mesh",
+   "wheel_rr_tyre",
+   "wheel_rr_brake_disc"
+  ],
+  "bones": 0
+ },
+ "vehicles/kitsune": {
+  "file": "models/vehicles/kitsune.glb",
+  "bytes": 1184468,
+  "triangles": 86425,
+  "vertices": 34630,
+  "size": [
+   1.99,
+   1.31,
+   4.27
+  ],
+  "materials": [
+   "reflector_bowl",
+   "chrome",
+   "exhaust",
+   "trim",
+   "dashboard",
+   "housing",
+   "liner",
+   "lining",
+   "mesh",
+   "rubber",
+   "seat",
+   "soot",
+   "underbody",
+   "running_light",
+   "panel_gap",
+   "glass",
+   "gloss_black",
+   "headlight",
+   "glass_2",
+   "glass_3",
+   "glass_4",
+   "mirror",
+   "paint",
+   "colour_8a0d10",
+   "reverse_light",
+   "glass_5",
+   "stop_light",
+   "taillight",
+   "indicator_l",
+   "indicator_r",
+   "printed",
+   "colour_2a2c32",
+   "colour_6b1f2a",
+   "colour_8d5a3b",
+   "colour_0d0d0f",
+   "brake_disc",
+   "metal",
+   "metal_2",
+   "chrome_2",
+   "tyre"
+  ],
+  "nodes": [
+   "kitsune",
+   "body",
+   "body_half_l",
+   "body_half_r",
+   "body_mesh",
+   "body_printed",
+   "driver",
+   "driver_mesh",
+   "hub_fl",
+   "hub_fl_mesh",
+   "wheel_fl",
+   "wheel_fl_mesh",
+   "wheel_fl_tyre",
+   "wheel_fl_brake_disc",
+   "hub_fr",
+   "hub_fr_mesh",
+   "wheel_fr",
+   "wheel_fr_mesh",
+   "wheel_fr_tyre",
+   "wheel_fr_brake_disc",
+   "hub_rl",
+   "hub_rl_mesh",
+   "wheel_rl",
+   "wheel_rl_mesh",
+   "wheel_rl_tyre",
+   "wheel_rl_brake_disc",
+   "hub_rr",
+   "hub_rr_mesh",
+   "wheel_rr",
+   "wheel_rr_mesh",
+   "wheel_rr_tyre",
+   "wheel_rr_brake_disc"
+  ],
+  "bones": 0
+ },
+ "vehicles/nexon": {
+  "file": "models/vehicles/nexon.glb",
+  "bytes": 1394624,
+  "triangles": 109610,
+  "vertices": 41095,
+  "size": [
+   2.02,
+   1.61,
+   4.03
+  ],
+  "materials": [
+   "reflector_bowl",
+   "chrome",
+   "silver",
+   "trim",
+   "dashboard",
+   "housing",
+   "liner",
+   "lining",
+   "mesh",
+   "rubber",
+   "seat",
+   "soot",
+   "underbody",
+   "running_light",
+   "panel_gap",
+   "glass",
+   "gloss_black",
+   "headlight",
+   "glass_2",
+   "glass_3",
+   "mirror",
+   "paint",
+   "colour_8a0d10",
+   "reverse_light",
+   "glass_4",
+   "stop_light",
+   "taillight",
+   "exhaust",
+   "indicator_l",
+   "indicator_r",
+   "printed",
+   "colour_2a2c32",
+   "colour_e8e4da",
+   "colour_8d5a3b",
+   "colour_0d0d0f",
+   "brake_disc",
+   "metal",
+   "metal_2",
+   "chrome_2",
+   "tyre"
+  ],
+  "nodes": [
+   "nexon",
+   "body",
+   "body_half_l",
+   "body_half_r",
+   "body_mesh",
+   "body_printed",
+   "driver",
+   "driver_mesh",
+   "hub_fl",
+   "hub_fl_mesh",
+   "wheel_fl",
+   "wheel_fl_mesh",
+   "wheel_fl_tyre",
+   "wheel_fl_brake_disc",
+   "hub_fr",
+   "hub_fr_mesh",
+   "wheel_fr",
+   "wheel_fr_mesh",
+   "wheel_fr_tyre",
+   "wheel_fr_brake_disc",
+   "hub_rl",
+   "hub_rl_mesh",
+   "wheel_rl",
+   "wheel_rl_mesh",
+   "wheel_rl_tyre",
+   "wheel_rl_brake_disc",
+   "hub_rr",
+   "hub_rr_mesh",
+   "wheel_rr",
+   "wheel_rr_mesh",
+   "wheel_rr_tyre",
+   "wheel_rr_brake_disc"
+  ],
+  "bones": 0
+ },
+ "vehicles/raftaar": {
+  "file": "models/vehicles/raftaar.glb",
+  "bytes": 1379684,
+  "triangles": 100655,
+  "vertices": 41575,
+  "size": [
+   2.12,
+   1.16,
+   4.55
+  ],
+  "materials": [
+   "chrome",
+   "silver",
+   "trim",
+   "dashboard",
+   "housing",
+   "liner",
+   "lining",
+   "mesh",
+   "rubber",
+   "seat",
+   "soot",
+   "underbody",
+   "running_light",
+   "panel_gap",
+   "glass",
+   "gloss_black",
+   "headlight",
+   "glass_2",
+   "glass_3",
+   "mirror",
+   "paint",
+   "colour_8a0d10",
+   "glass_4",
+   "stop_light",
+   "taillight",
+   "reverse_light",
+   "indicator_l",
+   "indicator_r",
+   "printed",
+   "colour_2a2c32",
+   "colour_d0d6de",
+   "colour_8d5a3b",
+   "colour_0d0d0f",
+   "brake_disc",
+   "metal",
+   "metal_2",
+   "chrome_2",
+   "tyre"
+  ],
+  "nodes": [
+   "raftaar",
+   "body",
+   "body_half_l",
+   "body_half_r",
+   "body_mesh",
+   "body_printed",
+   "driver",
+   "driver_mesh",
+   "hub_fl",
+   "hub_fl_mesh",
+   "wheel_fl",
+   "wheel_fl_mesh",
+   "wheel_fl_tyre",
+   "wheel_fl_brake_disc",
+   "hub_fr",
+   "hub_fr_mesh",
+   "wheel_fr",
+   "wheel_fr_mesh",
+   "wheel_fr_tyre",
+   "wheel_fr_brake_disc",
+   "hub_rl",
+   "hub_rl_mesh",
+   "wheel_rl",
+   "wheel_rl_mesh",
+   "wheel_rl_tyre",
+   "wheel_rl_brake_disc",
+   "hub_rr",
+   "hub_rr_mesh",
+   "wheel_rr",
+   "wheel_rr_mesh",
+   "wheel_rr_tyre",
+   "wheel_rr_brake_disc"
+  ],
+  "bones": 0
+ },
+ "vehicles/shera": {
+  "file": "models/vehicles/shera.glb",
+  "bytes": 1555960,
+  "triangles": 124724,
+  "vertices": 46050,
+  "size": [
+   2.15,
+   1.85,
+   4.69
+  ],
+  "materials": [
+   "reflector_bowl",
+   "chrome",
+   "silver",
+   "dashboard",
+   "housing",
+   "liner",
+   "mesh",
+   "rubber",
+   "seat",
+   "soot",
+   "trim",
+   "underbody",
+   "running_light",
+   "panel_gap",
+   "glass",
+   "gloss_black",
+   "headlight",
+   "glass_2",
+   "glass_3",
+   "mirror",
+   "paint",
+   "reverse_light",
+   "glass_4",
+   "stop_light",
+   "taillight",
+   "exhaust",
+   "indicator_l",
+   "indicator_r",
+   "printed",
+   "colour_2a2c32",
+   "colour_3d4a3a",
+   "colour_8d5a3b",
+   "colour_0d0d0f",
+   "brake_disc",
+   "metal",
+   "metal_2",
+   "chrome_2",
+   "tyre"
+  ],
+  "nodes": [
+   "shera",
+   "body",
+   "body_half_l",
+   "body_half_r",
+   "body_mesh",
+   "body_printed",
+   "driver",
+   "driver_mesh",
+   "hub_fl",
+   "hub_fl_mesh",
+   "wheel_fl",
+   "wheel_fl_mesh",
+   "wheel_fl_tyre",
+   "wheel_fl_brake_disc",
+   "hub_fr",
+   "hub_fr_mesh",
+   "wheel_fr",
+   "wheel_fr_mesh",
+   "wheel_fr_tyre",
+   "wheel_fr_brake_disc",
+   "hub_rl",
+   "hub_rl_mesh",
+   "wheel_rl",
+   "wheel_rl_mesh",
+   "wheel_rl_tyre",
+   "wheel_rl_brake_disc",
+   "hub_rr",
+   "hub_rr_mesh",
+   "wheel_rr",
+   "wheel_rr_mesh",
+   "wheel_rr_tyre",
+   "wheel_rr_brake_disc"
+  ],
+  "bones": 0
+ },
+ "vehicles/thar": {
+  "file": "models/vehicles/thar.glb",
+  "bytes": 1320048,
+  "triangles": 103003,
+  "vertices": 38190,
+  "size": [
+   1.99,
+   1.84,
+   4
+  ],
+  "materials": [
+   "reflector_bowl",
+   "chrome",
+   "silver",
+   "smoked_metal",
+   "dashboard",
+   "housing",
+   "liner",
+   "mesh",
+   "rubber",
+   "seat",
+   "soot",
+   "trim",
+   "underbody",
+   "running_light",
+   "panel_gap",
+   "glass",
+   "gloss_black",
+   "headlight",
+   "glass_2",
+   "glass_3",
+   "mirror",
+   "paint",
+   "colour_8a0d10",
+   "reverse_light",
+   "glass_4",
+   "stop_light",
+   "taillight",
+   "exhaust",
+   "indicator_l",
+   "indicator_r",
+   "printed",
+   "colour_2a2c32",
+   "colour_d0d6de",
+   "colour_8d5a3b",
+   "colour_0d0d0f",
+   "brake_disc",
+   "metal",
+   "metal_2",
+   "chrome_2",
+   "tyre"
+  ],
+  "nodes": [
+   "thar",
+   "body",
+   "body_half_l",
+   "body_half_r",
+   "body_mesh",
+   "body_printed",
+   "driver",
+   "driver_mesh",
+   "hub_fl",
+   "hub_fl_mesh",
+   "wheel_fl",
+   "wheel_fl_mesh",
+   "wheel_fl_tyre",
+   "wheel_fl_brake_disc",
+   "hub_fr",
+   "hub_fr_mesh",
+   "wheel_fr",
+   "wheel_fr_mesh",
+   "wheel_fr_tyre",
+   "wheel_fr_brake_disc",
+   "hub_rl",
+   "hub_rl_mesh",
+   "wheel_rl",
+   "wheel_rl_mesh",
+   "wheel_rl_tyre",
+   "wheel_rl_brake_disc",
+   "hub_rr",
+   "hub_rr_mesh",
+   "wheel_rr",
+   "wheel_rr_mesh",
+   "wheel_rr_tyre",
+   "wheel_rr_brake_disc"
+  ],
+  "bones": 0
+ },
+ "vehicles/toofan": {
+  "file": "models/vehicles/toofan.glb",
+  "bytes": 1587892,
+  "triangles": 123610,
+  "vertices": 47759,
+  "size": [
+   1.93,
+   1.56,
+   4.09
+  ],
+  "materials": [
+   "reflector_bowl",
+   "chrome",
+   "trim",
+   "dashboard",
+   "housing",
+   "liner",
+   "lining",
+   "mesh",
+   "rubber",
+   "seat",
+   "underbody",
+   "running_light",
+   "panel_gap",
+   "glass",
+   "gloss_black",
+   "headlight",
+   "glass_2",
+   "glass_3",
+   "glass_4",
+   "mirror",
+   "paint",
+   "colour_8a0d10",
+   "reverse_light",
+   "glass_5",
+   "stop_light",
+   "taillight",
+   "soot",
+   "indicator_l",
+   "indicator_r",
+   "printed",
+   "colour_2a2c32",
+   "colour_3d4a3a",
+   "colour_8d5a3b",
+   "colour_0d0d0f",
+   "brake_disc",
+   "metal",
+   "metal_2",
+   "chrome_2",
+   "tyre"
+  ],
+  "nodes": [
+   "toofan",
+   "body",
+   "body_half_l",
+   "body_half_r",
+   "body_mesh",
+   "body_printed",
+   "driver",
+   "driver_mesh",
+   "hub_fl",
+   "hub_fl_mesh",
+   "wheel_fl",
+   "wheel_fl_mesh",
+   "wheel_fl_tyre",
+   "wheel_fl_brake_disc",
+   "hub_fr",
+   "hub_fr_mesh",
+   "wheel_fr",
+   "wheel_fr_mesh",
+   "wheel_fr_tyre",
+   "wheel_fr_brake_disc",
+   "hub_rl",
+   "hub_rl_mesh",
+   "wheel_rl",
+   "wheel_rl_mesh",
+   "wheel_rl_tyre",
+   "wheel_rl_brake_disc",
+   "hub_rr",
+   "hub_rr_mesh",
+   "wheel_rr",
+   "wheel_rr_mesh",
+   "wheel_rr_tyre",
+   "wheel_rr_brake_disc"
+  ],
+  "bones": 0
+ },
+ "vehicles/tuktuk": {
+  "file": "models/vehicles/tuktuk.glb",
+  "bytes": 1052588,
+  "triangles": 57656,
+  "vertices": 30538,
+  "size": [
+   1.47,
+   1.71,
+   2.69
+  ],
+  "materials": [
+   "paint",
+   "colour_101113",
+   "colour_151516",
+   "glass",
+   "colour_0f7a45",
+   "chrome",
+   "colour_1a1b1d",
+   "colour_0d0d0e",
+   "headlight",
+   "metal",
+   "reverse_light",
+   "colour_f2f3ef",
+   "colour_8f8b80",
+   "colour_8a0d10",
+   "mirror",
+   "colour_f6c800",
+   "colour_b98d08",
+   "taillight",
+   "metal_3",
+   "colour_f0a000",
+   "indicator_l",
+   "indicator_r",
+   "colour_1d1e20",
+   "metal_2",
+   "colour_4a3d34",
+   "colour_17181b",
+   "colour_e9e9e2",
+   "printed",
+   "colour_5b5243",
+   "colour_857a58",
+   "colour_8d5a3b",
+   "colour_0d0d0f",
+   "colour_2b1c12",
+   "colour_0d0d0e_2",
+   "colour_151516_2",
+   "colour_101113_2",
+   "metal_4",
+   "colour_e9e9e2_2",
+   "colour_8a0d10_2",
+   "colour_857a58_2",
+   "metal_5"
+  ],
+  "nodes": [
+   "tuktuk",
+   "body",
+   "body_half_l",
+   "body_half_r",
+   "body_mesh",
+   "body_printed",
+   "driver",
+   "driver_mesh",
+   "hub_fl",
+   "hub_fl_mesh",
+   "wheel_fl",
+   "wheel_fl_mesh",
+   "hub_fr",
+   "wheel_fr",
+   "hub_rl",
+   "wheel_rl",
+   "wheel_rl_mesh",
+   "hub_rr",
+   "wheel_rr",
+   "wheel_rr_mesh"
+  ],
+  "bones": 0
+ },
+ "vehicles/wagonr": {
+  "file": "models/vehicles/wagonr.glb",
+  "bytes": 1348608,
+  "triangles": 100184,
+  "vertices": 39618,
+  "size": [
+   1.92,
+   1.72,
+   3.66
+  ],
+  "materials": [
+   "reflector_bowl",
+   "chrome",
+   "silver",
+   "trim",
+   "dashboard",
+   "housing",
+   "liner",
+   "lining",
+   "mesh",
+   "rubber",
+   "seat",
+   "underbody",
+   "panel_gap",
+   "glass",
+   "gloss_black",
+   "headlight",
+   "glass_2",
+   "glass_3",
+   "mirror",
+   "paint",
+   "colour_8a0d10",
+   "reverse_light",
+   "glass_4",
+   "stop_light",
+   "taillight",
+   "exhaust",
+   "soot",
+   "indicator_l",
+   "indicator_r",
+   "printed",
+   "colour_2a2c32",
+   "colour_24344f",
+   "colour_8d5a3b",
+   "colour_0d0d0f",
+   "brake_disc",
+   "metal",
+   "metal_2",
+   "chrome_2",
+   "tyre"
+  ],
+  "nodes": [
+   "wagonr",
+   "body",
+   "body_half_l",
+   "body_half_r",
+   "body_mesh",
+   "body_printed",
+   "driver",
+   "driver_mesh",
+   "hub_fl",
+   "hub_fl_mesh",
+   "wheel_fl",
+   "wheel_fl_mesh",
+   "wheel_fl_tyre",
+   "wheel_fl_brake_disc",
+   "hub_fr",
+   "hub_fr_mesh",
+   "wheel_fr",
+   "wheel_fr_mesh",
+   "wheel_fr_tyre",
+   "wheel_fr_brake_disc",
+   "hub_rl",
+   "hub_rl_mesh",
+   "wheel_rl",
+   "wheel_rl_mesh",
+   "wheel_rl_tyre",
+   "wheel_rl_brake_disc",
+   "hub_rr",
+   "hub_rr_mesh",
+   "wheel_rr",
+   "wheel_rr_mesh",
+   "wheel_rr_tyre",
+   "wheel_rr_brake_disc"
+  ],
+  "bones": 0
+ }
+}

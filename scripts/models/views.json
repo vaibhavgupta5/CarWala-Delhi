@@ -1,0 +1,7 @@
+{
+  "landmarks": { "el": 12 },
+  "landmarks/jai-prakash-yantra": { "el": 38 },
+  "landmarks/ram-yantra": { "el": 20 },
+  "landmarks/samrat-yantra": { "az": -8, "el": 22 },
+  "people": { "az": 22, "el": 6 }
+}
