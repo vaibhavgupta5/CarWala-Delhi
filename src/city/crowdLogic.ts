@@ -1,0 +1,251 @@
+/**
+ * The crowd's pure logic (no three.js), so it can be tested headless
+ * (scripts/crowd-check.ts): the walk cycle (stride matched to ground speed so
+ * feet stay planted), line of sight past buildings (people appear and vanish
+ * where nobody is looking), and the street-fight director (when a scuffle may
+ * start, what happens next, when it breaks up).
+ */
+
+/** Joint indices: hips, knees, leg splay, shoulders, arm splay, elbows (L, R), then head yaw and pitch. */
+export const J = { hipL: 0, hipR: 1, kneeL: 2, kneeR: 3, lsL: 4, lsR: 5, shL: 6, shR: 7, asL: 8, asR: 9, elL: 10, elR: 11, headY: 12, headP: 13 } as const;
+export const NJ = 14;
+
+/** Hip height of a size-1 person, and the leg segments (hip → knee → sole), m. */
+export const LEG = 0.86;
+export const THIGH = 0.42;
+export const SHIN = 0.448;
+
+const TAU = Math.PI * 2;
+const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+const smooth = (x: number) => {
+  const t = clamp(x, 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+/** Step length (m, one footfall to the next) at ground speed v (m/s), leg length L; `short` < 1 for the old and sarees. */
+export function stepLength(v: number, L: number, short = 1) {
+  return L * Math.min(1.45, 0.3 + 0.4 * Math.max(0, v)) * short;
+}
+
+/** 0 walking … 1 running, from ground speed. */
+export function runBlend(v: number) {
+  return smooth((v - 2.2) / 1.0);
+}
+
+/** How much the legs swing at all: 0 standing, 1 walking (eases in as they set off and out as they stop). */
+export function moveAmount(v: number) {
+  return smooth((v - 0.1) / 0.45);
+}
+
+/** Step length the pose uses (shrinks to nothing as they stop). */
+export function poseStep(v: number, L: number, short: number) {
+  return stepLength(Math.max(v, 0.6), L, short) * moveAmount(v);
+}
+
+/** Share of the cycle each foot is on the ground: half walking, about a third running (the rest is flight). */
+export function stanceShare(run: number) {
+  return 0.5 - 0.15 * run;
+}
+
+/**
+ * Gait phase rate (rad/s; one step per π, a stride per 2π) so the planted foot
+ * keeps still on the ground. Cadence is capped (about 2.4 steps/s walking, 3.6
+ * running, a little quicker for small people), which only matters while setting
+ * off or stopping.
+ */
+export function phaseRate(v: number, L: number, short: number, run: number, size: number) {
+  const step = poseStep(v, L, short);
+  return Math.min((Math.PI * v) / Math.max(step, 0.05), (Math.PI * (2.4 + run * 1.2)) / Math.sqrt(size));
+}
+
+/** Hip angle that puts the sole `z` ahead of the hip (model units) for a knee bend: two Newton steps from the straight leg. */
+function hipFor(z: number, knee: number) {
+  const straight = -Math.asin(clamp(z / (THIGH + SHIN), -0.95, 0.95));
+  let hip = straight;
+  for (let it = 0; it < 2; it++) {
+    const f = -THIGH * Math.sin(hip) - SHIN * Math.sin(hip + knee) - z;
+    const df = -THIGH * Math.cos(hip) - SHIN * Math.cos(hip + knee);
+    if (Math.abs(df) < 0.2) break;
+    hip -= f / df;
+  }
+  return Math.abs(hip - straight) < 0.6 ? hip : straight;
+}
+
+/**
+ * Leg and arm angles for the walk (or run) cycle into `o` (see J), and how far
+ * the hips sit below standing height (m, ≤ 0 on the ground) so the planted
+ * foot stays on it. Each foot is planted for part of the cycle, sliding back
+ * under the hip at exactly the walking speed (so still in the world), then
+ * swings forward with the knee lifted, easing off and back onto the ground
+ * (still in the world at lift-off and touch-down). Running adds a flight
+ * phase. Hip angles are negative forward, knees positive bent, shoulders
+ * negative forward.
+ */
+export function walkPose(o: Float32Array, phase: number, v: number, L: number, short: number, run: number, limp: boolean) {
+  const m = moveAmount(v);
+  const step = poseStep(v, L, short);
+  const beta = stanceShare(run);
+  // Foot travel under the hip while planted.
+  const travel = 2 * beta * step;
+  const scale = L / LEG;
+  const zMax = travel / 2 / scale;
+  let bob = NaN;
+  let flight = 0;
+  for (let side = 0; side < 2; side++) {
+    const u = (((phase + side * Math.PI) % TAU) + TAU) % TAU / TAU;
+    let z: number, knee: number;
+    if (u < beta) {
+      // Planted: from in front to behind, at a steady rate; running, the knee gives a little.
+      const w = u / beta;
+      z = zMax - 2 * zMax * w;
+      knee = 0.05 + run * 0.3 * Math.sin(Math.PI * w);
+    } else {
+      // Swinging through: in the world the foot covers a stride of ground, easing off and
+      // back down; the knee folds early and is straight again before touch-down.
+      const w = (u - beta) / (1 - beta);
+      z = -zMax + ((2 * step) / scale) * ((1 - Math.cos(Math.PI * w)) / 2) - ((2 * step * (1 - beta)) / scale) * w;
+      knee = (0.05 + (0.95 + run * 0.85) * Math.sin(Math.PI * Math.min(1, w / 0.8))) * m;
+      // Running: both feet off the ground just after lift-off and before touch-down.
+      if (run > 0 && (w < 0.5 - beta || w > 1 - (0.5 - beta))) flight = Math.sin(Math.PI * (w < 0.5 ? w : 1 - w) / (1 - 2 * beta + 1e-6));
+    }
+    knee = Math.max(0.04, knee);
+    let hip = hipFor(z, knee);
+    if (limp && side === 1) {
+      hip *= 0.5;
+      knee *= 0.4;
+    }
+    o[side === 0 ? J.hipL : J.hipR] = hip;
+    o[side === 0 ? J.kneeL : J.kneeR] = knee;
+    // The planted leg sets the hip height.
+    if (u < beta) bob = (THIGH * Math.cos(hip) + SHIN * Math.cos(hip + knee) - THIGH - SHIN) * scale;
+    // Arms swing against their own side's leg; bent and pumping when running.
+    o[side === 0 ? J.shL : J.shR] = -hip * (0.75 - run * 0.15) - run * 0.25;
+    o[side === 0 ? J.elL : J.elR] = -(0.18 + 0.75 * Math.max(0, hip) * m) * (1 - run) - 1.45 * run;
+  }
+  if (bob !== bob) {
+    // In the air (running): from the height at lift-off, up a little and back.
+    const r = hipFor(zMax, 0.05);
+    bob = (THIGH * Math.cos(r) + SHIN * Math.cos(r + 0.05) - THIGH - SHIN) * scale + 0.05 * run * Math.max(0, Math.min(1, flight));
+  }
+  return bob;
+}
+
+/**
+ * Whether a building stands between two points (seen from above, every `step`
+ * metres): people behind one are out of sight, so they can appear or leave
+ * there without anyone seeing it. The first and last metres are skipped (the
+ * camera, and someone standing against a wall).
+ */
+export function lineBlocked(ax: number, az: number, bx: number, bz: number, solid: (x: number, z: number) => boolean, step = 2, skipA = 2.5, skipB = 1.2) {
+  const dx = bx - ax, dz = bz - az;
+  const d = Math.hypot(dx, dz);
+  if (d < skipA + skipB) return false;
+  const ux = dx / d, uz = dz / d;
+  for (let t = skipA; t < d - skipB; t += step) if (solid(ax + ux * t, az + uz * t)) return true;
+  return false;
+}
+
+/** Fade from distance: whole up close, gone by `far` (people never pop at the edge of the crowd). */
+export function distanceFade(d: number, far: number, band: number) {
+  return clamp((far - d) / band, 0, 1);
+}
+
+// ---------------------------------------------------------------------------
+// Street fights.
+
+/** Seconds before the first street fight can happen, and between one and the next. */
+export const FIGHT_FIRST = 40;
+export const FIGHT_GAP: [number, number] = [75, 150];
+/** Mean extra wait once the gap is over, while the city is awake (s). */
+export const FIGHT_MEAN = 25;
+
+export interface FightWorld {
+  hours: number;
+  rain: boolean;
+  /** Fights going on now (street or road rage). */
+  active: number;
+}
+
+/**
+ * Decides when a street fight may break out near the player: never two at
+ * once, never within a minute or two of the last, not at night or in the rain,
+ * and then at a random moment (so it isn't clockwork).
+ */
+export class FightDirector {
+  wait: number;
+  private retry = false;
+  private rnd: () => number;
+  constructor(rnd: () => number = Math.random) {
+    this.rnd = rnd;
+    this.wait = FIGHT_FIRST + rnd() * 20;
+  }
+
+  /** True when a street fight should start now (the caller then picks two people, or reports none). */
+  tick(dt: number, w: FightWorld) {
+    if (w.active > 0) return false;
+    this.wait -= dt;
+    if (this.wait > 0) return false;
+    if (w.rain || w.hours < 8.5 || w.hours > 23.5) {
+      this.wait = 10;
+      return false;
+    }
+    // Due, and the last look found nobody: look again now (the player has moved on a bit).
+    if (this.retry) return true;
+    return this.rnd() < dt / FIGHT_MEAN;
+  }
+
+  /** A fight started: nothing more until it has ended. */
+  started() {
+    this.wait = Infinity;
+    this.retry = false;
+  }
+
+  /** It ended: wait the gap before the next. */
+  ended() {
+    this.wait = FIGHT_GAP[0] + this.rnd() * (FIGHT_GAP[1] - FIGHT_GAP[0]);
+  }
+
+  /** Nobody suitable in view: try again shortly. */
+  none() {
+    this.wait = 4;
+    this.retry = true;
+  }
+}
+
+export type BlowKind = 'shove' | 'punch' | 'swing' | 'point';
+
+/**
+ * The next thing a fighter does, and how long until the one after: the
+ * face-off is chest-bumping, finger-pointing and shoves; the brawl is mostly
+ * punches, some shoves and wild swings that miss. `len` is how long the move
+ * takes (s), and `at` the fraction of it when it lands.
+ */
+export function nextBeat(stage: 1 | 2, rnd: () => number) {
+  const r = rnd();
+  let kind: BlowKind;
+  if (stage === 1) kind = r < 0.45 ? 'shove' : 'point';
+  else kind = r < 0.55 ? 'punch' : r < 0.8 ? 'shove' : 'swing';
+  const len = kind === 'punch' ? 0.42 : kind === 'swing' ? 0.55 : kind === 'shove' ? 0.5 : 0.9;
+  const at = kind === 'shove' ? 0.45 : kind === 'point' ? 1 : 0.55;
+  const gap = stage === 1 ? 1.2 + rnd() * 1.4 : 0.65 + rnd() * 0.9;
+  return { kind, len, at, gap };
+}
+
+/**
+ * Whether the player breaks a fight up: driving at it (closing fast, on a line
+ * that passes close), anything but a crawl right next to it, or a horn blast
+ * nearby. `honkAge` is seconds since the horn was last pressed, at (hx, hz).
+ */
+export function threatens(cx: number, cz: number, car: { x: number; z: number; vx: number; vz: number }, honkAge: number, hx: number, hz: number) {
+  // A horn carries: anywhere a fight can start in the player's view (up to 70 m off).
+  if (honkAge < 0.3 && Math.hypot(hx - cx, hz - cz) < 75) return true;
+  const dx = cx - car.x, dz = cz - car.z;
+  const d = Math.hypot(dx, dz) || 1;
+  const sp = Math.hypot(car.vx, car.vz);
+  if (d < 6 && sp > 1.5) return true;
+  const closing = (car.vx * dx + car.vz * dz) / d;
+  if (d < 14 && closing > 4) return true;
+  // Further out: coming straight at it quickly (passes within ~4.5 m).
+  const miss = sp > 0.1 ? Math.abs(car.vx * dz - car.vz * dx) / sp : d;
+  return d < 26 && closing > 6 && miss < 4.5;
+}

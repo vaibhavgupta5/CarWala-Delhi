@@ -1,0 +1,257 @@
+/**
+ * Races against rivals without a browser: the real rivals (src/game/RaceBots.ts), traffic
+ * (src/city/Traffic.ts), events and roads of a built map, and the player's car in the real physics
+ * (the built WASM, on flat ground), put together the way src/game/Game.ts does it.
+ *
+ * The player: `race` follows the line and brakes for what's ahead, `ram` follows it flat out into
+ * anything, `crawl` does 9 km/h down the middle, `park` stops on the line after 60 m, `idle` never leaves the grid.
+ *
+ * Checks: nobody passes through anybody (player, rivals, traffic), rivals stay out of buildings and
+ * on the road, none stands still for long or jumps in view, and they all finish.
+ *
+ * Run: node --import ./scripts/traffic-sim-hooks.mjs scripts/race-bots.ts [--zone starter] [--level medium]
+ *   [--events 4] [--player race,ram,crawl,park,idle] [--seed 5]
+ */
+import { readFileSync } from 'node:fs';
+import * as THREE from 'three/webgpu';
+import { RoadGraph } from '../src/world/delhi/RoadGraph.ts';
+import { SimBridge, S } from '../src/sim/SimBridge.ts';
+import { Traffic } from '../src/city/Traffic.ts';
+import { HitMeter, satBoxes, type HitTaker } from '../src/city/contacts.ts';
+import { RaceBots, RacePath, BOT_LEVELS, gridSlots, startHeading, type BotLevel } from '../src/game/RaceBots.ts';
+import { buildEvents } from '../src/game/events.ts';
+import { CARS } from '../src/cars/catalog.ts';
+
+const arg = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
+const zone = arg('--zone', 'starter'), level = arg('--level', 'medium') as BotLevel;
+const modes = arg('--player', 'race').split(',');
+const FPS = Number(arg('--fps', '60'));
+let st = Number(arg('--seed', '5')) >>> 0;
+const seed0 = st;
+Math.random = () => {
+  st = (st + 0x6d2b79f5) >>> 0;
+  let q = Math.imul(st ^ (st >>> 15), 1 | st);
+  q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q;
+  return ((q ^ (q >>> 14)) >>> 0) / 4294967296;
+};
+const world = JSON.parse(readFileSync(new URL(`../public/maps/${zone}/world.json`, import.meta.url), 'utf8'));
+// The physics ground is a flat plane: lay the roads flat too.
+for (const n of world.nodes) n[2] = 0;
+for (const e of world.edges) e.y = e.y.map(() => 0);
+const graph = new RoadGraph(world);
+const info = console.info;
+let resets = 0, chatty = process.argv.includes('--log');
+console.info = (m: string) => {
+  if (/unstuck|reset at/.test(m)) {
+    resets++;
+    if (chatty) info(m);
+  } else if (chatty) info(m);
+};
+const wasm = await WebAssembly.compile(readFileSync(new URL('../src/sim/generated/carwala_sim.wasm', import.meta.url)));
+const CAR = CARS.find((c) => c.id === 'baleno') ?? CARS.find((c) => c.style === 'hatch') ?? CARS[0];
+const MASS = (CAR.params.mass as number) ?? 1150, HW = CAR.width / 2, HL = CAR.length / 2;
+const bad: string[] = [];
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+type M = { n: number; deep: number; max: number };
+async function race(id: number, mode: string) {
+  const e = buildEvents(graph, undefined, zone).filter((x) => x.kind === 'sprint' || x.kind === 'circuit')[id];
+  if (!e) return false;
+  st = seed0;
+  resets = 0;
+  const ex = (await WebAssembly.instantiate(wasm, {})).exports as unknown as { sim_init(dt: number): void };
+  ex.sim_init(1 / 120);
+  const sim = new (SimBridge as unknown as new (e: unknown, dt: number) => SimBridge)(ex, 1 / 120);
+  sim.setParam(sim.paramIndex('mass'), MASS);
+  const c = sim.curr;
+  const yaw = () => Math.atan2(2 * (c[S.quat + 3] * c[S.quat + 1] + c[S.quat] * c[S.quat + 2]), 1 - 2 * (c[S.quat + 1] ** 2 + c[S.quat + 2] ** 2));
+  let crashes = 0;
+  const traffic = new Traffic(graph, sim, {
+    honk: () => {}, bark: () => {}, nearMiss: () => {}, thelaChase: () => {}, crash: () => crashes++,
+    carImpulse: (ix, iz, x, z) => sim.applyCarImpulse(ix, 0, iz, x, c[S.pos + 1], z),
+  });
+  traffic.density = Number(arg('--density', '0.6'));
+  const camera = new THREE.PerspectiveCamera(60, 1.7, 0.1, 1000);
+  const car = { position: new THREE.Vector3() };
+  const hitTakers: HitTaker[] = [];
+  const game = {
+    save: { data: { current: CAR.id } }, sim, scene: new THREE.Scene(), traffic, camera, car, carYaw: 0, graph, hitTakers,
+    env: { lampsOn: false }, postNear: () => false,
+  };
+  const path = new RacePath(graph, e, 46);
+  const n = BOT_LEVELS[level].count + 1, slots = gridSlots(path, n), mine = Math.min(2, n - 1);
+  const pose = path.at(slots[mine].s, { x: 0, y: 0, z: 0, tx: 0, tz: 1, lo: 0, hi: 0, i: 0 });
+  sim.setSpawn(pose.x + pose.tz * slots[mine].lat, 0.6, pose.z - pose.tx * slots[mine].lat, startHeading(graph, e));
+  sim.resetCar();
+  const bots = new RaceBots(game as never, e, level, slots, path, mine);
+  bots.playerS = slots[mine].s;
+  const hits = new HitMeter();
+  const vv = { x: 0, y: 0, z: 0 };
+  const mk = (): M => ({ n: 0, deep: 0, max: 0 });
+  const pb = mk(), bb = mk(), bt = mk(), off = mk();
+  const add = (m: M, d: number) => { if (d > 0.05) { m.n++; m.max = Math.max(m.max, d); if (d > 0.35) m.deep++; } };
+  let walls = 0, still = 0, tele = 0, slides = 0, hitsYou = 0, hard = 0, rearEarly = 0, ghost = 0, acc = 0, yMax = 0, held = 0, slowBots = 0;
+  const eye = new THREE.Frustum(), eyeM = new THREE.Matrix4(), ball = new THREE.Sphere(new THREE.Vector3(), 3);
+  const inView = (x: number, y: number, z: number) => {
+    const d = Math.hypot(x - camera.position.x, z - camera.position.z);
+    eye.setFromProjectionMatrix(eyeM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    ball.center.set(x, y + 1, z);
+    return d < 20 || (d < 190 && eye.intersectsSphere(ball));
+  };
+  const last = new Map<unknown, { x: number; z: number; still: number; st: string }>();
+  const tp = { x: 0, y: 0, z: 0, tx: 0, tz: 1, lo: 0, hi: 0, i: 0 };
+  const dt = 1 / FPS;
+  let wedged = 0, backT = 0, t = -1, youFin = 0, cpu = 0, frames = 0;
+  const limit = mode === 'race' || mode === 'ram' ? 600 : 150;
+  for (; t < limit; t += dt) {
+    const go = t >= 0;
+    // The player at the wheel.
+    const v = c[S.speed], p = car.position;
+    const ahead = path.at(Math.min(path.len - 1, bots.playerS + 8 + v * 0.55), tp);
+    const err = wrap(Math.atan2(ahead.x - p.x, ahead.z - p.z) - yaw());
+    let thr = 0, brk = 0, want = 0;
+    if (go) {
+      want = 60;
+      const i0 = Math.floor(bots.playerS / 2);
+      for (let i = i0; i < Math.min(path.n, i0 + 60); i++) want = Math.min(want, Math.sqrt((Math.max(3.5, path.k[i] * 2.0)) ** 2 + 2 * 5 * Math.max(0, i * 2 - bots.playerS)));
+      if (mode === 'crawl') want = Math.min(want, 2.5);
+      if (mode === 'park' && bots.playerS > path.startS + 60) want = 0;
+      if (mode === 'idle') want = 0;
+      if (youFin) want = bots.playerS < path.len - 6 ? 8 : 0;
+      if (mode !== 'ram') {
+        const fx = Math.sin(yaw()), fz = Math.cos(yaw());
+        const see = (x: number, z: number, vx: number, vz: number, hw: number, hl: number) => {
+          const f = (x - p.x) * fx + (z - p.z) * fz, s = (x - p.x) * fz - (z - p.z) * fx, room = f - hl - HL - 1.5;
+          if (f > 0 && f < 60 && Math.abs(s) < hw + HW + 0.2) want = Math.min(want, Math.max(0, vx * fx + vz * fz) + Math.max(0, room) * 0.8);
+        };
+        for (const b of bots.bots) see(b.x, b.z, Math.sin(b.yaw) * b.v, Math.cos(b.yaw) * b.v, b.car.width / 2, b.car.length / 2);
+        for (const a of traffic.agents) see(a.x, a.z, Math.sin(a.yaw) * a.speed, Math.cos(a.yaw) * a.speed, a.half[0], a.half[2]);
+      }
+      thr = v < want - 0.3 ? 1 : v < want ? 0.4 : 0;
+      brk = v > want + 0.8 ? Math.min(1, (v - want) * 0.3) : want === 0 ? 0.4 : 0;
+      if (want === 0 && v < 0.3) brk = 0;
+    }
+    // Wedged: back up a bit, as anyone would.
+    wedged = go && v < 0.5 && want > 1 ? wedged + dt : Math.max(0, wedged - dt * 0.2);
+    if (wedged > 3) backT = 1.6;
+    if (backT > 0) {
+      backT -= dt;
+      wedged = 0;
+      thr = 0;
+      brk = 1;
+    }
+    sim.setInput(thr, brk, Math.max(-1, Math.min(1, err * STEER * (backT > 0 ? -2 : 2))), !go || (want === 0 && v < 0.5));
+    acc += dt;
+    let impact = 0;
+    while (acc > 1 / 240) {
+      acc -= 1 / 120;
+      for (const h of hitTakers) h.stepBoxes();
+      traffic.stepBoxes();
+      hits.before(sim);
+      sim.step();
+      impact = Math.max(impact, c[S.impact]);
+      hits.after(sim, c[S.impact]);
+    }
+    car.position.set(c[S.pos], c[S.pos + 1], c[S.pos + 2]);
+    game.carYaw = yaw();
+    if (go) yMax = Math.max(yMax, c[S.pos + 1]);
+    const P = { ...traffic.player, x: p.x, z: p.z, yaw: game.carYaw };
+    const dvx = hits.dvx, dvz = hits.dvz;
+    if (impact > 0.1) {
+      const left = hits.settle(sim, [...hitTakers, traffic], P, c[S.pos + 1], MASS);
+      if (left !== null) impact *= left;
+    }
+    hits.clear();
+    if (impact > 2 && go) {
+      hitsYou++;
+      hard = Math.max(hard, impact);
+      if (t < 6 && dvx * Math.sin(game.carYaw) + dvz * Math.cos(game.carYaw) > 1) rearEarly++;
+    }
+    const v1 = sim.carVelocity(vv);
+    camera.position.set(p.x - Math.sin(game.carYaw) * 6, 2.5, p.z - Math.cos(game.carYaw) * 6);
+    camera.lookAt(p.x, 1, p.z);
+    camera.updateMatrixWorld();
+    traffic.player = { vx: v1.x, vz: v1.z, hw: HW, hl: HL, mass: MASS, push: c[S.throttle] * (c[S.gear] < 0 ? -1 : 1) * MASS * 3.8 * Math.max(0, 1 - Math.abs(v) / 28) };
+    traffic.setView(camera);
+    traffic.update(dt, p.x, p.z, game.carYaw, v, 12, 'clear');
+    let cp = 0;
+    while (cp < path.cpS.length && path.cpS[cp] < bots.playerS - 4) cp++;
+    if (go) bots.trackPlayer(p.x, p.z, cp);
+    const c0 = performance.now();
+    bots.update(dt, go ? t : null);
+    cpu += performance.now() - c0;
+    frames++;
+    if (!youFin && bots.playerS >= path.finishS - 2) youFin = t;
+    if (youFin) bots.playerS = Math.max(bots.playerS, path.project(p.x, p.z, bots.playerS - 5, path.len).s);
+    if (!go) continue;
+    // What went wrong this picture?
+    for (let i = 0; i < bots.bots.length; i++) {
+      const b = bots.bots[i], w = b.car.width / 2, l = b.car.length / 2;
+      if ((b as unknown as { ghost?: number }).ghost! > 0) ghost++;
+      if (chatty && frames % 10 === 0) {
+        const d = satBoxes(p.x, p.z, game.carYaw, HW, HL, b.x, b.z, b.yaw, w, l)?.depth ?? 0;
+        if (d > 0.3) info(`inside ${b.name} ${d.toFixed(2)} at t ${t.toFixed(2)} ${b.state} lat ${b.lat.toFixed(1)}→${b.latTarget.toFixed(1)} [${path.at(b.s, tp).lo.toFixed(1)}, ${tp.hi.toFixed(1)}] v ${b.v.toFixed(1)} o ${b.ox.toFixed(1)},${b.oz.toFixed(1)} yaw ${b.oyaw.toFixed(2)} | you v ${v.toFixed(1)} lat ${((p.x - tp.x) * tp.tz - (p.z - tp.z) * tp.tx).toFixed(1)} ds ${(bots.playerS - b.s).toFixed(1)} up ${c[S.pos + 1].toFixed(2)}`);
+      }
+      add(pb, satBoxes(p.x, p.z, game.carYaw, HW, HL, b.x, b.z, b.yaw, w, l)?.depth ?? 0);
+      for (let j = i + 1; j < bots.bots.length; j++) {
+        const o = bots.bots[j];
+        add(bb, satBoxes(b.x, b.z, b.yaw, w, l, o.x, o.z, o.yaw, o.car.width / 2, o.car.length / 2)?.depth ?? 0);
+      }
+      for (const a of traffic.agents) if (Math.abs(a.x - b.x) < 9 && Math.abs(a.z - b.z) < 9 && a.tipTo === 0) add(bt, satBoxes(b.x, b.z, b.yaw, w, l, a.x, a.z, a.yaw, a.half[0], a.half[2])?.depth ?? 0);
+      if (frames % 6 === 0) {
+        const near = graph.nearest(b.x, b.z, 25, (q) => !q.pedestrian && q.cls !== 'footway');
+        if (near) add(off, near.d + w - near.edge.halfW);
+        for (const u of [-1, 1]) for (const q of [-1, 1]) if (graph.inBuilding(b.x + Math.sin(b.yaw) * l * 0.9 * u + Math.cos(b.yaw) * w * 0.9 * q, b.z + Math.cos(b.yaw) * l * 0.9 * u - Math.sin(b.yaw) * w * 0.9 * q)) {
+          walls++;
+          if (chatty) info(`wall ${b.name} t ${t.toFixed(1)} ${b.state} lat ${b.lat.toFixed(1)} [${path.at(b.s, tp).lo.toFixed(1)}, ${tp.hi.toFixed(1)}] o ${b.ox.toFixed(1)},${b.oz.toFixed(1)} yaw ${b.oyaw.toFixed(2)} s ${(b.s - path.startS).toFixed(0)}`);
+        }
+      }
+      const L = last.get(b) ?? { x: b.x, z: b.z, still: 0, st: 'line' };
+      const jump = Math.hypot(b.x - L.x, b.z - L.z);
+      // (Being put back on the line out of the player's sight is allowed.)
+      if (jump > Math.max(b.v, 3) * dt + 0.6 && (inView(b.x, b.y, b.z) || inView(L.x, b.y, L.z))) {
+        tele++;
+        if (chatty) info(`jump ${b.name} ${jump.toFixed(2)} m at ${t.toFixed(1)}`);
+      }
+      const state = (b as unknown as { state?: string }).state ?? 'line';
+      if (state === 'slide' && L.st !== 'slide') slides++;
+      const s = b.v < 1 && b.finished === null && t > 3 && state !== 'slide' ? L.still + dt : 0;
+      if (b.finished === null && b.v < 3 && t > 5) slowBots += dt;
+      if (s > still && chatty && Math.floor(s / 4) > Math.floor(still / 4)) info(`still ${b.name} ${s.toFixed(1)} s at ${(b.s - path.startS).toFixed(0)} m, t ${t.toFixed(0)}, ${state}, you ${(bots.playerS - path.startS).toFixed(0)}, ${bots.bots.map((q) => `${q.name[0]}:${q.state} ${q.st.toFixed(0)} g${q.gear} h${q.held.toFixed(0)}`).join(' ')}, seen ${(bots as unknown as { seen(x: number, y: number, z: number): boolean }).seen(b.x, b.y, b.z)} | ${(['around'] as const).map(() => { const q = bots as unknown as { lookAhead(b: unknown, r: number): void; around: { ds: number; lat: number; v: number; hw: number; hl: number; o: { bot?: { name: string }; you?: boolean } }[] }; q.lookAhead(b, 14); return q.around.map((a) => `${a.o.you ? 'YOU' : (a.o.bot?.name ?? 'npc')} ds ${a.ds.toFixed(1)} lat ${a.lat.toFixed(1)} v ${a.v.toFixed(1)} ${a.hw.toFixed(1)}x${a.hl.toFixed(1)}`).join('; '); })} | ${traffic.agents.filter((q) => Math.hypot(q.x - b.x, q.z - b.z) < 7).map((q) => { const k = q as unknown as { idle: number; tip: number; wreck: number; stun: number; cyaw: number; waitT: number; crowded: number }; return `${q.kind}#${q.id} v${q.speed.toFixed(1)} tip${k.tip.toFixed(1)} wreck${k.wreck.toFixed(1)} idle${k.idle.toFixed(0)} crowd${k.crowded.toFixed(0)} cyaw${k.cyaw.toFixed(1)}`; }).join('; ')} | lat ${b.lat.toFixed(1)}→${b.latTarget.toFixed(1)} [${path.at(b.s, tp).lo.toFixed(1)}, ${tp.hi.toFixed(1)}]`);
+      still = Math.max(still, s);
+      last.set(b, { x: b.x, z: b.z, still: s, st: state });
+    }
+    if (limit < 600) held = bots.bots.filter((b) => b.s > bots.playerS + 5).length;
+    if (bots.bots.every((b) => b.finished !== null) && (limit < 600 || youFin)) break;
+  }
+  const f = (m: M) => `${m.n}/${m.deep}/${m.max.toFixed(2)}`;
+  const fin = bots.bots.map((b) => (b.finished === null ? 'DNF' : b.finished.toFixed(0))).join(' ');
+  info(`${e.id} ${e.name} (${mode}): you ${youFin ? youFin.toFixed(0) : '-'} s, rivals ${fin} (target ${bots.target.toFixed(0)})\n` +
+    `   through (frames/deep/max m): you-rival ${f(pb)}  rival-rival ${f(bb)}  rival-traffic ${f(bt)}  off road ${f(off)}  in walls ${walls}${ghost ? `  ghosting ${ghost}` : ''}\n` +
+    `   your hits ${hitsYou} (hardest ${hard.toFixed(1)} m/s, from behind at the start ${rearEarly}), crashes heard ${crashes}, slides ${slides}, longest standstill ${still.toFixed(1)} s, crawling ${slowBots.toFixed(0)} s, resets ${resets}, jumps ${tele}, hop ${yMax.toFixed(2)}` +
+    `${limit < 600 ? `, past you ${held}/${bots.bots.length}` : ''}, ${((cpu / frames) * 1000).toFixed(0)} µs a frame`);
+  const name = `${e.id} ${mode}`;
+  if (pb.max > 0.6) bad.push(`${name}: ${pb.max.toFixed(2)} m inside the player`);
+  if (bb.deep > 20 || bt.deep > 20) bad.push(`${name}: rivals pass through things`);
+  if (walls > 3) bad.push(`${name}: rivals in walls`);
+  if (tele) bad.push(`${name}: ${tele} jumps in view`);
+  if (still > 15) bad.push(`${name}: a rival stood still ${still.toFixed(0)} s`);
+  if (/DNF/.test(fin) && limit > 1000) bad.push(`${name}: not all finished`);
+  if (rearEarly) bad.push(`${name}: rammed at the start`);
+  bots.dispose();
+  return true;
+}
+// Which way the wheel turns the car: find out once.
+let STEER = 1;
+{
+  const ex = (await WebAssembly.instantiate(wasm, {})).exports as unknown as { sim_init(dt: number): void };
+  ex.sim_init(1 / 120);
+  const sim = new (SimBridge as unknown as new (e: unknown, dt: number) => SimBridge)(ex, 1 / 120);
+  sim.setInput(0.6, 0, 0.5, false);
+  for (let i = 0; i < 360; i++) sim.step();
+  STEER = Math.sign(sim.curr[S.pos]) || 1;
+}
+const count = Number(arg('--events', '3')), first = Number(arg('--first', '0'));
+for (const m of modes) for (let i = first; i < count; i++) if (!(await race(i, m))) break;
+info(bad.length ? `FAILED\n  ${bad.join('\n  ')}` : 'all checks passed');
+process.exit(bad.length ? 1 : 0);

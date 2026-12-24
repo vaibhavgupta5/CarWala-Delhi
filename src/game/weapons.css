@@ -1,0 +1,131 @@
+/* Gun truck and tank: barrel heat (or reload) bar (bottom centre) and the reticle where the gun points. */
+.wp-hud {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  translate: -50% 0;
+  width: 250px;
+  padding: 7px 12px 9px;
+  background: rgba(16, 14, 11, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.wp-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 5px;
+  font-size: 12px;
+}
+
+.wp-name {
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #d6dcc4;
+}
+
+.wp-hint { opacity: 0.75; }
+
+.wp-hint kbd {
+  padding: 0 5px;
+  font: 700 10px/1.5 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: #15110d;
+  background: #f2efe8;
+  border-radius: 3px;
+}
+
+.wp-heat {
+  height: 6px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 3px;
+}
+
+.wp-heat i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #7fb7ff, #ffd56a 55%, #ff5a3c);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.wp-hud.warm .wp-heat i { box-shadow: 0 0 8px rgba(255, 150, 60, 0.8); }
+
+.wp-hud.hot {
+  border-color: rgba(255, 90, 60, 0.8);
+  animation: wp-hot 0.5s steps(2, jump-none) infinite;
+}
+
+.wp-hud.hot .wp-hint::before {
+  content: 'OVERHEATED · ';
+  font-weight: 800;
+  color: #ff7a5a;
+}
+
+@keyframes wp-hot {
+  50% { background: rgba(80, 20, 12, 0.8); }
+}
+
+.wp-cross {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  pointer-events: none;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+  transition: opacity 0.15s;
+  z-index: 5;
+}
+
+.wp-cross::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3px;
+  height: 3px;
+  margin: -1.5px 0 0 -1.5px;
+  background: #ffd56a;
+  border-radius: 50%;
+}
+
+body.in-menu .wp-hud,
+body.in-menu .wp-cross {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wp-hud.hot { animation: none; }
+}
+
+/* Locked on to a vehicle: the ring tightens and turns red. */
+.wp-cross.lock {
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  border-color: #ff5a3c;
+  border-style: dashed;
+}
+
+/* The tank: the bar is the main gun's reload, green when loaded. */
+.wp-hud.tank { width: 330px; }
+
+.wp-hud.tank .wp-hint { font-size: 11px; }
+
+.wp-hud.tank .wp-hint kbd:not(:first-child) { margin-left: 5px; }
+
+.wp-hud.tank .wp-heat i { background: linear-gradient(90deg, #ff8f3c, #ffd56a); }
+
+.wp-hud.tank.loaded .wp-heat i { background: #86d66a; }
+
+.wp-hud.tank.hot {
+  animation: none;
+  border-color: rgba(255, 255, 255, 0.14);
+}

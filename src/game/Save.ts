@@ -1,0 +1,187 @@
+import { CARS, UNLOCK_ALL_CARS, carById } from '../cars/catalog';
+import { defaultLook } from '../cars/CarModel';
+import { noUpgrades, type OwnedCar } from '../cars/upgrades';
+import type { WeatherKind } from '../env/Environment';
+
+export type Quality = 'low' | 'medium' | 'high' | 'ultra';
+
+export interface Settings {
+  quality: Quality;
+  dynamicRes: boolean;
+  /** Sharp: SMAA (crisp, a little shimmer on thin lines). Smooth: temporal AA (stable, softer). */
+  antialias: 'sharp' | 'smooth';
+  volume: number;
+  music: number;
+  /** NPC street language: clean, Dilli (rude) or full gaali (strong abuse, 18+). */
+  streetTalk: 'clean' | 'dilli' | 'gaali';
+  subtitles: boolean;
+  /** NPC lines spoken by Google's web text-to-speech (sends each line's text to Google). */
+  onlineVoices: boolean;
+  colorblind: boolean;
+  /** Controller vibration strength, 0 (off) to 1. */
+  vibration: number;
+  /** Driving preset: 0 Arcade, 1 Simulation, 2 Drift. */
+  preset: number;
+  manual: boolean;
+  /** In-game minutes per real second. */
+  timeScale: number;
+  weather: WeatherKind | 'cycle';
+  trafficDensity: number;
+  crowdDensity: number;
+  showPerf: boolean;
+  /** Custom key bindings: action → key codes. */
+  keys: Record<string, string[]>;
+  playerName: string;
+}
+
+export interface SaveData {
+  version: 1;
+  coins: number;
+  current: string;
+  owned: Record<string, OwnedCar>;
+  /** Collected coin pickups by id (respawn daily in game time). */
+  collected: Record<string, number>;
+  /** Best times per event id, seconds. */
+  best: Record<string, number>;
+  stats: { distance: number; nearMisses: number; crashes: number; events: number; earned: number; playTime: number };
+  settings: Settings;
+  hours: number;
+  /** Map zone being played: 'starter' (Old Delhi), 'central', 'lodhi' or 'south'. */
+  zone: string;
+  /** Set once the 1000k starting coins have been granted (older saves get a one-time top-up). */
+  startGrant?: boolean;
+}
+
+export const defaultSettings = (): Settings => ({
+  quality: 'medium', dynamicRes: true, antialias: 'sharp', volume: 0.8, music: 0.5, streetTalk: 'gaali', subtitles: true, onlineVoices: true, colorblind: false, vibration: 0.7,
+  preset: 0, manual: false, timeScale: 1, weather: 'cycle', trafficDensity: 1, crowdDensity: 1, showPerf: false, keys: {},
+  playerName: '',
+});
+
+export function newOwned(id: string): OwnedCar {
+  return { upgrades: noUpgrades(), look: defaultLook(carById(id)), compound: -1, damage: 0 };
+}
+
+/** Every car in the garage (all of them while UNLOCK_ALL_CARS is on). */
+const startingCars = () => Object.fromEntries((UNLOCK_ALL_CARS ? CARS : [CARS[0]]).map((c) => [c.id, newOwned(c.id)]));
+
+/** A new career starts with ₹10 lakh (1000k), enough to try any car and part. */
+export const STARTING_COINS = 1_000_000;
+
+export const newSave = (): SaveData => ({
+  version: 1, coins: STARTING_COINS, startGrant: true, current: CARS[0].id, owned: startingCars(), collected: {}, best: {},
+  stats: { distance: 0, nearMisses: 0, crashes: 0, events: 0, earned: 0, playTime: 0 }, settings: defaultSettings(), hours: 9.5, zone: 'starter',
+});
+
+const DB = 'carwala';
+const STORE = 'save';
+const KEY = 'slot0';
+
+function openDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/**
+ * Local save in IndexedDB (falls back to localStorage), with JSON
+ * export/import. No login needed for single player.
+ */
+export class SaveStore {
+  data: SaveData = newSave();
+  private db: IDBDatabase | null = null;
+  private dirty = false;
+  private timer = 0;
+
+  async load() {
+    try {
+      this.db = await openDb();
+      const v = await new Promise<unknown>((resolve, reject) => {
+        const req = this.db!.transaction(STORE).objectStore(STORE).get(KEY);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      if (v) this.data = migrate(v as Partial<SaveData>);
+    } catch {
+      const raw = localStorage.getItem('carwala.save');
+      if (raw) this.data = migrate(JSON.parse(raw));
+    }
+    return this.data;
+  }
+
+  /** Marks the save for writing (batched every few seconds). */
+  touch() {
+    this.dirty = true;
+  }
+
+  tick(dt: number) {
+    this.timer -= dt;
+    if (this.dirty && this.timer <= 0) {
+      this.timer = 3;
+      void this.flush();
+    }
+  }
+
+  async flush() {
+    this.dirty = false;
+    const copy = JSON.parse(JSON.stringify(this.data));
+    if (this.db) {
+      await new Promise<void>((resolve) => {
+        const tx = this.db!.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).put(copy, KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    } else {
+      localStorage.setItem('carwala.save', JSON.stringify(copy));
+    }
+  }
+
+  exportFile() {
+    const blob = new Blob([JSON.stringify(this.data, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `carwala-save-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  async importFile(file: File) {
+    const v = JSON.parse(await file.text());
+    if (typeof v !== 'object' || !v || v.version !== 1 || typeof v.coins !== 'number') throw new Error('Not a Carwala save file');
+    this.data = migrate(v);
+    await this.flush();
+  }
+
+  async reset() {
+    this.data = newSave();
+    await this.flush();
+  }
+}
+
+/** Fills in anything missing from older or hand-edited saves. */
+function migrate(v: Partial<SaveData>): SaveData {
+  const d = newSave();
+  const out: SaveData = { ...d, ...v, settings: { ...d.settings, ...(v.settings ?? {}) }, stats: { ...d.stats, ...(v.stats ?? {}) } } as SaveData;
+  out.coins = Math.max(0, Math.floor(Number(out.coins) || 0));
+  // Saves from before the 1000k start get topped up once.
+  if (!v.startGrant) out.coins = Math.max(out.coins, STARTING_COINS);
+  out.startGrant = true;
+  out.owned = out.owned && typeof out.owned === 'object' ? out.owned : {};
+  if (UNLOCK_ALL_CARS) for (const c of CARS) out.owned[c.id] ??= newOwned(c.id);
+  for (const [id, o] of Object.entries(out.owned)) {
+    const def = carById(id);
+    out.owned[id] = { ...newOwned(def.id), ...o, upgrades: { ...noUpgrades(), ...(o.upgrades ?? {}) }, look: { ...defaultLook(def), ...(o.look ?? {}) } };
+  }
+  // The racer and the tank left in their old factory paint get the real cars' colours.
+  const f1 = out.owned.f1?.look, tank = out.owned.arjun?.look;
+  if (f1?.color === 0x0b3d91 && f1.stripeColor === 0xff9933) Object.assign(f1, { color: carById('f1').color, stripeColor: 0xffffff });
+  if (tank?.color === 0x6a6440 && tank.stripes === 2) tank.color = carById('arjun').color;
+  if (!out.owned[out.current]) out.current = Object.keys(out.owned)[0] ?? CARS[0].id;
+  if (!out.owned[out.current]) out.owned[out.current] = newOwned(out.current);
+  if (!['starter', 'central', 'lodhi', 'south'].includes(out.zone)) out.zone = 'starter';
+  return out;
+}
