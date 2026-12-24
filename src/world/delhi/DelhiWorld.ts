@@ -252,19 +252,11 @@ export class DelhiWorld {
     this.skyMats = assets.skyMats;
     this.root.name = `delhi-${m.zone}`;
     this.breakables = new Breakables(sim);
-    const ray = new THREE.Raycaster();
-    const down = new THREE.Vector3(0, -1, 0), from = new THREE.Vector3();
+    // From just under `below`, so roofs and awnings don't count as the ground. (Asked of the physics:
+    // going through the tiles' triangles took a tenth of a second for each post knocked down.)
     this.breakables.ground = (x, z, below) => {
-      const meshes: THREE.Object3D[] = [];
-      for (const t of this.tiles) {
-        if (!t.group || this.distTo(t, x, z) > 0.5) continue;
-        for (const o of t.group.children) if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) meshes.push(o);
-      }
-      // From just under `below`, so roofs and awnings don't count as the ground.
-      ray.set(from.set(x, below, z), down);
-      ray.far = 30;
-      const hit = ray.intersectObjects(meshes, false)[0];
-      return hit ? hit.point.y : NaN;
+      const d = sim.raycast(x, below, z, 0, -1, 0, 30);
+      return d >= 0 ? below - d : NaN;
     };
     this.root.add(this.breakables.root);
     this.root.matrixAutoUpdate = false;
@@ -483,6 +475,8 @@ export class DelhiWorld {
         add(im);
       }
     }
+    // What a post leaves when it is knocked down.
+    for (const m of this.breakables.swatches(geo, Object.keys(BREAKABLE_PROPS).map((k) => this.kit.kinds[+k]))) add(m);
     if (this.signsByTile.size) {
       const boards = this.boardMesh([...this.signsByTile.values()][0].slice(0, 1));
       boards.matrixAutoUpdate = true;

@@ -14,10 +14,11 @@ let blob: THREE.Texture | null = null;
 /** Plain finishes differ only in colour and shine, so they share two vertex-coloured materials (two draws). */
 const MATTE: Record<string, number> = {
   rubber: 0x121315, trim: 0x1c1d1f, liner: 0x0b0b0c, accent: 0x10a9dc, lining: 0x8f8a80, dash: 0x26272a, seat: 0x3a3530, under: 0x0c0c0d, mesh: 0x0e0e0f, housing: 0x18191b, soot: 0x050505,
+  saffron: 0xe8701a, white: 0xe9e8e3, green: 0x0f7a35, navy: 0x101f4a,
 };
 /** Coarse bodies use broader names. */
 const FAR: Record<string, string> = { dark: 'trim', lamp: 'head', amber: 'ind' };
-const METAL: Record<string, number> = { chrome: 0xe6e9ec, silver: 0xa4a8ac, bowl: 0x9ba0a5, exhaust: 0x8d8f92, smoke: 0x4a4d52 };
+const METAL: Record<string, number> = { chrome: 0xe6e9ec, silver: 0xa4a8ac, bowl: 0x9ba0a5, exhaust: 0x8d8f92, smoke: 0x4a4d52, gold: 0xc79a3c };
 
 const makeFixed = () => ({
   matte: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 }),

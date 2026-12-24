@@ -567,6 +567,19 @@ Everything is modelled by scripts from photos of the real thing, baked to one fi
   lane swings round when it is shoved, so a race is no longer held up behind either.
 - **Distant blocks** near Gurdwara Sis Ganj no longer show as black walls (the stand-ins had empty normals).
 
+### The Beast, fewer hitches, real smoke (Dec 2026)
+
+- **Badillac The Beast** (`scripts/cars/specs/beast.ts`): an armoured presidential limousine, 7.02 m long, measured off
+  photos of the real one. Bullets and sticks bounce off, crashes do about a fifth of what they do to a Fortuner, and
+  traffic feels its nine tonnes (`armour` and `kerb` in `catalog.ts`; the Arjun tank uses them too). Game fiction: the real one
+  is slow, this does 0-100 in 3.8 s. It never turns up as a race rival.
+- **Money button:** Settings, top right, adds ₹5,00,000. Typing `paisaboltahai` in the pause menu still works.
+- **Hitches:** rain noise, the garage room and the gang's SUV are now made in small pieces or while the car stands still;
+  knocking over a lamp or tree takes 1-2 ms instead of up to 0.3 s. The longest frame in a drive was 83 ms (317 before).
+- **Damage smoke** is soft puffs that thicken and darken with damage and trail behind a moving car.
+- **Rivals** push a stopped queue along, are held by the kerb after a big hit (within 1.7 m of the road in the usual test,
+  3.7 m at worst, 5 m before) and park at the side after the finish.
+
 ## Credits and licences
 
 - **Map data:** © OpenStreetMap contributors, Open Database License (ODbL): `data/osm` and everything built from it in

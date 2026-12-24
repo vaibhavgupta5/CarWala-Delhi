@@ -423,6 +423,9 @@ export class Menu {
           row('Vibration', select('vibration', [[0, 'Off'], [0.4, 'Light'], [0.7, 'Normal'], [1, 'Strong']]), 'Crashes, landings, kerbs, rough road, wheelspin, ABS, gear changes'),
         ),
         h('div', {},
+          h('h3.ui-group', {}, 'Cheats'),
+          h('div.set-row', {}, h('span.set-label', {}, 'Money', h('small', {}, `You have ${rupees(g.save.data.coins)}`)),
+            h('button.ui-btn', { 'data-k': 'cheat:money', onclick: () => { this.prog.addCoins(MONEY_CHEAT); g.save.touch(); this.render('cheat:money'); } }, `Add ${rupees(MONEY_CHEAT)}`)),
           h('h3.ui-group', {}, 'Driving'),
           row('Assists', select('preset', [[0, 'Arcade'], [1, 'Simulation'], [2, 'Drift']])),
           row('Manual gearbox', toggle('manual')),
@@ -481,20 +484,18 @@ export class Menu {
 }
 
 /**
- * Dev builds only: typing "paisa" while driving adds ₹1,00,000. Vite drops
- * this whole function from production builds.
- */
-/**
  * Hidden cheat, GTA style: type PAISABOLTAHAI ("money talks") for ₹5,00,000. Works in every
  * build, best typed with the pause menu open (Esc): there the letters do nothing else. While
  * driving it works too, but P, T and H still do their usual jobs on the way.
  */
+/** What the typed code and the button in Settings each add. */
+const MONEY_CHEAT = 500000;
 const CHEATS: { code: string; run: (game: Game, prog: Progression) => void }[] = [
   {
     code: 'paisabolta' + 'hai',
     run: (game, prog) => {
-      prog.addCoins(500000);
-      game.hud.toast('Cheat activated · +₹5,00,000', 3);
+      prog.addCoins(MONEY_CHEAT);
+      game.hud.toast(`Cheat activated · +${rupees(MONEY_CHEAT)}`, 3);
     },
   },
 ];

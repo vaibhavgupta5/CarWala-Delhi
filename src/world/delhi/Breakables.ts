@@ -143,7 +143,7 @@ function boxTrimesh(cx: number, cy: number, cz: number, hx: number, hy: number, 
 export class Breakables {
   readonly root = new THREE.Group();
   onEvent: ((e: BreakEvent) => void) | null = null;
-  /** Ground height under (x, z), or NaN if unknown (set by the world: a raycast on the tile meshes). */
+  /** Ground height under (x, z), or NaN if unknown (set by the world: a physics ray). */
   ground: ((x: number, z: number, below: number) => number) | null = null;
   /** The fallen piece hit the ground (for a thud). */
   onLand: ((kind: BreakKind, x: number, z: number, v: number) => void) | null = null;
@@ -188,6 +188,24 @@ export class Breakables {
       m.castShadow = m !== this.sparks;
       this.root.add(m);
     }
+  }
+
+  /** One of each mesh a broken post brings that nothing standing uses, so their shaders are built while loading. */
+  swatches(geo: THREE.BufferGeometry, kinds: (PropPart[] | null | undefined)[]) {
+    const out: THREE.Mesh[] = [];
+    for (const shadow of [true, false]) {
+      const head = new THREE.InstancedMesh(geo, this.deadHead, 1);
+      head.castShadow = shadow;
+      out.push(head);
+    }
+    // (A stump takes its post's own material, but isn't instanced.)
+    for (const parts of kinds) {
+      if (!parts?.length) continue;
+      const stump = new THREE.Mesh(this.stumpGeo, parts[0].mat);
+      stump.castShadow = true;
+      out.push(stump);
+    }
+    return out;
   }
 
   private key(x: number, z: number) {

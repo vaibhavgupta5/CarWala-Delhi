@@ -4,10 +4,10 @@ import { RIDE, S, W, type CarInfo } from '../sim/SimBridge';
 import { buildCar, setFinish, type BuiltCar, type CarLook } from '../cars/CarModel';
 import { bakedCar, loadCar } from '../cars/baked';
 import type { CarDef } from '../cars/catalog';
+import type { Blast } from '../game/Blast';
 import { RiderFall, type Ray } from '../cars/RiderFall';
 
 const TAU = Math.PI * 2;
-const SMOKE = 48;
 /** Exhaust flames: up to two tailpipes, an outer flame and a hot core at each. */
 const PIPES = 2;
 const FLAMES = PIPES * 2;
@@ -53,9 +53,8 @@ export class CarView {
   private qa = new THREE.Quaternion();
   private qb = new THREE.Quaternion();
   private beams: THREE.SpotLight[] = [];
-  private smoke: THREE.InstancedMesh;
-  private smokeData = new Float32Array(SMOKE * 5); // x y z age size
-  private smokeHead = 0;
+  /** Where exhaust and damage smoke goes: soft sprites shared with the guns and blasts (the game sets it; none on the test track). */
+  puff: Blast['puff'] | null = null;
   private smokeTimer = 0;
   private tmpM = new THREE.Matrix4();
   private tmpV = new THREE.Vector3();
@@ -95,15 +94,6 @@ export class CarView {
       this.root.add(l, l.target);
       this.beams.push(l);
     }
-    // (Thick in the middle, gone at the rim: a plain see-through ball showed as a disc.)
-    const smokeMat = new THREE.MeshStandardNodeMaterial({ color: 0x9a9a9a, transparent: true, depthWrite: false, roughness: 1 });
-    smokeMat.opacityNode = normalView.z.max(0).pow(1.8).mul(0.26);
-    this.smoke = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), smokeMat, SMOKE);
-    this.smoke.frustumCulled = false;
-    this.smoke.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    for (let i = 0; i < SMOKE; i++) this.smokeData[i * 5 + 3] = 99;
-    scene.add(this.smoke);
-
     // Flame colour along its length: a white-blue core at the pipe, blue, then orange tips that
     // fade out; backfires run yellow to orange. Edges facing away from the camera fade, so
     // it reads as a glow, not a solid cone.
@@ -328,45 +318,37 @@ export class CarView {
     this.position.x += dx;
     this.position.z += dz;
     this.fall?.shift(dx, dz);
-    for (let i = 0; i < SMOKE; i++) {
-      this.smokeData[i * 5] += dx;
-      this.smokeData[i * 5 + 2] += dz;
-    }
   }
 
+  /**
+   * A faint wisp of exhaust when revved hard (modern petrol cars don't smoke), and smoke from under the
+   * bonnet once the car is hurt: thin and pale from half damage, a steady grey plume past 70% (when the
+   * repair prompt comes up), darker and thicker the worse it gets and on the gas.
+   */
   private updateSmoke(dt: number, s: Float32Array) {
-    // Emit: a faint wisp of exhaust only when revved hard (modern petrol cars don't
-    // smoke), and steam/smoke from under the bonnet once the car is hurt: a thin wisp from
-    // half damage, a steady plume past 70% (when the repair prompt comes up), worse on the gas.
-    const load = Math.max(0, s[S.throttle]);
-    const bad = this.damage > 0.5;
+    if (!this.puff) return;
+    const load = Math.max(0, s[S.throttle]), speed = Math.abs(s[S.speed]), D = this.damage;
     const rev = !this.electric && load > 0.8 && s[S.rpm] > 5500 ? 1.2 : 0;
-    const rate = (bad ? (this.damage > 0.7 ? 6 + 6 * (this.damage - 0.7) / 0.3 : 2) * (0.7 + 0.6 * load) : 0) + rev;
-    this.smokeTimer += dt * rate;
+    // 0 at half damage, 1 for a wreck.
+    const hurt = Math.max(0, (D - 0.5) * 2);
+    // (More of them at speed, so they still join up into one trail.)
+    this.smokeTimer += dt * ((hurt > 0 ? (3 + 8 * hurt) * (0.8 + 0.4 * load) * (1 + speed / 9) : 0) + rev);
+    const v = this.tmpV.set(0, 0, 1).applyQuaternion(this.quaternion).multiplyScalar(s[S.speed]), vx = v.x, vz = v.z;
+    const r = (k: number) => (Math.random() - 0.5) * k;
     while (this.smokeTimer > 1) {
       this.smokeTimer -= 1;
-      const src = bad && (rev === 0 || Math.random() < 0.6) ? this.tmpV.set(0, this.car.groundY + 0.9, 1.3) : this.tmpV.copy(this.car.exhaust);
-      src.applyQuaternion(this.quaternion).add(this.position);
-      const o = this.smokeHead * 5;
-      this.smokeData[o] = src.x;
-      this.smokeData[o + 1] = src.y;
-      this.smokeData[o + 2] = src.z;
-      this.smokeData[o + 3] = 0;
-      this.smokeData[o + 4] = bad ? (this.damage > 0.7 ? 0.34 : 0.2) : 0.07;
-      this.smokeHead = (this.smokeHead + 1) % SMOKE;
+      if (hurt > 0 && (rev === 0 || Math.random() < 0.85)) {
+        // Out of the gaps round the bonnet, swept back over the car.
+        const p = this.tmpV.set(r(0.9), this.car.groundY + 0.85, 1.15 + r(0.5)).applyQuaternion(this.quaternion).add(this.position);
+        // Light and dark puffs together, so it billows instead of hanging there as one grey patch.
+        const g = Math.max(0.03, 0.46 - 0.34 * hurt + r(0.3 - 0.08 * hurt));
+        this.puff(p.x, p.y, p.z, vx * 0.7 + r(0.7), 0.9 + Math.random() * 0.8, vz * 0.7 + r(0.7), 1.2 + hurt + Math.random() * 0.6,
+          0.22 + 0.12 * hurt, 0.9 + 0.9 * hurt + Math.random() * 0.7, g, g * 0.99, g * 0.97, 0.2 + 0.32 * hurt, 1.3, 0.8);
+      } else {
+        const p = this.tmpV.copy(this.car.exhaust).applyQuaternion(this.quaternion).add(this.position);
+        this.puff(p.x, p.y, p.z, vx * 0.5 + r(0.2), 0.15, vz * 0.5 + r(0.2), 0.6, 0.08, 0.4, 0.5, 0.5, 0.5, 0.12, 2, 0.3);
+      }
     }
-    const m = this.tmpM;
-    for (let i = 0; i < SMOKE; i++) {
-      const o = i * 5;
-      const age = (this.smokeData[o + 3] += dt);
-      const life = 1.1;
-      // Grows as it disperses, then thins out to nothing instead of popping.
-      const sc = age > life ? 0 : this.smokeData[o + 4] * (0.5 + age * 1.6) * Math.sqrt(1 - age / life);
-      this.smokeData[o + 1] += dt * 0.7;
-      m.makeScale(sc, sc, sc).setPosition(this.smokeData[o], this.smokeData[o + 1], this.smokeData[o + 2]);
-      this.smoke.setMatrixAt(i, m);
-    }
-    this.smoke.instanceMatrix.needsUpdate = true;
   }
 }
 

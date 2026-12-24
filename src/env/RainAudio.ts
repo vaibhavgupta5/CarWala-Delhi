@@ -1,9 +1,13 @@
+/** Sample rate of the drawn sounds (the audio device resamples). */
+const RATE = 44100;
+
 /**
  * Rain sound, layered the way a real downpour reaches you in a street: a broad wash of
  * rain on everything, close patter of drops (a looped bed of thousands of tiny ticks), heavy
  * drips from awnings, the hiss of tyres through standing water at speed, and thunder that
  * rolls in a few seconds after each lightning flash. Synthesised (no samples); all nodes
- * are made once except the thunder, which is rare.
+ * are made once except the thunder, which is rare. The noise itself is drawn up a few
+ * milliseconds at a time from the start of loading: done on the first click, it froze the game.
  */
 export class RainAudio {
   private ctx: AudioContext | null = null;
@@ -12,17 +16,50 @@ export class RainAudio {
   private patter!: GainNode;
   private tyres!: GainNode;
   private tyreFilter!: BiquadFilterNode;
-  private noise!: AudioBuffer;
+  /** Two seconds of white noise, shared by the wash, the tyres and the thunder. */
+  private noise = new AudioBuffer({ length: RATE * 2, sampleRate: RATE });
+  /** A few seconds of individual drops: short decaying blips at random pitches. */
+  private drops = new AudioBuffer({ length: RATE * 3, sampleRate: RATE, numberOfChannels: 2 });
+  private drawn = this.draw();
+  private asked = false;
+
+  private async draw() {
+    let t = performance.now();
+    const rest = async () => {
+      if (performance.now() - t < 4) return;
+      await new Promise((r) => setTimeout(r));
+      t = performance.now();
+    };
+    const n = this.noise.getChannelData(0);
+    for (let i = 0; i < n.length; i++) {
+      n[i] = Math.random() * 2 - 1;
+      if (!(i & 8191)) await rest();
+    }
+    for (let ch = 0; ch < 2; ch++) {
+      const d = this.drops.getChannelData(ch);
+      for (let k = 0; k < 2600; k++) {
+        if (!(k & 63)) await rest();
+        const at = Math.floor(Math.random() * (d.length - 3000));
+        const heavy = Math.random() < 0.04;
+        const f = heavy ? 350 + Math.random() * 500 : 1600 + Math.random() * 5200;
+        const dur = heavy ? 0.03 + Math.random() * 0.03 : 0.002 + Math.random() * 0.006;
+        const amp = (heavy ? 0.5 : 0.12 + Math.random() * 0.3) * (Math.random() < 0.15 ? 1.6 : 1);
+        const len = Math.floor(dur * RATE);
+        const w = (2 * Math.PI * f) / RATE;
+        for (let s = 0; s < len; s++) d[at + s] += amp * Math.sin(w * s) * Math.exp((-5 * s) / len) * (1 - Math.exp(-s / 6));
+      }
+    }
+  }
 
   start(ctx: AudioContext, out: AudioNode) {
-    if (this.ctx) return;
+    if (this.asked) return;
+    this.asked = true;
+    void this.drawn.then(() => this.connect(ctx, out));
+  }
+
+  private connect(ctx: AudioContext, out: AudioNode) {
     this.ctx = ctx;
     this.out = out;
-    const sr = ctx.sampleRate;
-    // Two seconds of white noise, shared by the wash, the tyres and the thunder.
-    this.noise = ctx.createBuffer(1, sr * 2, sr);
-    const n = this.noise.getChannelData(0);
-    for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
 
     // Wash: pinkish noise, no harsh top and no rumble.
     const wsrc = this.loop(this.noise, 1);
@@ -41,27 +78,11 @@ export class RainAudio {
     this.wash.gain.value = 0;
     wsrc.connect(lp).connect(hp).connect(shelf).connect(this.wash).connect(out);
 
-    // Patter: a few seconds of individual drops (short decaying blips at random pitches),
-    // looped twice at slightly different rates so the loop never lines up.
-    const pat = ctx.createBuffer(2, sr * 3, sr);
-    for (let ch = 0; ch < 2; ch++) {
-      const d = pat.getChannelData(ch);
-      const drops = 2600;
-      for (let k = 0; k < drops; k++) {
-        const at = Math.floor(Math.random() * (d.length - 2000));
-        const heavy = Math.random() < 0.04;
-        const f = heavy ? 350 + Math.random() * 500 : 1600 + Math.random() * 5200;
-        const dur = heavy ? 0.03 + Math.random() * 0.03 : 0.002 + Math.random() * 0.006;
-        const amp = (heavy ? 0.5 : 0.12 + Math.random() * 0.3) * (Math.random() < 0.15 ? 1.6 : 1);
-        const len = Math.floor(dur * sr);
-        const w = (2 * Math.PI * f) / sr;
-        for (let s = 0; s < len; s++) d[at + s] += amp * Math.sin(w * s) * Math.exp((-5 * s) / len) * (1 - Math.exp(-s / 6));
-      }
-    }
+    // Patter: the drops, looped twice at slightly different rates so the loop never lines up.
     this.patter = ctx.createGain();
     this.patter.gain.value = 0;
-    const p1 = this.loop(pat, 1);
-    const p2 = this.loop(pat, 0.87);
+    const p1 = this.loop(this.drops, 1);
+    const p2 = this.loop(this.drops, 0.87);
     const pg = ctx.createGain();
     pg.gain.value = 0.6;
     p1.connect(this.patter);

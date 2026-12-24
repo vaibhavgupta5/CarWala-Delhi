@@ -45,7 +45,9 @@ export const defaultLook = (def: CarDef): CarLook => ({
   // F1: red with the white works slash; gun truck: matte olive, army stencil number, olive steel wheels.
   ...(def.model === 'f1' ? { stripes: 1 } : def.model === 'gunTruck' ? { finish: 'matte' as const, plate: '21B 104721K', rimColor: 0x2e331c }
     // Tank: matte, desert disruptive camouflage, army number.
-    : def.model === 'tank' ? { finish: 'matte' as const, stripes: 2, plate: '06B 128855H', rimColor: 0x2e331c } : {}),
+    : def.model === 'tank' ? { finish: 'matte' as const, stripes: 2, plate: '06B 128855H', rimColor: 0x2e331c } 
+    // The armoured limousine: smoked, inch-thick glass and a government plate.
+    : def.id === 'beast' ? { tint: 0.75, finish: 'gloss' as const, plate: 'DL 1 VIP 0001' } : {}),
 });
 
 interface Profile {

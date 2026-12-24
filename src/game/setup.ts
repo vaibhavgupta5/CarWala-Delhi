@@ -84,6 +84,7 @@ export async function setupGame(game: Game, loading: HTMLElement) {
   await game.start();
   game.minimap.loadRestSoon();
   garage.prebuildSoon();
+  game.gangs.suvSoon();
   menu.show('title');
   loading.classList.add('done');
   setTimeout(() => loading.remove(), 600);

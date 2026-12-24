@@ -3,7 +3,7 @@
  * (src/city/Traffic.ts), events and roads of a built map, and the player's car in the real physics
  * (the built WASM, on flat ground), put together the way src/game/Game.ts does it.
  *
- * The player: `race` follows the line and brakes for what's ahead, `ram` follows it flat out into
+ * The player: `race` follows the line, brakes for what's ahead and edges through after a wait, `ram` follows it flat out into
  * anything, `crawl` does 9 km/h down the middle, `park` stops on the line after 60 m, `idle` never leaves the grid.
  *
  * Checks: nobody passes through anybody (player, rivals, traffic), rivals stay out of buildings and
@@ -101,7 +101,7 @@ async function race(id: number, mode: string) {
   const last = new Map<unknown, { x: number; z: number; still: number; st: string }>();
   const tp = { x: 0, y: 0, z: 0, tx: 0, tz: 1, lo: 0, hi: 0, i: 0 };
   const dt = 1 / FPS;
-  let wedged = 0, backT = 0, t = -1, youFin = 0, cpu = 0, frames = 0;
+  let wedged = 0, backT = 0, patience = 0, nudge = false, t = -1, youFin = 0, cpu = 0, frames = 0;
   const limit = mode === 'race' || mode === 'ram' ? 600 : 150;
   for (; t < limit; t += dt) {
     const go = t >= 0;
@@ -118,6 +118,10 @@ async function race(id: number, mode: string) {
       if (mode === 'park' && bots.playerS > path.startS + 60) want = 0;
       if (mode === 'idle') want = 0;
       if (youFin) want = bots.playerS < path.len - 6 ? 8 : 0;
+      // Stood behind something for a while: edges on through, as anyone would.
+      patience = v < 0.5 && mode === 'race' ? patience + dt : Math.max(0, patience - dt * 2);
+      const nudging = patience > 6 || (patience > 0 && nudge);
+      nudge = nudging;
       if (mode !== 'ram') {
         const fx = Math.sin(yaw()), fz = Math.cos(yaw());
         const see = (x: number, z: number, vx: number, vz: number, hw: number, hl: number) => {
@@ -127,6 +131,7 @@ async function race(id: number, mode: string) {
         for (const b of bots.bots) see(b.x, b.z, Math.sin(b.yaw) * b.v, Math.cos(b.yaw) * b.v, b.car.width / 2, b.car.length / 2);
         for (const a of traffic.agents) see(a.x, a.z, Math.sin(a.yaw) * a.speed, Math.cos(a.yaw) * a.speed, a.half[0], a.half[2]);
       }
+      if (nudging && !youFin) want = Math.max(want, 2);
       thr = v < want - 0.3 ? 1 : v < want ? 0.4 : 0;
       brk = v > want + 0.8 ? Math.min(1, (v - want) * 0.3) : want === 0 ? 0.4 : 0;
       if (want === 0 && v < 0.3) brk = 0;

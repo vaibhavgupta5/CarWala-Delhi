@@ -404,9 +404,17 @@ export class Garage {
     addEventListener('resize', () => this.open && this.frame());
   }
 
-  /** Builds the workshop in a quiet moment once the game is up (loading should not wait for it). */
+  /**
+   * Builds the workshop in a quiet moment once the game is up (loading should not wait for it): in a
+   * menu or parked, never on the move (it takes a quarter of a second). Else it is built when opened.
+   */
   prebuildSoon() {
-    setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(() => void this.stage, { timeout: 8000 }) : void this.stage), 15000);
+    const look = () => {
+      if (this.built) return;
+      if (this.game.resting) void this.stage;
+      else setTimeout(look, 1500);
+    };
+    setTimeout(look, 600);
   }
 
   get open() {
@@ -798,6 +806,7 @@ export class Garage {
         ...(['speed', 'accel', 'handling', 'toughness'] as const).flatMap((k) => [h('span', {}, k === 'accel' ? 'Acceleration' : k[0].toUpperCase() + k.slice(1)), bar(shown.stats[k]), h('b.stat-num', {}, String(shown.stats[k]))])),
       h('div.car-spec', {}, shown.model === 'tank'
         ? `Tracked · ${Math.round((shown.kerb ?? 58500) / 100) / 10} tonnes · 120 mm gun`
+        : shown.armour ? `Bulletproof · ${Math.round((shown.kerb ?? 9000) / 100) / 10} tonnes · all-wheel drive`
         : `${kind} · ${Math.round(shown.kerb ?? shown.params.mass ?? 1200)} kg · ${COMPOUND_NAMES[shown.params.compound ?? 0]} tyres`),
       damage,
       action,

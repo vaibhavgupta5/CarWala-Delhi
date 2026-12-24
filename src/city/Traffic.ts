@@ -1502,6 +1502,12 @@ export class Traffic implements HitTaker {
       if (o === a || o.gone || o.g !== a.g || Math.abs(o.x - a.x) > 12 || Math.abs(o.z - a.z) > 12) continue;
       const h = satBoxes(a.x, a.z, a.yaw, a.half[0], a.half[2], o.x, o.z, o.yaw, o.half[0], o.half[2]);
       if (!h) continue;
+      // Shoved along by someone: what it's pushed against is shoved too (a little less each time), else
+      // the first one locks up against the next and the queue never gives.
+      if (a.lean > 0.16 && a.lean * 0.9 > o.lean && (MASS[o.kind] ?? 1200) < 5000) {
+        if (o.knock <= 0) this.knock(o, 0, 0, o.x, o.z, 0, 0);
+        o.lean = a.lean * 0.9;
+      }
       const vn = this.collide(a, o, h.nx, h.nz, h.depth);
       if (vn > 2.5 && a.bumpCd <= 0) {
         a.bumpCd = 0.4;

@@ -458,8 +458,8 @@ export class Game {
     applyCar(this.sim, def, owned, this.settings.preset);
     this.sim.setParamByKey('manual', this.settings.manual ? 1 : 0);
     this.car.build(def, owned.look, this.sim.carInfo);
-    // A tank is twice a car's length: the chase camera sits further back and higher.
-    this.rig.scale = def.model === 'tank' ? 1.75 : 1;
+    // A tank is twice a car's length, a limousine half as long again: the chase camera sits further back and higher.
+    this.rig.scale = def.model === 'tank' ? 1.75 : def.length > 6 ? 1.2 : 1;
     this.rig.tank = def.model === 'tank';
     this.skid.setCar(def.width, this.sim.carInfo, def.style === 'bike');
     this.audio.setCar(def.id);
@@ -668,6 +668,11 @@ export class Game {
     else this.sim.setInput(input.throttle, input.brake, input.steer, input.handbrake);
   }
 
+  private restT = 0;
+  /** In a menu, or parked for a second and a half: the time for work that would show as a hitch while driving. */
+  get resting() {
+    return this.paused || this.restT > 1.5;
+  }
   private hornHeld = false;
   /** The gun truck's or tank's gun is live (set by Weapons): RB fires instead of shifting up. */
   gunArmed = false;
@@ -719,6 +724,7 @@ export class Game {
       night, braking: s[S.brake] > 0.1 && s[S.speed] > 0.5, reversing: s[S.gear] < 0, indicate: this.indicate, hazard: this.hazard > 0, nitro: this.nitro.active,
     });
     this.skid.update(dt, s);
+    this.restT = Math.abs(s[S.speed]) < 0.6 ? this.restT + dt : 0;
     this.carYaw = Math.atan2(2 * (s[S.quat + 3] * s[S.quat + 1] + s[S.quat] * s[S.quat + 2]), 1 - 2 * (s[S.quat + 1] ** 2 + s[S.quat + 2] ** 2));
     const speed = s[S.speed];
 
@@ -786,8 +792,8 @@ export class Game {
       // What traffic and people need for momentum-based hits.
       const v = this.sim.carVelocity(this.carVel);
       const def = carById(this.save.data.current);
-      // (A tank's real weight: the sim's mass tops out at 2.5 t.)
-      const mass = def.model === 'tank' ? (def.kerb ?? 58000) : this.sim.getParam(this.sim.paramIndex('mass')) || 1100;
+      // (Armoured vehicles' real weight: the sim's mass tops out at 2.5 t.)
+      const mass = def.armour && def.kerb ? def.kerb : this.sim.getParam(this.sim.paramIndex('mass')) || 1100;
       // What its engine can lean on another car with (fades with speed).
       const push = s[S.throttle] * (s[S.gear] < 0 ? -1 : 1) * mass * 3.8 * Math.max(0, 1 - Math.abs(speed) / 28);
       const body = { vx: v.x, vz: v.z, hw: def.width / 2, hl: def.length / 2, mass, push };
@@ -916,13 +922,14 @@ export class Game {
       // Car frame: +z forward, +x along (fz, −fx) in the world.
       local = this.impactLocal.set(Math.abs(f) > 0.6 ? 0 : Math.sign(r) * 0.9, 0.2, Math.abs(f) > 0.4 ? Math.sign(f) * 2.2 : 0);
     }
-    this.car.dent(local, dv);
+    const def = carById(this.save.data.current), armour = def.armour ?? 1;
+    if (armour === 1 || dv > 6) this.car.dent(local, dv / Math.sqrt(armour));
     this.rig.shake = Math.min(0.5, dv * 0.04);
     this.haptics.impact(dv);
     const d = this.save.data;
     const owned = d.owned[d.current];
-    // (A tank's armour hardly notices.)
-    const tough = carById(d.current).stats.toughness * (carById(d.current).model === 'tank' ? 6 : 1);
+    // (Armour hardly notices.)
+    const tough = def.stats.toughness * armour;
     // ~45% gentler than it was for knocks and scrapes; a big smash (Δv > 9 m/s) still costs plenty.
     owned.damage = Math.min(1, owned.damage + (dv * 0.0065 + Math.max(0, dv - 9) * 0.005) / (0.5 + tough * 0.1));
     if (dv > 4) d.stats.crashes++;

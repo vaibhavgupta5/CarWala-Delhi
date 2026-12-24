@@ -372,24 +372,21 @@ export class Gangs implements HitTaker {
 
   /** The car's parts still to be drawn for the first time (see readySuv). */
   private unseen: THREE.Object3D[] | null = null;
-  private suvWait = false;
 
   /**
-   * Builds the car after loading, not during it: half a second of work, so it waits for the player to
-   * stand still or be in a menu, for up to 35 s (the first one isn't due before 50).
+   * Builds the car after loading, not during it, in a menu or while the player is parked: never on the
+   * move, for up to 45 s (the first one isn't due before 50).
    */
-  private suvSoon() {
-    if (this.suvWait) return;
-    this.suvWait = true;
-    const build = () => this.makeSuvs();
-    let left = 35;
+  suvSoon() {
+    // Its body comes down the line now, so nothing waits for it later.
+    if (!bakedCar('fortuner')) loadCar('fortuner').catch(() => {});
+    let left = 45;
     const look = () => {
       if (this.suvs.length) return;
-      if (this.P.sp > 1 && !this.game.paused && --left > 0) setTimeout(look, 1000);
-      else if ('requestIdleCallback' in window) requestIdleCallback(build, { timeout: 2000 });
-      else build();
+      if (!this.game.resting && --left > 0) setTimeout(look, 1000);
+      else this.makeSuvs();
     };
-    setTimeout(look, 10000);
+    setTimeout(look, 300);
   }
 
   private suvAsked = false;
@@ -725,7 +722,6 @@ export class Gangs implements HitTaker {
       this.warm++;
       return;
     }
-    this.suvSoon();
     if (this.unseen) this.readySuv();
     this.readPlayer();
     this.hurtAge += dt;
@@ -1486,22 +1482,25 @@ export class Gangs implements HitTaker {
     if (h.kind === 'player') {
       this.stats.shotsOnPlayer++;
       this.hurtCar(BULLET_DAMAGE, h.x, h.z, 0.9, false);
-      this.redEdge(h.nx, h.nz);
+      if (carById(this.game.save.data.current).armour) this.sparksAt(h.x, h.y, h.z, h.nx, h.nz, 7);
+      else this.redEdge(h.nx, h.nz);
       this.game.audio.furnitureHit('lamp', 2.5, false);
     } else if (h.kind === 'ped') this.stats.pedHits++;
     this.scare(o.x, o.z, 16, ped);
   }
 
-  /** Damage to the player's car at (x, z), up to the cap for one row. */
+  /** Damage to the player's car at (x, z), up to the cap for one row. Armour takes none: bullets and sticks bounce off. */
   private hurtCar(k: number, x: number, z: number, dent: number, shake: boolean) {
     const g = this.game, P = this.P, d = g.save.data;
     this.hurtAge = 0;
     const s = Math.sin(P.yaw), c = Math.cos(P.yaw), dx = x - P.x, dz = z - P.z;
     this.local.set(dx * c - dz * s, 0.25, dx * s + dz * c);
-    if (shake) g.car.dent(this.local, dent);
+    const def = carById(d.current);
+    if (shake && !def.armour) g.car.dent(this.local, dent);
     g.rig.shake = Math.max(g.rig.shake, shake ? 0.12 : 0.05);
     g.haptics.impact(dent);
-    const take = Math.min(DAMAGE_CAP - this.hurt, k / (0.5 + carById(d.current).stats.toughness * 0.1));
+    if (def.armour) return;
+    const take = Math.min(DAMAGE_CAP - this.hurt, k / (0.5 + def.stats.toughness * 0.1));
     if (take <= 0) return;
     this.hurt += take;
     this.stats.damage += take;

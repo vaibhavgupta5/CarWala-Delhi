@@ -71,6 +71,8 @@ export interface CarDef {
   power?: number;
   /** Real kerb weight (kg) to show when the sim mass is held up by its floor. */
   kerb?: number;
+  /** Armour plate: divides crash damage, stops bullets and sticks, and gives the car its real weight (`kerb`) against traffic. */
+  armour?: number;
   /** Own procedural model instead of the lofted body (src/cars/models): open-wheel racer, military patrol truck, main battle tank. */
   model?: 'f1' | 'gunTruck' | 'tank';
   /** Stats shown in the garage, 0..10 (derived from params by hand). */
@@ -268,6 +270,19 @@ export const CARS: CarDef[] = [
     stats: { speed: 4, accel: 3, handling: 3, toughness: 10 },
   },
   {
+    // Armoured presidential limousine in the shape of the 2018 American state car, measured off side photos (nothing
+    // official is published): 7.02 x 2.06 x 1.76 m, 4.42 m wheelbase, 19.5-inch truck tyres, ~9 t. Game fiction: the
+    // real one is slow; this has an engine to match its weight. `armour` makes it bulletproof and shrugs off crashes,
+    // and traffic feels the real weight (`kerb`). The sim's mass tops out at 2.5 t. Big steering lock for its length.
+    id: 'beast', name: 'Badillac The Beast', tagline: 'Bulletproof, bombproof, nine tonnes. The convoy is optional.', price: 175000, style: 'sedan', armour: 6,
+    length: 7.02, width: 2.06, height: 1.76, wheelbase: 4.42, track: 1.72, wheelRadius: 0.43, frontBias: 0.545, color: 0x08090b,
+    shape: { noseH: 1.0, wsFront: 1.67, wsH: 1.25, roofFront: 2.8, roofRear: 1.67, rwRear: 0.55, deckH: 1.27, belt: 1.23, sill: 0.3 },
+    power: 1.5,
+    params: { mass: 2500, torque: 700, redline: 6000, drive: 2, awd_front: 0.4, final_drive: 3.9, grip: 1.12, drag: 0.8, downforce: 0.15, brake: 10000, compound: 4, spring_f: 62000, spring_r: 62000, damp_bump: 5200, damp_rebound: 6200, arb_f: 16000, arb_r: 14000, com_y: -0.3, max_steer: 44, engine_inertia: 0.25, lsd_lock: 0.5 },
+    kerb: 9000,
+    stats: { speed: 9, accel: 9, handling: 6, toughness: 10 },
+  },
+  {
     // Open-wheel Formula 1 racer, 2022-25 regulations: 5.63 m long, 2.0 m wide, 0.97 m tall, 3.6 m wheelbase,
     // 18-inch wheels with 720 mm tyres (305 mm front, 405 mm rear), 800 kg with the driver, ~1000 hp hybrid V6,
     // ~350 km/h. Original bodywork and livery: halo, multi-element front wing, sidepods, shark-fin engine
@@ -292,6 +307,7 @@ export const CARS: CarDef[] = [
     id: 'arjun', name: 'BRDO Arjun Mk1A', tagline: '120 mm, 58 tonnes, right of way everywhere. Rajpath parade, then the school run.', price: 350000, style: 'suv', model: 'tank',
     length: 7.72, width: 3.87, height: 2.32, wheelbase: 3.4, track: 3.1, wheelRadius: 0.42, frontBias: 0.5, color: 0xc9b287,
     params: { mass: 2500, torque: 700, redline: 5000, drive: 2, awd_front: 0.5, diff: 2, final_drive: 5.5, grip: 1.3, drag: 1.2, downforce: 0, brake: 10000, compound: 4, spring_f: 90000, spring_r: 90000, damp_bump: 8000, damp_rebound: 9000, arb_f: 40000, arb_r: 40000, com_y: -0.4, roll_influence: 0, max_steer: 48, steer_rate: 3.2, hs_steer: 0.6, engine_inertia: 0.4, engine_brake: 120 },
+    armour: 6,
     kerb: 58500,
     stats: { speed: 2, accel: 2, handling: 3, toughness: 10 },
   },

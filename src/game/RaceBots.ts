@@ -498,8 +498,8 @@ export class RaceBots implements HitTaker {
     // Rivals in a similar class to the player's car (four wheels, no specials), fastest field on Hard.
     const order = ['D', 'C', 'B', 'A', 'S'];
     const yc = order.indexOf(carClass(you.style === 'bike' || you.style === 'auto' ? CARS[0] : you));
-    const pool = CARS.filter((c) => !c.model && c.style !== 'bike' && c.style !== 'auto' && c.id !== you.id && Math.abs(order.indexOf(carClass(c)) - yc) <= 1);
-    const pick = pool.length ? pool : CARS.filter((c) => !c.model && c.style !== 'bike' && c.style !== 'auto');
+    const pool = CARS.filter((c) => !c.model && !c.armour && c.style !== 'bike' && c.style !== 'auto' && c.id !== you.id && Math.abs(order.indexOf(carClass(c)) - yc) <= 1);
+    const pick = pool.length ? pool : CARS.filter((c) => !c.model && !c.armour && c.style !== 'bike' && c.style !== 'auto');
     // How quick the player's car is, from its garage stats: rivals match it (within limits).
     const perf = (c: CarDef) => c.stats.speed * 0.45 + c.stats.accel * 0.35 + c.stats.handling * 0.2;
     const carK = Math.max(0.82, Math.min(1.25, Math.pow(5.2 / Math.max(1.5, perf(you)), 0.45)));
@@ -619,8 +619,12 @@ export class RaceBots implements HitTaker {
     // Held up earlier (traffic, a crash): makes up the time it lost, but not to run away from the player.
     const late = (raceT / this.target) * (P.finishS - P.startS) - (b.s - P.startS);
     if (late > 25 && gap < 40) want *= 1 + Math.min(0.3, (late - 25) / 500) * Math.min(1, (40 - gap) / 40);
-    // Over the line: roll to a stop on the run-out.
-    if (done) want = Math.min(want, Math.sqrt(Math.max(0, 2 * 4 * (P.len - 8 - b.s))));
+    // Over the line: roll to a stop on the run-out, at the left kerb (parked in the middle of the road
+    // they jammed the traffic back over the finish).
+    if (done) {
+      want = Math.min(want, Math.sqrt(Math.max(0, 2 * 4 * (P.len - 8 - b.s))));
+      b.home = 99;
+    }
     const pace = want;
 
     // Traffic, rivals and the player ahead: pull out, or follow.
@@ -817,6 +821,16 @@ export class RaceBots implements HitTaker {
     side -= clamp(side, -8 * dt, 8 * dt);
     b.vx = fx * along + fz * side;
     b.vz = fz * along - fx * side;
+    // Over the edge of the road: the kerb and the rough ground past it soon stop it going any further out.
+    const e = this.path.at(b.s, this.pose2), over = Math.max(e.lo - b.lat, b.lat - e.hi);
+    if (over > 0.2) {
+      const dir = b.lat > e.hi ? 1 : -1, out = (b.vx * e.tz - b.vz * e.tx) * dir;
+      if (out > 0) {
+        const cut = Math.min(out, (15 + 25 * over) * dt) * dir;
+        b.vx -= e.tz * cut;
+        b.vz += e.tx * cut;
+      }
+    }
     b.spin *= Math.max(0, 1 - dt * 1.8);
     b.spin -= clamp(b.spin, -0.8 * dt, 0.8 * dt);
     const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt, nyaw = b.yaw + b.spin * dt;
@@ -1027,6 +1041,8 @@ export class RaceBots implements HitTaker {
       // Its nose or tail against them: it can only push as fast as they give way.
       const you = o.vx * p.tx + o.vz * p.tz, fwd = nx * p.tx + nz * p.tz;
       if (fwd < -0.7 && depth > (you > 0.5 ? 0.15 : 0.03)) b.v = Math.min(b.v, Math.max(0, you));
+      // No room to give way at the road's edge: it edges past, it doesn't grind through.
+      else if (depth > 0.25) b.v = Math.min(b.v, Math.max(0, you) + 1);
       if (Math.abs(side) > 0.7) {
         if (b.latV * side < 0) b.latV = 0;
         if ((b.latTarget - b.lat) * side < 0.3) b.latTarget = clamp(b.lat + side * 0.4, p.lo, p.hi);

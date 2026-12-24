@@ -34,6 +34,8 @@ const PROFILES: Record<string, EngineProfile> = {
   // Turbo V6 that revs to 12-15k in reality; the sim stops at 9500, so eight "cylinders" put the
   // firing note where the real one is (~600 Hz flat out).
   f1: { cyl: 8, turbo: true, crackle: true, horn: 1.3 },
+  // Big truck diesel.
+  beast: { cyl: 8, turbo: true, horn: 0.7 },
   armado: { cyl: 4, turbo: true, horn: 0.78 },
   // A V10 diesel that idles along at 2400 rpm: four "cylinders" at the sim's revs give its low note.
   arjun: { cyl: 4, turbo: true, horn: 0.55 },

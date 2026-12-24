@@ -250,6 +250,8 @@ export class Weapons {
     this.flash.frustumCulled = false;
     this.flash.scale.setScalar(0.0001);
     this.root.add(this.flash, this.fx.root);
+    // The car's exhaust and damage smoke are drawn with these too.
+    game.car.puff = (...a) => this.fx.puff(...a);
     for (let i = 0; i < TRACERS; i++) this.tr[i * 8 + 7] = -1;
     for (let i = 0; i < CASINGS; i++) this.cs[i * 9 + 6] = 99;
     game.scene.add(this.root);
