@@ -152,6 +152,8 @@ function precompress(): Plugin {
 }
 
 export default defineConfig({
+  // Vercel serves files only: unless VITE_SERVER names a game server, the game there leaves online play out.
+  define: { 'import.meta.env.VITE_NO_SERVER': JSON.stringify(process.env.VERCEL && !process.env.VITE_SERVER ? '1' : '') },
   plugins: [compressedAssets(), precompress()],
   server: {
     port: 5180,

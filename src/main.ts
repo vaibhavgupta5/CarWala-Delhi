@@ -1,10 +1,10 @@
 import './style.css';
+import './ui/touch.css';
 import * as THREE from 'three/webgpu';
 import { FixedLoop } from './core/FixedLoop';
 import { SimBridge, S } from './sim/SimBridge';
 import { Input } from './input/Input';
 import { createRenderer } from './render/createRenderer';
-import { buildTestTrack } from './world/TestTrack';
 import { CarView } from './car/CarView';
 import { CameraRig, CAMERA_LABELS } from './camera/CameraRig';
 import { CarAudio } from './audio/CarAudio';
@@ -12,6 +12,7 @@ import { Hud } from './ui/Hud';
 import { PerfOverlay } from './ui/PerfOverlay';
 import { Game, SIM_HZ } from './game/Game';
 import { SaveStore } from './game/Save';
+import { prefetchMap } from './world/mapJson';
 import { defaultLook } from './cars/CarModel';
 import { setupGame } from './game/setup';
 import { CARS, carById, isRide } from './cars/catalog';
@@ -32,18 +33,21 @@ async function boot() {
   music.attachSplash(loading);
   if (import.meta.env.DEV) Object.assign(window, { carwalaAudio: { music, voicePack } });
   const status = (t: string) => splash.status(t);
+  const track = new URLSearchParams(location.search).has('track');
+  // The save says which map: its files start downloading while the engine and textures are set up.
+  const save = new SaveStore();
+  const saved = save.load().then(() => track || prefetchMap(save.data.zone));
   const [r, sim] = await Promise.all([createRenderer(canvas), SimBridge.load(1 / SIM_HZ)]);
 
   // `?track` keeps the Phase 1 physics test ground for tuning.
-  if (new URLSearchParams(location.search).has('track')) {
+  if (track) {
     music.setWanted(false);
     await testTrack(r.renderer, r.backend, sim);
     loading.remove();
     return;
   }
 
-  const save = new SaveStore();
-  await save.load();
+  await saved;
   // The player's car in full, every other car's coarse body (traffic, rivals until theirs land).
   const cars = Promise.all([carById(save.data.current).model ? null : loadCar(save.data.current).catch(() => null), loadFar(CARS.filter((c) => !c.model && !isRide(c)).map((c) => c.id))]);
   music.host.level = () => save.data.settings.volume * save.data.settings.music;
@@ -92,6 +96,7 @@ async function boot() {
 
 /** The Phase 1 test ground: flat surfaces, kerbs and bumps, with the tuning panel. */
 async function testTrack(renderer: THREE.WebGPURenderer, backend: 'WebGPU' | 'WebGL2', sim: SimBridge) {
+  const { buildTestTrack } = await import('./world/TestTrack');
   const scene = new THREE.Scene();
   const haze = new THREE.Color(0xc9c2b4);
   scene.background = haze;

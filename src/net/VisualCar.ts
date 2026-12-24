@@ -1,3 +1,4 @@
+import { retire } from '../render/retire';
 import * as THREE from 'three/webgpu';
 import { carById } from '../cars/catalog';
 import { buildCar, defaultLook, type BuiltCar, type CarLook } from '../cars/CarModel';
@@ -39,7 +40,7 @@ export class VisualCar {
     this.distant = null;
     if (this.car) {
       this.root.remove(this.car.root);
-      this.car.root.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
+      retire(this.car.root);
     }
     const def = carById(carId);
     const look = { ...defaultLook(def), color, ...this.extra };

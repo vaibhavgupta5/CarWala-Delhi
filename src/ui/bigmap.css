@@ -271,3 +271,64 @@
 .bigmap .bigmap-ask button.no { flex: none; color: #fff; background: rgba(255, 255, 255, 0.1); }
 .bigmap .bigmap-ask button:hover,
 .bigmap .bigmap-ask button:focus-visible { outline: none; background: #fff; color: #0b0d12; }
+
+/* ---- Layout: close button in the corner, legend under it, zoom row and key hints along the bottom ---- */
+.bigmap .bigmap-close {
+  position: absolute;
+  top: 9px;
+  right: 14px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 4px;
+}
+.bigmap .bigmap-close:hover, .bigmap .bigmap-close:focus-visible { color: #0b0d12; background: #fff; outline: none; }
+.bigmap .bigmap-close svg { width: 20px; height: 20px; }
+.bigmap .bigmap-head { padding-right: 76px; }
+.bigmap .bigmap-legend { max-height: calc(100vh - 300px); }
+.bigmap .bigmap-tools { flex-direction: row; right: 20px; bottom: 62px; }
+.bigmap .bigmap-hint {
+  right: 20px;
+  bottom: 14px;
+  gap: 16px;
+  padding: 8px 14px;
+  font: 600 14px/1 var(--ui-font);
+  color: rgba(255, 255, 255, 0.86);
+  background: rgba(4, 6, 10, 0.82);
+}
+.bigmap .bigmap-hint kbd { margin: 0 6px 0 0; font-size: 12px; box-shadow: none; }
+.bigmap .bigmap-travel button { font-size: 15px; }
+.bigmap .bigmap-travel .bt-pins .bt-pinrow { font-size: 14px; }
+.bigmap .bigmap-travel .bt-pins .bt-pinrow em { font-size: 11px; }
+@media (max-width: 1000px) { .bigmap .bigmap-hint { display: none; } .bigmap .bigmap-tools { bottom: 16px; } }
+@media (max-width: 700px) { .bigmap .bigmap-tools { flex-direction: column; top: 112px; right: 14px; bottom: auto; } }
+@media (max-height: 500px) {
+  .bigmap .bigmap-travel { bottom: 10px; width: 220px; }
+  .bigmap .bigmap-legend { max-height: calc(100vh - 130px); }
+}
+
+/* Fingers move the map, not the page. */
+.bigmap canvas { touch-action: none; }
+.bigmap-tools button[hidden] { display: none; }
+.bigmap-tools button svg { width: 20px; height: 20px; display: block; margin: auto; }
+/* With a controller the waypoint goes to the middle of the screen: marked. */
+.bigmap.pad::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  translate: -50% -50%;
+  pointer-events: none;
+  background:
+    linear-gradient(#fff, #fff) 50% 50% / 2px 100% no-repeat,
+    linear-gradient(#fff, #fff) 50% 50% / 100% 2px no-repeat;
+  filter: drop-shadow(0 0 2px #000);
+}

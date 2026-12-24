@@ -217,13 +217,14 @@ export class Weapons {
 
   constructor(private game: Game, private prog: { readonly state: string } | null = null) {
     game.weapons = this;
-    // The chase camera, swung round by the aim, stays out of the buildings.
+    // The chase camera stays out of the buildings.
     game.rig.clear = (a, b) => {
       const len = this.v.subVectors(b, a).length() || 1;
       this.v.divideScalar(len);
       const t = game.sim.raycast(a.x, a.y, a.z, this.v.x, this.v.y, this.v.z, len + 0.4);
       return t < 0 ? 1 : Math.max(0.3, (t - 0.4) / len);
     };
+    game.rig.overhang = (x, z) => game.world.awningOver(x, z);
     this.root.name = 'gunfire';
     const glow = (r: number, g: number, b: number) =>
       new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: true });
@@ -269,6 +270,23 @@ export class Weapons {
     this.cross = document.createElement('div');
     this.cross.className = 'wp-cross hidden';
     document.body.append(hud, this.cross);
+    // On a phone: a tap on the road fires the main gun, and these two the rest of the tank's.
+    if (game.input.usingTouch) {
+      const btn = (label: string, cls: string, set: (on: boolean) => void) => {
+        const b = document.createElement('div');
+        b.className = `touch-btn wp-btn ${cls}`;
+        b.innerHTML = `<b>${label}</b>`;
+        for (const [ev, on] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false], ['pointerleave', false]] as const)
+          b.addEventListener(ev, (e) => {
+            e.preventDefault();
+            set(on);
+            b.classList.toggle('down', on);
+          });
+        document.body.append(b);
+      };
+      btn('MG', 'mg', (on) => (this.mouseR = on));
+      btn('Missile', 'missile', (on) => (this.keyZ = on));
+    }
 
     // Trigger: left mouse button on the game view, or X. Tank: right button for the coax, Z for a missile.
     const canvas = game.r.renderer.domElement;
@@ -376,6 +394,8 @@ export class Weapons {
       g.coaxArmed = armed && kind === 'tank';
       this.hud.classList.toggle('hidden', !armed);
       this.cross.classList.toggle('hidden', !armed);
+      document.body.classList.toggle('armed', armed);
+      document.body.classList.toggle('tank-armed', armed && kind === 'tank');
       if (!armed) this.release();
       this.aimYaw = this.aimPitch = 0;
       this.aimIdle = 99;
@@ -442,13 +462,13 @@ export class Weapons {
   // ---------- Tank ----------
 
   private tank(dt: number, pad: ReturnType<typeof readPad>) {
-    const armed = this.armed;
+    const armed = this.armed, g = this.game;
     this.reload = Math.max(0, this.reload - dt);
     this.coaxOn = armed && (this.mouseR || !!pad?.buttons[PAD_COAX]?.pressed);
     if (this.gun) this.lay(dt);
     this.machineGun(dt, this.coaxOn, COAX_ROF);
     if (armed) {
-      const missile = this.keyZ || !!pad?.buttons[PAD_MISSILE]?.pressed;
+      const missile = this.keyZ || (!g.repairOffer && !!pad?.buttons[PAD_MISSILE]?.pressed);
       if (this.reload <= 0) {
         if (missile) this.fireMain(true);
         else if (this.mouse || this.keyX || !!pad?.buttons[PAD_FIRE]?.pressed) this.fireMain(false);
@@ -777,7 +797,7 @@ export class Weapons {
       this.lastPad = pad;
       this.hud.classList.toggle('tank', tank);
       this.title.textContent = tank ? '120 MM' : 'HMG';
-      this.hint.innerHTML = tank
+      this.hint.innerHTML = this.game.input.usingTouch ? (tank ? 'Tap the road to fire' : 'Hold on the road to fire') : tank
         ? pad ? '<kbd>RB</kbd> shell <kbd>D-pad ▸</kbd> missile <kbd>LB</kbd> MG' : '<kbd>LMB</kbd> shell <kbd>Z</kbd> missile <kbd>RMB</kbd> MG'
         : pad ? 'Hold <kbd>RB</kbd> to fire' : 'Hold <kbd>LMB</kbd> or <kbd>X</kbd> to fire';
       this.lastHeat = -1;

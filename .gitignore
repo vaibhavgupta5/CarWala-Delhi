@@ -9,3 +9,5 @@ server-data/
 data/backup-*/
 data/debug/
 .claude/
+.vercel
+.env*

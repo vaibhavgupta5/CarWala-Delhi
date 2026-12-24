@@ -1,3 +1,4 @@
+import { retire } from '../render/retire';
 import * as THREE from 'three/webgpu';
 import { float, instancedDynamicBufferAttribute, mix, normalView, positionGeometry, smoothstep, vec3, vec4 } from 'three/tsl';
 import { RIDE, S, W, type CarInfo } from '../sim/SimBridge';
@@ -135,9 +136,7 @@ export class CarView {
     this.cabin.detach();
     if (this.car) {
       this.root.remove(this.car.root);
-      this.car.root.traverse((o) => {
-        if (o instanceof THREE.Mesh) o.geometry.dispose();
-      });
+      retire(this.car.root);
     }
     this.car = buildCar(def, look, info.wheelMounts, info.wheelRadius, info.suspRest);
     // The full model may still be on its way: the coarse one stands in until it lands.

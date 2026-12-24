@@ -97,6 +97,11 @@ export class MenuMusic {
     addEventListener('pointerdown', go, true);
     addEventListener('keydown', go, true);
     addEventListener('touchend', go, true);
+    // Quiet while another tab is in front.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) void this.ctx?.suspend().catch(() => {});
+      else if (this.want) void this.ctx?.resume().catch(() => {});
+    });
   }
 
   get running() {

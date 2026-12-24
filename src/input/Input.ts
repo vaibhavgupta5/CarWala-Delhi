@@ -1,3 +1,5 @@
+import { keyName } from './keyName';
+
 /** Held controls (analogue or digital). */
 export const CONTROLS = ['throttle', 'brake', 'left', 'right', 'handbrake', 'horn', 'nitro', 'lookBack'] as const;
 export type Control = (typeof CONTROLS)[number];
@@ -41,8 +43,8 @@ export const DEFAULT_KEYS: Record<Control | Action, string[]> = {
 export const BINDING_LABELS: Partial<Record<Control | Action, string>> = {
   throttle: 'Accelerate', brake: 'Brake / reverse', left: 'Steer left', right: 'Steer right', handbrake: 'Handbrake', horn: 'Horn',
   nitro: 'Nitro', lookBack: 'Look back', reset: 'Reset car', camera: 'Change camera', shiftUp: 'Gear up', shiftDown: 'Gear down',
-  toggleManual: 'Manual / auto gearbox', mute: 'Mute', map: 'Map', garage: 'Garage', pause: 'Pause menu', interact: 'Start event / enter garage',
-  preset: 'Driving assists preset', help: 'Help', perf: 'Performance overlay',
+  toggleManual: 'Manual / auto gearbox', mute: 'Mute', map: 'Map', garage: 'Garage', pause: 'Pause menu', interact: 'Start event / ride the metro',
+  preset: 'Handling (arcade / simulation / drift)', help: 'Show the controls', perf: 'Show frame rate',
 };
 
 /** Gamepad (standard mapping) buttons for actions. */
@@ -57,6 +59,8 @@ const PAD_ACTIONS: Partial<Record<Action, number>> = {
   toggleManual: 13, // D-pad down
   garage: 14, // D-pad left
 };
+
+const PAD_NAMES: Partial<Record<Control | Action, string>> = { reset: 'Y', camera: 'X', map: 'View', pause: 'Menu', interact: '▲', garage: '◀', handbrake: 'A', nitro: 'B' };
 
 type PadButton = { pressed: boolean; value: number };
 /** Trigger axes that have been seen at rest (-1): only then is (a + 1) / 2 a trustworthy trigger value. */
@@ -99,6 +103,17 @@ export function readPad(): { buttons: PadButton[]; axes: readonly number[] } | n
   return { buttons: Array.from({ length: Math.max(17, rb.length) }, (_, i) => btn(i)), axes: ax };
 }
 
+function leavesOnEsc(t: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement) {
+  if (t instanceof HTMLSelectElement) {
+    try {
+      return !t.matches(':open');
+    } catch {
+      return true; // a browser without :open
+    }
+  }
+  return ['checkbox', 'range', 'color', 'button', 'file'].includes(t.type);
+}
+
 /**
  * Keyboard, gamepad and touch input, reduced to driver controls. Keys are
  * remappable; keyboard steering is ramped so digital keys behave like a
@@ -113,6 +128,11 @@ export class Input {
   nitro = false;
   lookBack = false;
   usingGamepad = false;
+  /** Driven by thumbs: on-screen pedals are up, and prompts say "tap" (false once a controller is in use). */
+  get usingTouch() {
+    return this.hasTouch && !this.usingGamepad;
+  }
+  private readonly hasTouch = matchMedia('(pointer: coarse)').matches;
   /** Name of the connected controller (browser's id, vendor details trimmed), or null. */
   padName: string | null = null;
   /** When false (menus open), driving controls read as released. */
@@ -127,14 +147,17 @@ export class Input {
   private keys = new Set<string>();
   private justPressed = new Set<string>();
   private padPrev: boolean[] = [];
-  private touch = { throttle: false, brake: false, left: false, right: false, handbrake: false, nitro: false };
+  private queued = new Set<Action>();
+  private touch = { throttle: false, brake: false, left: false, right: false, handbrake: false, nitro: false, horn: false };
 
   constructor() {
     const handled = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'F1', 'F3', 'F6', 'F7', 'Tab']);
     window.addEventListener('keydown', (e) => {
-      // Let text fields keep their keys.
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
-      if (this.onKey?.(e.code)) {
+      // Let text fields keep their keys. Esc still leaves a menu from a dropdown, switch or slider
+      // (unless it is shutting the dropdown's own list).
+      const t = e.target, field = t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement;
+      if (field && !(e.code === 'Escape' && leavesOnEsc(t))) return;
+      if (!e.repeat && this.onKey?.(e.code)) {
         e.preventDefault();
         return;
       }
@@ -158,12 +181,29 @@ export class Input {
       }
     });
     window.addEventListener('pointerdown', () => this.gesture());
-    window.addEventListener('blur', () => this.keys.clear());
-    if (matchMedia('(pointer: coarse)').matches) this.buildTouch();
+    window.addEventListener('blur', () => {
+      this.keys.clear();
+      for (const k in this.touch) this.touch[k as keyof Input['touch']] = false;
+      document.querySelectorAll('.touch-btn.down').forEach((b) => b.classList.remove('down'));
+    });
+    if (this.hasTouch) this.buildTouch();
   }
 
   setBindings(custom: Record<string, string[]>) {
     this.bindings = { ...structuredClone(DEFAULT_KEYS), ...custom } as typeof this.bindings;
+  }
+
+  /** An on-screen button stands in for a key: the action fires on the next frame. */
+  press(a: Action) {
+    this.queued.add(a);
+    this.gesture();
+  }
+
+  /** What to press for an action on the device in use: a key's name, a controller button, or null on touch. */
+  hint(a: Control | Action): string | null {
+    if (this.usingTouch) return null;
+    if (this.usingGamepad) return PAD_NAMES[a] ?? '';
+    return keyName(this.bindings[a][0] ?? '');
   }
 
   private gesture() {
@@ -179,28 +219,62 @@ export class Input {
   private buildTouch() {
     const wrap = document.createElement('div');
     wrap.className = 'touch';
-    const btn = (key: keyof Input['touch'], label: string, cls: string) => {
+    const btn = (key: keyof Input['touch'], label: string, cls: string, name: string) => {
       const b = document.createElement('div');
       b.className = `touch-btn ${cls}`;
-      b.textContent = label;
+      b.innerHTML = label;
+      b.setAttribute('aria-label', name);
       const on = (v: boolean) => (e: Event) => {
         e.preventDefault();
         this.touch[key] = v;
+        b.classList.toggle('down', v);
         this.gesture();
       };
-      b.addEventListener('pointerdown', on(true));
+      // A thumb sliding from one button onto the next lets go of the first and presses the second
+      // (touches otherwise stay with the button they started on).
+      b.addEventListener('pointerdown', (e) => {
+        on(true)(e);
+        if (b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId);
+      });
+      b.addEventListener('pointerenter', (e) => e.buttons && on(true)(e));
       b.addEventListener('pointerup', on(false));
       b.addEventListener('pointercancel', on(false));
       b.addEventListener('pointerleave', on(false));
       wrap.append(b);
     };
-    btn('left', '◀', 'left');
-    btn('right', '▶', 'right');
-    btn('brake', 'BRAKE', 'brake');
-    btn('throttle', 'GAS', 'gas');
-    btn('handbrake', 'HB', 'hb');
-    btn('nitro', 'N₂O', 'nitro');
-    document.body.append(wrap);
+    const arrow = '<svg viewBox="0 0 24 24"><path d="M15.5 4.5 7 12l8.5 7.5z" fill="currentColor"/></svg>';
+    btn('left', arrow, 'left', 'Steer left');
+    btn('right', arrow, 'right', 'Steer right');
+    btn('brake', '<b>Brake</b>', 'brake', 'Brake, reverse');
+    btn('throttle', '<b>Gas</b>', 'gas', 'Accelerate');
+    btn('handbrake', '<b>Drift</b>', 'hb', 'Handbrake');
+    btn('nitro', '<b>Nitro</b>', 'nitro', 'Nitro');
+    // What the keyboard does with Esc, Tab, V, C, R and H: a row along the top.
+    const bar = document.createElement('div');
+    bar.className = 'touch-bar';
+    const line = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+    const icon = (label: string, svg: string, a: Action | null) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.innerHTML = svg;
+      b.setAttribute('aria-label', label);
+      if (a) b.addEventListener('click', () => (b.blur(), this.press(a)));
+      bar.append(b);
+      return b;
+    };
+    const horn = icon('Horn', line('<path d="M4 10v4h3l6 4V6l-6 4zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>'), null);
+    for (const [ev, v] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false], ['pointerleave', false]] as const) horn.addEventListener(ev, () => (this.touch.horn = v));
+    icon('Reset car', line('<path d="M4.5 12a7.5 7.5 0 1 1 2.2 5.3M4.5 18v-4h4"/>'), 'reset');
+    icon('Change camera', line('<path d="M3 8h3l2-2.5h8L18 8h3v11H3z"/><circle cx="12" cy="13" r="3.4"/>'), 'camera');
+    icon('Garage', line('<path d="M3 20V10l9-6 9 6v10M7 20v-7h10v7M7 16.5h10"/>'), 'garage');
+    icon('Map', line('<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20"/>'), 'map');
+    icon('Pause', line('<path d="M8.5 5v14M15.5 5v14"/>'), 'pause');
+    // Upright there's no room for both thumbs and the road.
+    const turn = document.createElement('div');
+    turn.className = 'turn-phone';
+    turn.innerHTML = `<div>${line('<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>')}<b>Turn your phone sideways</b><span>The pedals and steering need the width.</span></div>`;
+    document.body.append(wrap, bar, turn);
+    document.body.classList.add('touch-ui');
   }
 
   update(dt: number) {
@@ -210,15 +284,18 @@ export class Input {
     let brake = drive && (this.held('brake') || t.brake) ? 1 : 0;
     let steerTarget = drive ? (this.held('right') || t.right ? 1 : 0) - (this.held('left') || t.left ? 1 : 0) : 0;
     let handbrake = drive && (this.held('handbrake') || t.handbrake);
-    let horn = drive && this.held('horn');
+    let horn = drive && (this.held('horn') || t.horn);
     let nitro = drive && (this.held('nitro') || t.nitro);
     this.lookBack = drive && this.held('lookBack');
     const act = this.actions;
     for (const name of ACTIONS) {
-      let v = false;
+      let v = this.queued.has(name);
       for (const k of this.bindings[name]) if (this.justPressed.has(k)) v = true;
       act[name] = v;
     }
+    // Esc is always the way out, whatever else opens the menu.
+    if (this.justPressed.has('Escape')) act.pause = true;
+    this.queued.clear();
 
     // Gamepad (any controller, remapped to the standard layout): RT throttle, LT brake, left stick steer,
     // A handbrake, B nitro, L3 horn, plus the action buttons above.

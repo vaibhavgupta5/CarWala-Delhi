@@ -31,7 +31,7 @@ Why the server can't go on Vercel: Vercel Functions do accept WebSockets now, on
 | Build time | 45 minutes | 47 seconds on this laptop. Allow a few minutes: Vercel gives 2 processors |
 | Build machine | 2 processors, 8 GB memory, 64 GB disk | Fine |
 | Output files | No upper limit | 1,240 files, 89 MB |
-| Upload with the Vercel command line | **100 MB** | The project is about 300 MB, **so deploy from GitHub, not with `vercel deploy`** |
+| Upload with the Vercel command line | **100 MB** | The project is about 300 MB, **so deploy from GitHub, or build first and upload only the result** (see A2b) |
 | Deployments | 100 a day, one build at a time | Fine |
 
 The 100 MB limit is written only for command-line uploads. The docs give no size limit for GitHub deployments, which clone the repository (last 10 commits). The first deploy will confirm it.
@@ -97,6 +97,23 @@ If the build stops with an error about `./generated/carwala_sim.wasm`, that file
 
 Every push to `main` now updates the live site. Pushes to other branches make private preview links.
 
+### A2b. Or deploy from the command line
+
+Works without connecting GitHub. The built site is about 90 MB, under the 100 MB limit. Run it in a **separate copy** of the project,
+because the build runs `npm ci`, which replaces `node_modules`:
+
+```bash
+vercel pull --yes --environment=production
+```
+
+```bash
+vercel build --prod --yes
+```
+
+```bash
+vercel deploy --prebuilt --prod --yes
+```
+
 ### A3. Check it works
 
 Replace the address with yours. Use the live address, because preview links ask for a Vercel login.
@@ -108,7 +125,7 @@ curl -s -o /dev/null -D - -H 'Accept-Encoding: br' https://YOUR-SITE.vercel.app/
 You want `200`, `content-encoding: br` **exactly once**, and `content-length: 105616` or close to it (the size changes if the map is rebuilt). Then, in a private browser window:
 
 - the game loads and you can drive, and buildings appear;
-- the **Online** screen says "Server offline" (until part B is done);
+- there is no **Online** button (it appears once part B is done and `VITE_SERVER` is set);
 - the HD voices download starts, pauses and resumes.
 
 **This header check matters.** It is the one part that could not be tested without deploying. Some people have reported Vercel compressing already-compressed files a second time (`br, br`). Those reports are mostly about `.wasm` and `.js`, which are on Vercel's list; `.bin` is not. If you do see `br, br`, or the map doesn't load:
@@ -288,7 +305,8 @@ A clean copy of the last commit, plus the deploy files and the `.wasm` from step
 - **Playing alone:** that build, served with those rules and no server, loaded and drove in a real browser with no failed map tiles.
 - **Split setup:** a build with `VITE_SERVER` pointing at the server on another address showed "Server offline" while the server was blocked, then signed in and joined a public room once it was reachable.
 - **Server:** its 14 tests pass, and it saves on SIGTERM.
-- **Not tested:** anything on Vercel, Fly or Railway themselves.
+- **On Vercel:** deployed from the command line (A2b); map files arrive compressed once and intact, and the live game loads and drives.
+- **Not tested:** Fly or Railway themselves.
 
 ## Sources
 

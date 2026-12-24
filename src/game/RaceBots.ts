@@ -1,3 +1,4 @@
+import { retire } from '../render/retire';
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Game } from './Game';
@@ -1549,7 +1550,7 @@ export class RaceBots implements HitTaker {
       // (The skull and the bull bar are shared between races.)
       if (b.thug) b.view.root.remove(b.thug.mark, b.thug.bar);
       b.view.dispose();
-      b.view.root.traverse((o) => (o as { geometry?: { dispose(): void } }).geometry?.dispose());
+      retire(b.view.root);
       if (b.simId) g.sim.removeNpc(b.simId);
       b.simId = 0;
     }

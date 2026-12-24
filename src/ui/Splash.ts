@@ -1,15 +1,14 @@
 import { ZONES } from '../world/zones';
 
 const TIPS = [
-  'Press Tab for the map: fast travel, PIN codes and your friends.',
-  'Play online: make a room and send your friends the 5-letter code.',
-  'Click a friend on the big map to drive in right behind them.',
+  'Press Tab for the map: fast travel, PIN codes and race flags.',
   'Near misses, drifts and pickups all pay out.',
   'Cows do not move for you. Plan accordingly.',
   'Hold Shift for nitro.',
   'Press R to put the car back on its wheels.',
-  'Press Y in an online room to chat.',
-  'Enter starts an event when you are on its marker, or opens the garage at one.',
+  'Drive up to a race flag and press Enter to line up.',
+  'Press V for the garage, from anywhere in the city.',
+  'Press C for the driver\u2019s seat.',
   'Settings → Street language: Clean, Dilli, or Full gaali.',
   'The metro is quicker than the Ring Road at rush hour. Press F at a station.',
 ];

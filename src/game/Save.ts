@@ -50,10 +50,14 @@ export interface SaveData {
   zone: string;
   /** Set once the 1000k starting coins have been granted (older saves get a one-time top-up). */
   startGrant?: boolean;
+  /** Set once the save has moved to the High default (saves made under the old Medium default move once). */
+  highDefault?: boolean;
+  /** The first-drive hints have been seen (or skipped). */
+  coached?: boolean;
 }
 
 export const defaultSettings = (): Settings => ({
-  quality: 'medium', dynamicRes: true, antialias: 'sharp', volume: 0.8, music: 0.5, streetTalk: 'gaali', subtitles: true, onlineVoices: true, colorblind: false, vibration: 0.7,
+  quality: 'high', dynamicRes: true, antialias: 'sharp', volume: 0.8, music: 0.5, streetTalk: 'gaali', subtitles: true, onlineVoices: true, colorblind: false, vibration: 0.7,
   preset: 0, manual: false, timeScale: 1, weather: 'cycle', trafficDensity: 1, crowdDensity: 1, showPerf: false, keys: {},
   playerName: '',
 });
@@ -69,7 +73,7 @@ const startingCars = () => Object.fromEntries((UNLOCK_ALL_CARS ? CARS : [CARS[0]
 export const STARTING_COINS = 1_000_000;
 
 export const newSave = (): SaveData => ({
-  version: 1, coins: STARTING_COINS, startGrant: true, current: CARS[0].id, owned: startingCars(), collected: {}, best: {},
+  version: 1, coins: STARTING_COINS, startGrant: true, highDefault: true, current: CARS[0].id, owned: startingCars(), collected: {}, best: {},
   stats: { distance: 0, nearMisses: 0, crashes: 0, events: 0, earned: 0, playTime: 0 }, settings: defaultSettings(), hours: 9.5, zone: 'starter',
 });
 
@@ -106,8 +110,13 @@ export class SaveStore {
       });
       if (v) this.data = migrate(v as Partial<SaveData>);
     } catch {
-      const raw = localStorage.getItem('carwala.save');
-      if (raw) this.data = migrate(JSON.parse(raw));
+      // (A damaged copy starts afresh rather than stopping the game.)
+      try {
+        const raw = localStorage.getItem('carwala.save');
+        if (raw) this.data = migrate(JSON.parse(raw));
+      } catch {
+        /* unreadable: a new save */
+      }
     }
     return this.data;
   }
@@ -158,6 +167,8 @@ export class SaveStore {
 
   async reset() {
     this.data = newSave();
+    // Race wins and ghosts are kept beside the save.
+    for (const k of Object.keys(localStorage)) if (k === 'carwala.botWins' || k.startsWith('carwala.ghost.')) localStorage.removeItem(k);
     await this.flush();
   }
 }
@@ -170,6 +181,10 @@ function migrate(v: Partial<SaveData>): SaveData {
   // Saves from before the 1000k start get topped up once.
   if (!v.startGrant) out.coins = Math.max(out.coins, STARTING_COINS);
   out.startGrant = true;
+  if (!v.highDefault && out.settings.quality === 'medium') out.settings.quality = 'high';
+  out.highDefault = true;
+  // Anyone who has driven a kilometre knows the pedals.
+  if (out.stats.distance > 1000) out.coached = true;
   out.owned = out.owned && typeof out.owned === 'object' ? out.owned : {};
   if (UNLOCK_ALL_CARS) for (const c of CARS) out.owned[c.id] ??= newOwned(c.id);
   for (const [id, o] of Object.entries(out.owned)) {

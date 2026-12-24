@@ -1,4 +1,5 @@
 import { readPad } from '../input/Input';
+
 /** Tiny DOM helper: h('div.cls', {onclick}, children). */
 export function h<K extends keyof HTMLElementTagNameMap>(
   tag: K | `${K}.${string}`,
@@ -27,16 +28,7 @@ export function bar(v: number, max = 10) {
   return h('div.stat-bar', {}, h('div', { style: { width: `${Math.max(0, Math.min(1, v / max)) * 100}%` } }));
 }
 
-/** Friendly key names (KeyE → E, ArrowLeft → L) for menus and HUD hints. */
-export function keyName(code: string) {
-  const named: Record<string, string> = {
-    ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
-    ShiftLeft: 'L Shift', ShiftRight: 'R Shift', ControlLeft: 'L Ctrl', ControlRight: 'R Ctrl',
-    AltLeft: 'L Alt', AltRight: 'R Alt', Backquote: '`', Escape: 'Esc', Space: 'Space',
-    Enter: 'Enter', NumpadEnter: 'Num Enter', Backspace: 'Backspace',
-  };
-  return named[code] ?? code.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'Num ');
-}
+export { keyName } from '../input/keyName';
 
 /** Controls that take focus inside `root`, in document order, visible ones only. */
 export function focusables(root: HTMLElement) {
@@ -199,4 +191,18 @@ export function arrowNav(e: KeyboardEvent, root: HTMLElement) {
   e.preventDefault();
   moveFocus(root, d[0], d[1]);
   return true;
+}
+
+/** Remembers how far each scrolling part of `root` is scrolled; call the result once it has been rebuilt. */
+export function keepScroll(root: HTMLElement) {
+  const at = [...root.querySelectorAll<HTMLElement>('*')].filter((e) => e.scrollTop || e.scrollLeft).map((e) => [e.classList[0], e.scrollTop, e.scrollLeft] as const);
+  return () => {
+    for (const [cls, top, left] of at) {
+      const e = cls && root.querySelector<HTMLElement>(`.${CSS.escape(cls)}`);
+      if (e) {
+        e.scrollTop = top;
+        e.scrollLeft = left;
+      }
+    }
+  };
 }

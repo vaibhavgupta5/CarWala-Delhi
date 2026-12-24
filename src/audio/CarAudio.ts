@@ -317,6 +317,12 @@ export class CarAudio {
     for (const k of ['crash_1', 'crash_2', 'crash_3', 'backfire', 'blowoff', 'shift', 'nitro'] as const) this.shots[k] = await loadSample(ctx, k);
   }
 
+  /** The tab went out of sight (no frames, so the engine would drone on at its last note), or came back. */
+  background(hidden: boolean) {
+    if (hidden) void this.ctx?.suspend();
+    else void this.ctx?.resume();
+  }
+
   /** Must be called from a user gesture (browsers block audio until then). */
   start() {
     if (this.ctx) {

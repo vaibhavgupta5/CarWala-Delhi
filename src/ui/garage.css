@@ -673,3 +673,26 @@ button.gx-quick:disabled { cursor: not-allowed; color: var(--ws-faint); backgrou
   .gx-actbar { position: static; margin: 0; padding: 0; background: none; }
   .gx-actbar > * { flex: 0 1 auto; min-height: 44px; padding: 0 14px; font-size: 15px; }
 }
+
+/* ---- A small laptop with the browser's bars (about 630 px tall): the car's plate and the line-up both whole ---- */
+@media (max-height: 720px) and (min-height: 501px) and (min-width: 821px) {
+  .gx-head { padding-block: 10px 6px; }
+  .garage-title b { font-size: 28px; }
+  .gx-prompts { display: none; }
+  .gx-body { padding-bottom: 12px; }
+  .gx-cars { gap: 8px var(--gx-gap); }
+  .car-detail { gap: 7px; padding: 12px 18px 14px; }
+  .car-tag, .car-spec { display: none; }
+  .car-detail .ui-btn.primary { min-height: 42px; }
+  .car-rail { gap: 6px; }
+  .car-card { min-height: 86px; padding-block: 7px; }
+  .cc-art { height: 30px; margin-bottom: 2px; }
+  .gx-build { padding-bottom: 12px; }
+}
+
+/* (The wallet pushes to the right; the close button follows it.) */
+.garage .gx-head .ui-close { margin-left: 0; }
+.garage .gx-car-chip { margin-left: auto; }
+
+/* What was just fitted: under the header, clear of the ratings. */
+.gx-notice { bottom: auto; top: 84px; }

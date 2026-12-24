@@ -1,3 +1,5 @@
+import { mapJson } from '../mapJson';
+import { retire } from '../../render/retire';
 import * as THREE from 'three/webgpu';
 import { REFLECT_LAYER, SHADOW_LAYER } from '../../render/layers';
 import type { SimBridge, Surface } from '../../sim/SimBridge';
@@ -130,11 +132,15 @@ interface Tile {
   proxies?: THREE.Mesh[];
   /** Prop instances with the distance (m, to the tile) past which they are not drawn. */
   props?: { im: THREE.InstancedMesh; cut: number }[];
+  /** Shop awnings, 8 numbers each: x, y, z, yaw, width, height, depth, colour. */
+  awnings?: Float32Array;
   dist: number;
 }
 
 /** Load tiles whose footprint comes within this distance of the car; unload past UNLOAD. */
 const LOAD = 460;
+/** Prop id of shop awnings (scripts/map/mesh.ts PROP). */
+const AWNING = 5;
 const UNLOAD = 620;
 const MAX_FETCHES = 4;
 
@@ -187,7 +193,8 @@ export class DelhiWorld {
   private fetching = 0;
   private proxyMat: THREE.MeshStandardMaterial;
   private night = 0;
-  private matTint = new Map<number, THREE.Color>();
+  /** (Shared: every map draws with the same materials, and reading a big texture back takes a while.) */
+  private static matTint = new Map<number, THREE.Color>();
   /** Preloads in progress: each resolves once its own spot is ready. */
   private waiters: { x: number; z: number; done: () => void }[] = [];
   /**
@@ -309,12 +316,26 @@ export class DelhiWorld {
   }
 
   static async load(sim: SimBridge, assets: MapAssets, base = '/maps/starter/') {
-    const res = await fetch(`${base}manifest.json`);
-    if (!res.ok) throw new Error(`map manifest: ${res.status} (run \`npm run map\`)`);
-    const m = (await res.json()) as Manifest;
+    const m = await mapJson<Manifest>(`${base}manifest.json`);
     const w = new DelhiWorld(sim, base, m, assets);
     if (m.skyline?.length) void w.loadSkyline(m.skyline);
     return w;
+  }
+
+  /** Is there a shop awning over this spot (a little margin included)? */
+  awningOver(x: number, z: number) {
+    for (const t of this.tiles) {
+      if (!t.awnings || t.dist > 12) continue;
+      const a = t.awnings;
+      for (let o = 0; o < a.length; o += 8) {
+        const dx = x - a[o], dz = z - a[o + 2];
+        if (dx * dx + dz * dz > 100) continue;
+        const s = Math.sin(a[o + 3]), c = Math.cos(a[o + 3]);
+        const across = dx * c - dz * s, out = dx * s + dz * c;
+        if (Math.abs(across) < a[o + 4] / 2 + 0.4 && out > -0.3 && out < a[o + 6] + 0.7) return true;
+      }
+    }
+    return false;
   }
 
   /** Makes this map's base ground the sim's (the surface off the roads). */
@@ -328,7 +349,7 @@ export class DelhiWorld {
     for (const t of this.tiles) if (t.state !== 'idle') this.unload(t);
     for (const sk of this.skyline) {
       this.skylineRoot.remove(sk.group);
-      sk.group.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
+      retire(sk.group);
     }
     this.skyline = [];
     this.waiters = [];
@@ -465,14 +486,13 @@ export class DelhiWorld {
   }
 
   /**
-   * One invisible speck for each material the loaded tiles don't use yet. Compiled with the rest under
+   * One invisible speck for each street material (it also keeps the shader alive when the last tile using it goes). Compiled with the rest under
    * the splash, a new kind of block further down the road doesn't freeze the picture while its shader
    * is built. Take the group out of the scene afterwards.
    */
   swatches() {
     const seen = new Set<string>(), group = new THREE.Group();
     const key = (o: THREE.Mesh) => `${(o.material as THREE.Material).uuid} ${(o as THREE.InstancedMesh).isInstancedMesh ? 1 : 0} ${o.castShadow ? 1 : 0}`;
-    this.tilesRoot.traverse((o) => { if ((o as THREE.Mesh).isMesh) seen.add(key(o as THREE.Mesh)); });
     const add = (m: THREE.Mesh) => {
       const k = key(m);
       if (seen.has(k)) return;
@@ -517,6 +537,9 @@ export class DelhiWorld {
 
   /** Loads everything near (x, z) as fast as possible (blocking-ish, for spawns). */
   async preload(x: number, z: number) {
+    // One trip at a time: an older one is let go (its caller sees a later trip took over).
+    for (const w of this.waiters.splice(0)) w.done();
+    this.focus = null;
     if (this.ready(x, z)) return;
     this.focus = { x, z };
     await new Promise<void>((resolve) => {
@@ -562,6 +585,7 @@ export class DelhiWorld {
         const parts = this.kit.kinds[pr.kind];
         if (!parts) continue;
         const data = new Float32Array(buffer, base + pr.data, pr.count * 8);
+        if (pr.kind === AWNING) t.awnings = data.slice();
         const brk = BREAKABLE_PROPS[pr.kind];
         const ims: { im: THREE.InstancedMesh; part: (typeof parts)[number] }[] = [];
         for (const part of parts) {
@@ -645,7 +669,7 @@ export class DelhiWorld {
 
   /** A material's average colour (its colour × its texture's mean), linear. */
   private tint(id: number) {
-    let c = this.matTint.get(id);
+    let c = DelhiWorld.matTint.get(id);
     if (c) return c;
     const m = this.mats[id] as THREE.MeshStandardMaterial;
     c = (m.color ?? new THREE.Color(1, 1, 1)).clone();
@@ -680,7 +704,7 @@ export class DelhiWorld {
         }
       if (n) c.multiply(new THREE.Color(r / n, gg / n, b / n));
     }
-    this.matTint.set(id, c);
+    DelhiWorld.matTint.set(id, c);
     return c;
   }
 
@@ -749,16 +773,13 @@ export class DelhiWorld {
     if (t.proxies) {
       for (const m of t.proxies) {
         this.proxyRoot.remove(m);
-        m.geometry.dispose();
+        retire(m);
       }
       t.proxies = undefined;
     }
     if (t.group) {
       this.tilesRoot.remove(t.group);
-      t.group.traverse((o) => {
-        if (o instanceof THREE.InstancedMesh) o.dispose();
-        else if (o instanceof THREE.Mesh) o.geometry.dispose();
-      });
+      retire(t.group);
       t.group = undefined;
       t.props = undefined;
     }
@@ -767,6 +788,7 @@ export class DelhiWorld {
     t.colliders = [];
     t.pending = [];
     t.data = undefined;
+    t.awnings = undefined;
     t.state = 'idle';
   }
 }

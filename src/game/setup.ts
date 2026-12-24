@@ -3,6 +3,7 @@ import { Progression } from './Progression';
 import { MetroRide } from '../ui/MetroRide';
 import { Alerts } from '../ui/Alerts';
 import { Weapons } from './Weapons';
+import { Coach } from '../ui/Coach';
 import { Garage, applyHorn } from '../ui/Garage';
 import { Menu, devCheats } from '../ui/Menu';
 import { Net } from '../net/Net';
@@ -23,14 +24,15 @@ export async function setupGame(game: Game, loading: HTMLElement) {
   // Damage warning / roadside repair and the stuck button; the gun truck's roof gun.
   new Alerts(game, prog);
   new Weapons(game, prog);
+  new Coach(game, prog);
   const menu = new Menu(game, prog, garage);
   devCheats(game, prog);
   const net = new Net(game, prog, import.meta.env.VITE_SERVER ?? '');
   prog.ghostSource = (id) => net.ghost(id);
-  menu.extra.push({ label: 'Online', run: () => menu.show('online') });
   // The HUD's Garage button (and V): the full garage from anywhere, but not mid-event.
   game.openGarage = () => {
     if (garage.open || game.paused) return;
+    if (prog.state === 'done') prog.dismissResult();
     if (prog.active) {
       game.hud.toast('Finish or quit the event first', 2.5);
       return;
@@ -39,6 +41,16 @@ export async function setupGame(game: Game, loading: HTMLElement) {
     game.paused = true;
     garage.show();
   };
+  game.shared = () => net.status === 'online';
+  // Another tab or app in front: stop where you are (a race too), go quiet, and write the save now.
+  document.addEventListener('visibilitychange', () => {
+    game.audio.background(document.hidden);
+    if (!document.hidden) return;
+    if (!game.paused && !game.minimap.bigOpen && !game.shared()) menu.show('pause');
+    void game.save.flush();
+  });
+  addEventListener('pagehide', () => void game.save.flush());
+  game.travelLock = () => (prog.active && prog.state !== 'done' ? 'Finish or quit the event first' : null);
   // Seams: no driving into the next map mid-event, or out of a private room or race session's map.
   game.seamLock = () => {
     if (prog.active && prog.state !== 'done') return 'Finish or quit the event to drive on';
@@ -48,7 +60,15 @@ export async function setupGame(game: Game, loading: HTMLElement) {
   };
   game.zoneHooks.push(() => prog.setZone(), () => net.zoneChanged());
   menu.onlinePanel = () => onlinePanel(net, menu, prog);
-  menu.onOnline = () => menu.show('online');
+  // Online shows on the title and pause menus once a game server answers (asked again on each visit).
+  const online = { label: 'Online', run: () => menu.show('online') };
+  menu.findServer = async () => {
+    const up = await net.serverUp();
+    if (up === !!menu.onOnline) return;
+    menu.onOnline = up ? online.run : null;
+    menu.extra = up ? [online] : [];
+    menu.refresh();
+  };
   // From the room badge or an invite: open Online over the game (pause), or over the title.
   net.openPanel = () => {
     if (garage.open) garage.hide();

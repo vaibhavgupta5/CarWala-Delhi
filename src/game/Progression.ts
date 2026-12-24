@@ -8,6 +8,7 @@ import { VisualCar } from '../net/VisualCar';
 import { RaceBots, RacePath, BOT_LEVELS, PLACE_PAY, gridSlots, startHeading, type BotLevel } from './RaceBots';
 import { Stunts, type StuntPay } from './Stunts';
 import { carById } from '../cars/catalog';
+import { nitroSpec } from '../cars/upgrades';
 import '../ui/events.css';
 
 export interface GhostRun {
@@ -89,8 +90,11 @@ export class Progression {
   private cp = 0;
   private lap = 0;
   private done = new Set<number>();
-  private damageAtStart = 0;
   private nearEvent: EventDef | null = null;
+  /** Still on the spot a brand-new save starts at. */
+  private fresh = false;
+  /** Opens the Events screen on one event (set by the menu). */
+  openEvent: ((id: string) => void) | null = null;
   /** Rivals in the current race (null: against the clock or online). */
   bots: RaceBots | null = null;
   botLevel: BotLevel | null = null;
@@ -101,6 +105,17 @@ export class Progression {
   private holdAfterGo = 0;
   /** Bumped on every start, so a stale async start can't take over a newer one. */
   private runId = 0;
+  private hidePrompt() {
+    this.promptEl.classList.add('hidden');
+    document.body.classList.remove('near-event');
+  }
+
+  /** The button that closes the results, by what is being played with. */
+  private nextKey() {
+    const key = this.game.input.hint('interact');
+    return key === null ? 'Tap' : `Press <b>${key}</b>`;
+  }
+
   /** True while an event prompt is up or an event is running (other prompts keep quiet). */
   get busy() {
     return !!this.nearEvent || (!!this.active && this.state !== 'done');
@@ -160,7 +175,10 @@ export class Progression {
     this.popEl = el('coin-pop');
     this.hudEl = el('event-hud hidden');
     this.promptEl = el('event-prompt hidden');
+    this.promptEl.addEventListener('click', () => game.input.press('interact'));
+    this.fresh = game.save.data.stats.distance < 200;
     this.resultEl = el('event-result hidden');
+    this.resultEl.onclick = () => this.state === 'done' && this.dismissResult();
     this.stuntEl = el('stunt-pop');
     this.countEl = el('race-count hidden');
     this.boardEl = el('race-board hidden');
@@ -298,7 +316,7 @@ export class Progression {
       if (Math.abs(c.x - p.x) > 140 || Math.abs(c.z - p.z) > 140) continue;
       if (col[c.id] === today) continue;
       const d = Math.hypot(c.x - p.x, c.y - 1 - p.y, c.z - p.z);
-      if (d < PICK_R && !game.paused) {
+      if (d < PICK_R && !game.paused && !game.frozen) {
         col[c.id] = today;
         this.addCoins(COIN_VALUE);
         this.bonus('Coin', 0, false);
@@ -316,7 +334,7 @@ export class Progression {
     this.coinMesh.instanceMatrix.needsUpdate = true;
 
     // Bonuses: drifts and jumps (not while paused or in a menu).
-    if (!game.paused) {
+    if (!game.paused && !game.frozen) {
       const slip = Math.abs(s[S.bodySlip]);
       if (slip > 0.3 && speed > 9 && s[S.contacts] >= 2) {
         this.drift += slip * speed * dt;
@@ -338,9 +356,15 @@ export class Progression {
       if (e) void this.startEvent(e, undefined, (lv as BotLevel) || null);
     }
 
-    this.updateEvent(dt);
-    this.updateGhost(dt);
-    this.beacons.visible = !this.active || this.state === 'done';
+    // The clock, the countdown and the rivals wait behind the pause menu and the map.
+    if (!game.frozen) {
+      this.updateEvent(dt);
+      this.updateGhost(dt);
+    }
+    // (Not behind the menus either: the camera circles the car, right through a beacon it's parked in.)
+    const on = !!this.active && this.state !== 'done';
+    if (on !== this.inEvent) document.body.classList.toggle('in-event', (this.inEvent = on));
+    this.beacons.visible = !game.paused && (!this.active || this.state === 'done');
 
     if (game.save.data.coins !== this.shownCoins) {
       this.shownCoins = game.save.data.coins;
@@ -360,7 +384,7 @@ export class Progression {
     this.clearBots();
     this.resultEl.classList.add('hidden');
     // Started from the Events tab while parked on a start: drop the roadside prompt.
-    this.promptEl.classList.add('hidden');
+    this.hidePrompt();
     this.nearEvent = null;
     if (!RACEABLE[e.kind] || slot !== undefined) level = null;
     this.active = e;
@@ -370,7 +394,9 @@ export class Progression {
     this.t = 0;
     this.state = 'countdown';
     this.countdown = 3.5;
-    this.damageAtStart = g.save.data.owned[g.save.data.current].damage;
+    this.arrived = false;
+    this.hurt = 0;
+    this.lastDamage = g.save.data.owned[g.save.data.current].damage;
     this.samples = [];
     this.sampleTimer = 0;
     this.throttleAt = -1;
@@ -401,17 +427,34 @@ export class Progression {
     await g.teleport(x, (y ?? this.groundY(x, z)) + 0.6, z, yaw);
     if (id !== this.runId) return;
     // The count starts once the car is on the line (streaming the start in can take a moment).
+    this.arrived = true;
     this.countdown = 3.5;
     this.throttleAt = -1;
     // Thinner traffic for a race against rivals (they weave through what's left).
     if (this.bots) g.setBusy(0.6);
-    g.nitro.amount = 99;
+    g.nitro.amount = nitroSpec(g.save.data.owned[g.save.data.current].upgrades.nitro).capacity;
     this.refreshBlips();
     this.hudEl.classList.remove('hidden');
     this.routeToNext();
   }
 
   private goFlash = 0;
+  private inEvent = false;
+  private boardT = 0;
+  /** Sets an element's HTML only when it is different: these are redrawn many times a second. */
+  private setHtml(el: HTMLElement & { shown?: string }, html: string) {
+    if (el.shown === html) return false;
+    el.shown = html;
+    el.innerHTML = html;
+    return true;
+  }
+  /** The device and bindings the start prompt was drawn for. */
+  private promptHow = '';
+  /** The car is on the start line (its surroundings have loaded). */
+  private arrived = true;
+  /** Damage taken during the event (a repair on the way doesn't take it back). */
+  private hurt = 0;
+  private lastDamage = 0;
   private botClock = 0;
 
   /** Removes the rivals of the last race (and gives the traffic back). */
@@ -515,7 +558,7 @@ export class Progression {
     });
     this.beacons.instanceMatrix.needsUpdate = true;
     this.nearEvent = null;
-    this.promptEl.classList.add('hidden');
+    this.hidePrompt();
     if (this.state === 'done') this.dismissResult();
     this.refreshBlips();
   }
@@ -542,7 +585,8 @@ export class Progression {
     if (!e) return;
     if (e.kind === 'rush') {
       // Route to the nearest remaining checkpoint.
-      const p = this.game.car.position;
+      // (The sim's position: right after the trip to the start the drawn car is a frame behind.)
+      const s = this.game.sim.curr, p = { x: s[S.pos], z: s[S.pos + 2] };
       let best = -1, bd = Infinity;
       e.checkpoints.forEach((c, i) => {
         if (this.done.has(i)) return;
@@ -590,23 +634,38 @@ export class Progression {
       let near: EventDef | null = null;
       // The results card owns Enter until it is closed (one press must not also restart).
       if (this.state !== 'done') for (const ev of this.events) if (Math.hypot(ev.start.x - p.x, ev.start.z - p.z) < 14) near = ev;
-      if (near !== this.nearEvent) {
+      // A newcomer who loads in on a start line gets to look round first.
+      if (this.fresh) {
+        this.fresh = !!near;
+        near = null;
+      }
+      const how = `${g.hintsNo}${g.input.usingGamepad}`;
+      if (near !== this.nearEvent || (near && how !== this.promptHow)) {
         this.nearEvent = near;
+        this.promptHow = how;
         this.promptEl.classList.toggle('hidden', !near);
+        document.body.classList.toggle('near-event', !!near);
         if (near) {
+          const race = RACEABLE[near.kind];
           const best = g.save.data.best[near.id];
           this.promptEl.innerHTML =
             `<div class="ep-kind">${EVENT_LABELS[near.kind]}</div><div class="ep-name">${near.name}</div>` +
             `<div class="ep-meta">${(near.length / 1000).toFixed(1)} km · gold ${fmt(near.medals[0])} · ₹${near.reward[0].toLocaleString('en-IN')}` +
-            `${best !== undefined ? ` · best ${fmt(best)}` : ''}</div><div class="ep-key">Press <b>Enter</b> to start${RACEABLE[near.kind] ? ' solo · rivals: <b>Esc</b> › Events' : ''}</div>`;
+            `${best !== undefined ? ` · best ${fmt(best)}` : ''}</div><div class="ep-key">${this.nextKey()} ${race ? 'to race rivals or the clock' : 'to start'}</div>`;
         }
       }
-      if (near && g.input.actions.interact && !g.paused) {
-        this.promptEl.classList.add('hidden');
+      if (near && g.input.actions.interact && !g.paused && !g.minimap.bigOpen) {
+        g.input.actions.interact = false;
+        this.hidePrompt();
         this.nearEvent = null;
-        void this.startEvent(near);
+        // A race asks who you're up against first (Enter again starts it); the rest just start.
+        if (RACEABLE[near.kind] && this.openEvent) this.openEvent(near.id);
+        else void this.startEvent(near);
       }
-      if (this.state === 'done' && g.input.actions.interact) this.dismissResult();
+      if (this.state === 'done' && g.input.actions.interact) {
+        g.input.actions.interact = false;
+        this.dismissResult();
+      }
       // Rivals drive on to the line behind the results.
       if (this.bots) {
         this.botClock += dt;
@@ -617,7 +676,14 @@ export class Progression {
       return;
     }
 
-    if (g.input.actions.reset && this.state === 'running') {
+    if (this.state === 'countdown' && !this.arrived) {
+      g.holdCar = true;
+      return;
+    }
+    const damage = g.save.data.owned[g.save.data.current].damage;
+    this.hurt += Math.max(0, damage - this.lastDamage);
+    this.lastDamage = damage;
+    if (g.input.actions.reset && this.state === 'running' && !g.paused && !g.minimap.bigOpen) {
       // Resetting during an event costs time.
       this.t += 3;
     }
@@ -637,8 +703,8 @@ export class Progression {
         this.syncBotDots();
       }
       const L = this.botLevel ? BOT_LEVELS[this.botLevel] : null;
-      this.hudEl.innerHTML = `<div class="eh-name">${e.name}</div><div class="eh-meta">${EVENT_LABELS[e.kind]}${e.laps > 1 ? ` · ${e.laps} laps` : ''} · ${(e.length / 1000).toFixed(1)} km` +
-        `${L ? ` · vs ${this.bots!.bots.length} ${L.label.toLowerCase()} rivals${this.bots!.bots.some((b) => b.thug) ? ', <i class="gang-mark"></i> gang in the field' : ''}` : ''}</div>`;
+      this.setHtml(this.hudEl, `<div class="eh-name">${e.name}</div><div class="eh-meta">${EVENT_LABELS[e.kind]}${e.laps > 1 ? ` · ${e.laps} laps` : ''} · ${(e.length / 1000).toFixed(1)} km` +
+        `${L ? ` · vs ${this.bots!.bots.length} ${L.label.toLowerCase()} rivals${this.bots!.bots.some((b) => b.thug) ? ', <i class="gang-mark"></i> gang in the field' : ''}` : ''}</div>`);
       if (this.countdown <= 0.5) this.go();
       return;
     }
@@ -651,7 +717,11 @@ export class Progression {
       this.bots.update(dt, this.t);
       this.botClock = this.t;
       this.syncBotDots();
-      this.drawBoard();
+      this.boardT -= dt;
+      if (this.boardT <= 0) {
+        this.boardT = 0.15;
+        this.drawBoard();
+      }
       // Everyone else is home and you're nowhere near: did not finish.
       const last = Math.max(...this.bots.bots.map((b) => b.finished ?? Infinity));
       if (isFinite(last) && this.t > last + 75) return this.finish(false);
@@ -666,10 +736,11 @@ export class Progression {
     const passed = e.kind === 'rush' ? this.done.size : this.lap * e.checkpoints.length + this.cp;
     const limit = e.kind === 'rush' || e.kind === 'delivery' ? e.medals[2] : 0;
     const remain = limit ? Math.max(0, limit - this.t) : 0;
-    this.hudEl.innerHTML =
-      `<div class="eh-name">${e.name}</div><div class="eh-time">${limit ? fmt(remain) : fmt(this.t)}</div>` +
+    this.setHtml(this.hudEl,
+      `<div class="eh-name">${e.name}</div><div class="eh-time"></div>` +
       `<div class="eh-meta">${e.kind === 'delivery' ? 'Deliver the parcel' : `Checkpoint ${passed}/${total}`}` +
-      `${e.laps > 1 ? ` · Lap ${Math.min(e.laps, this.lap + 1)}/${e.laps}` : ''}${this.bots ? '' : ` · gold ${fmt(e.medals[0])}`}</div>`;
+      `${e.laps > 1 ? ` · Lap ${Math.min(e.laps, this.lap + 1)}/${e.laps}` : ''}${this.bots ? '' : ` · gold ${fmt(e.medals[0])}`}</div>`);
+    this.hudEl.children[1].textContent = limit ? fmt(remain) : fmt(this.t);
     if (limit && remain <= 0) {
       this.finish(false);
       return;
@@ -678,6 +749,11 @@ export class Progression {
     const pulse = 1 + Math.sin(this.t * 6) * 0.04;
     this.gate.scale.setScalar(pulse);
 
+    // A rush's stops count in any order: whichever one you drive into, not just the one the GPS picked.
+    if (e.kind === 'rush') {
+      const hit = e.checkpoints.findIndex((k, i) => !this.done.has(i) && Math.hypot(k.x - p.x, k.z - p.z) < 9);
+      if (hit >= 0) this.cp = hit;
+    }
     const c = e.checkpoints[this.cp];
     if (c && Math.hypot(c.x - p.x, c.z - p.z) < 9) {
       g.city.chime('checkpoint');
@@ -716,8 +792,7 @@ export class Progression {
       pay = medal < 3 ? e.reward[medal] : Math.round(e.reward[2] * 0.3);
       if (e.kind === 'delivery') {
         // Damage on the way comes out of the fee.
-        const dmg = d.owned[d.current].damage - this.damageAtStart;
-        const cut = Math.round(pay * Math.min(0.8, dmg * 2.5));
+        const cut = Math.round(pay * Math.min(0.8, this.hurt * 2.5));
         if (cut > 0) extra = `<div class="er-line">Parcel damage −₹${cut.toLocaleString('en-IN')}</div>`;
         pay -= cut;
       }
@@ -745,8 +820,8 @@ export class Progression {
     this.resultEl.className = `event-result medal-${ok ? medal : 'fail'}`;
     this.resultEl.innerHTML = ok
       ? `<div class="er-medal">${names[medal]}</div><div class="er-name">${e.name}</div><div class="er-time">${fmt(this.t)}</div>${extra}` +
-        `<div class="er-pay">+₹${pay.toLocaleString('en-IN')}</div><div class="er-key">Press <b>Enter</b> to continue</div>`
-      : `<div class="er-medal">Time up</div><div class="er-name">${e.name}</div><div class="er-key">Press <b>Enter</b> to continue</div>`;
+        `<div class="er-pay">+₹${pay.toLocaleString('en-IN')}</div><div class="er-key">${this.nextKey()} to continue</div>`
+      : `<div class="er-medal">Time up</div><div class="er-name">${e.name}</div><div class="er-key">${this.nextKey()} to continue</div>`;
     g.city.chime(ok ? 'medal' : 'fail');
     g.save.touch();
     this.refreshBlips();
@@ -814,7 +889,7 @@ export class Progression {
     }).join('');
     const p = me + 1;
     this.boardEl.classList.remove('hidden');
-    this.boardEl.innerHTML = `<div class="rb-pos"><b>${p}</b><sup>${ORD(p).slice(-2)}</sup><span>/ ${list.length}</span></div><ol>${rows}</ol>`;
+    this.setHtml(this.boardEl, `<div class="rb-pos"><b>${p}</b><sup>${ORD(p).slice(-2)}</sup><span>/ ${list.length}</span></div><ol>${rows}</ol>`);
   }
 
   /** Results of a race against rivals: the field in order, prize by place and tier. */
@@ -849,7 +924,7 @@ export class Progression {
     }
     const winner = list[0].time ?? 0;
     const rows = list.map((r, i) => {
-      const t = r.time === null ? 'DNF' : i === 0 ? fmt(r.time) : `+${(r.time - winner).toFixed(2)}`;
+      const t = r.time === null ? 'DNF' : i === 0 ? fmt(r.time) : `+${r.time - winner < 60 ? (r.time - winner).toFixed(2) : fmt(r.time - winner)}`;
       const prize = r.you && pay ? `+₹${pay.toLocaleString('en-IN')}` : '';
       return `<tr class="${r.you ? 'you' : ''}"><td>${i + 1}</td><td>${r.gang ? '<i class="gang-mark"></i>' : `<s style="background:#${r.color.toString(16).padStart(6, '0')}"></s>`}${r.you ? 'You' : r.name}<small>${r.gang ? 'Gang · ' : ''}${r.car}</small></td><td>${t}</td><td>${prize}</td></tr>`;
     }).join('');
@@ -858,7 +933,7 @@ export class Progression {
     this.resultEl.innerHTML =
       `<div class="er-medal">${ok ? ORD(place) : 'DNF'}</div><div class="er-name">${e.name} · ${L.label} rivals</div>` +
       `${ok ? `<div class="er-time">${fmt(this.t)}</div>` : ''}${extra}<table class="er-table">${rows}</table>` +
-      `${pay ? `<div class="er-pay">+₹${(pay + bonus).toLocaleString('en-IN')}</div>` : '<div class="er-line">No prize</div>'}<div class="er-key">Press <b>Enter</b> to continue</div>`;
+      `${pay ? `<div class="er-pay">+₹${(pay + bonus).toLocaleString('en-IN')}</div>` : '<div class="er-line">No prize</div>'}<div class="er-key">${this.nextKey()} to continue</div>`;
     this.boardEl.classList.add('hidden');
     g.city.chime(ok && place <= 3 ? 'medal' : 'fail');
     g.save.touch();

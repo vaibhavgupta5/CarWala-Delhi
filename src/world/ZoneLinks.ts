@@ -1,7 +1,9 @@
+import { mapJson } from './mapJson';
+import { retire } from '../render/retire';
 import * as THREE from 'three/webgpu';
 import type { SimBridge, FramedSim } from '../sim/SimBridge';
 import { DelhiWorld, type MapAssets, type ZoneLink } from './delhi/DelhiWorld';
-import { RoadGraph } from './delhi/RoadGraph';
+import { RoadGraph, type WorldJson } from './delhi/RoadGraph';
 import { Rail } from './delhi/Rail';
 import { Ramps } from './delhi/Ramps';
 import { SpeedBreakers, MetroEntrances } from './delhi/StreetFeatures';
@@ -76,7 +78,7 @@ export async function openZone(ctx: ZoneContext, zone: string, at: { x: number; 
   const base = `/maps/${zone}/`;
   const frame = { x: at.x, z: at.z };
   const sim = ctx.sim.framed(frame);
-  const [world, graph] = await Promise.all([DelhiWorld.load(sim, ctx.assets, base), RoadGraph.load(base)]);
+  const [world, graph] = await Promise.all([DelhiWorld.load(sim, ctx.assets, base), mapJson<WorldJson>(`${base}world.json`).then((j) => new RoadGraph(j))]);
   const step = sliced ? nextFrame : async () => {};
   try {
     graph.markSeams(world.links);
@@ -119,10 +121,7 @@ export function closeZone(b: ZoneBundle) {
   b.boundary.dispose();
   b.sim.removeAll();
   for (const r of [b.rail.root, b.ramps.root, b.breakers.root, b.metro.root])
-    r.traverse((o) => {
-      if (o instanceof THREE.InstancedMesh) o.dispose();
-      else if (o instanceof THREE.Mesh) o.geometry.dispose();
-    });
+    retire(r);
   b.root.removeFromParent();
 }
 

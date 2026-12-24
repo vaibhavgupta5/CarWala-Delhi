@@ -1,0 +1,117 @@
+/* Phones and tablets (body.touch-ui, set by Input.ts): pedals under the thumbs, a button row along
+   the top for what keys do elsewhere, and a smaller radar in the corner. Laid out for a phone held
+   sideways; upright, a card asks for the turn. */
+.touch-btn {
+  position: fixed;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  color: #fff;
+  background: rgba(10, 8, 14, 0.42);
+  border: 2px solid rgba(255, 255, 255, 0.34);
+  border-radius: 50%;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.touch-btn b { font: 800 15px/1 var(--ui-font); letter-spacing: 0.04em; text-transform: uppercase; }
+.touch-btn svg { width: 40px; height: 40px; }
+.touch-btn.down { color: #15110d; background: #ffd23a; border-color: #ffd23a; }
+.touch-btn.left { left: calc(20px + env(safe-area-inset-left)); bottom: 22px; }
+.touch-btn.right { left: calc(122px + env(safe-area-inset-left)); bottom: 22px; }
+.touch-btn.right svg { scale: -1 1; }
+.touch-btn.gas { right: calc(20px + env(safe-area-inset-right)); bottom: 22px; width: 82px; height: 122px; border-radius: 16px; }
+.touch-btn.brake { right: calc(116px + env(safe-area-inset-right)); bottom: 22px; width: 82px; height: 92px; border-radius: 16px; }
+.touch-btn.hb { right: calc(124px + env(safe-area-inset-right)); bottom: 126px; width: 66px; height: 66px; }
+.touch-btn.nitro { right: calc(28px + env(safe-area-inset-right)); bottom: 156px; width: 66px; height: 66px; }
+
+.touch-bar {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top));
+  right: calc(14px + env(safe-area-inset-right));
+  z-index: 6;
+  display: flex;
+  gap: 8px;
+}
+.touch-bar button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: #fff;
+  background: rgba(10, 8, 14, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 8px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.touch-bar button:active { color: #15110d; background: #ffd23a; }
+.touch-bar svg { width: 24px; height: 24px; }
+body.in-menu :is(.touch-bar, .touch-btn), body.in-map :is(.touch-bar, .touch-btn) { display: none; }
+
+.turn-phone { display: none; }
+@media (orientation: portrait) and (max-width: 700px) {
+  body.touch-ui:not(.in-menu):not(.in-map) .turn-phone {
+    position: fixed;
+    inset: 0;
+    z-index: 15;
+    display: grid;
+    place-items: center;
+    text-align: center;
+    color: #fff;
+    background: color-mix(in srgb, var(--t-ink, #0b0410) 90%, transparent);
+  }
+  .turn-phone div { display: grid; justify-items: center; gap: 8px; padding: 24px; }
+  .turn-phone svg { width: 84px; height: 84px; color: var(--t-sun1, #ffd23a); animation: turn-phone 2.4s cubic-bezier(0.6, 0, 0.2, 1) infinite; }
+  .turn-phone b { font: 800 26px/1.1 var(--ui-font); text-transform: uppercase; }
+  .turn-phone span { font: 600 16px/1.4 var(--ui-font); opacity: 0.75; }
+}
+@keyframes turn-phone { 0%, 25% { rotate: 0deg; } 60%, 100% { rotate: -90deg; } }
+@media (prefers-reduced-motion: reduce) { .turn-phone svg { animation: none !important; rotate: -90deg; } }
+
+/* The HUD round the thumbs. */
+.touch-ui .gearbox { display: none; }
+.touch-ui .coins { top: 14px; left: calc(16px + env(safe-area-inset-left)); font-size: 22px; }
+.touch-ui .coin-pop { top: 42px; left: calc(16px + env(safe-area-inset-left)); }
+.touch-ui .minimap { left: calc(14px + env(safe-area-inset-left)); top: 46px; bottom: auto; scale: 0.5; transform-origin: left top; pointer-events: auto; }
+.touch-ui .minimap-street { display: none; }
+.touch-ui .minimap .minimap-guide { top: 92px; scale: 1.7; transform-origin: left top; width: 220px; }
+.touch-ui .clock { left: calc(146px + env(safe-area-inset-left)); top: 50px; bottom: auto; width: 200px; }
+.touch-ui .clk-place { font-size: 16px; }
+.touch-ui .hud { right: auto; left: 50%; bottom: 14px; width: 168px; translate: -50% 0; }
+.touch-ui .speed { font-size: 38px; }
+.touch-ui .gear { font-size: 24px; }
+.touch-ui .lights { display: none; }
+.touch-ui .attribution { bottom: 1px; font-size: 9px; }
+.touch-ui .coach { bottom: auto; top: 66px; }
+.touch-ui .coach-body { font-size: 17px; }
+.touch-ui .area-title { bottom: 236px; right: calc(24px + env(safe-area-inset-right)); }
+.touch-ui .area-title .at-name { font-size: 30px; }
+.touch-ui .al-damage { top: 172px; left: calc(14px + env(safe-area-inset-left)); width: 230px; }
+.touch-ui .al-garage { display: none; }
+.touch-ui :is(.al-damage, .al-stuck) kbd { display: none; }
+.touch-ui .title-hint { display: none; }
+
+/* The rest of the tank's guns, above the steering. */
+.wp-btn { display: none; width: 72px; height: 72px; bottom: 122px; }
+.wp-btn b { font-size: 13px; }
+.wp-btn.mg { left: calc(20px + env(safe-area-inset-left)); }
+.wp-btn.missile { left: calc(106px + env(safe-area-inset-left)); }
+body.tank-armed:not(.in-menu):not(.in-map) .wp-btn { display: grid; }
+
+/* Payouts and chat: clear of the radar, its clock and the damage card. */
+.touch-ui :is(.stunt-pop, .net-chat) { top: 150px; left: calc(14px + env(safe-area-inset-left)); }
+.touch-ui.al-on :is(.stunt-pop, .net-chat) { top: 268px; }
+.touch-ui.at-metro .coach { top: 142px; }
+.touch-ui .perf { top: 74px; left: auto; right: 14px; }
+
+/* Sized for a finger. */
+.touch-ui :is(.ui-seg button, .ui-btn.small, .ui-select, .key, .gx-cat, .bigmap-tools button, .coach-x) { min-height: 44px; }
+.touch-ui :is(.bigmap-tools button, .coach-x, .gx-step button) { min-width: 44px; }
+.touch-ui :is(.bt-head, .al-label, .net-lobby .nl-foot) { font-size: 12px; }
+
+/* Above the speed, which has the bottom edge here. */
+.touch-ui .wp-hud { bottom: 72px; width: 220px; }
+.touch-ui.armed .subtitle { bottom: 126px; }

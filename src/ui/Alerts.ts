@@ -74,6 +74,7 @@ export class Alerts {
   private stuckOn = false;
   private stuckAt = { x: 0, z: 0 };
   private freeT = 0;
+  private calmT = 0;
   private resetQueued = false;
   private lastPad: boolean | null = null;
   private lastCaps = '';
@@ -188,6 +189,9 @@ export class Alerts {
     if (show !== this.dmgOn) {
       this.dmgOn = show;
       this.dmgEl.classList.toggle('hidden', !show);
+      document.body.classList.toggle('al-on', show);
+      g.repairOffer = show;
+      this.refreshCaps();
       if (!show) this.hold = 0;
     }
     if (dmg < BAD) this.warned = false;
@@ -218,7 +222,7 @@ export class Alerts {
         ? `Repair <b>${rupees(price)}</b> <em>· ${rupees(price - this.prog.coinsCount)} short</em>`
         : moving
           ? `Slow down to repair <b>${rupees(price)}</b>`
-          : `Hold to repair <b>${rupees(price)}</b>`;
+          : `${g.input.usingTouch ? 'Tap' : 'Hold'} to repair <b>${rupees(price)}</b>`;
       this.repairBtn.disabled = !canPay;
       this.repairBtn.classList.toggle('al-wait', moving);
     }
@@ -306,6 +310,13 @@ export class Alerts {
     }
     const speed = Math.abs(s[S.speed]);
     const inp = g.input;
+    // Reset in place (the car barely moves): that was the fix, so stop asking.
+    if (inp.actions.reset) {
+      this.sampleN = 0;
+      this.pushT = this.flipT = this.offT = 0;
+      if (this.stuckOn) this.hideStuck();
+      return;
+    }
     const pushing = inp.throttle > 0.3 || inp.brake > 0.3;
     // Moved over the last ~3 s (oldest sample to now).
     let moved = Infinity;
@@ -336,14 +347,16 @@ export class Alerts {
       this.stuckOn = true;
       this.stuckAt.x = x;
       this.stuckAt.z = z;
-      this.freeT = 0;
+      this.freeT = this.calmT = 0;
       this.stuckWhy.textContent = why;
       this.stuckEl.classList.remove('hidden');
     } else if (this.stuckOn) {
       // Got itself out: driving away, upright.
       const away = Math.hypot(x - this.stuckAt.x, z - this.stuckAt.z) > 6;
       this.freeT = upY > 0.8 && speed > 3 ? this.freeT + dt : 0;
-      if (!why && (away || this.freeT > 1)) this.hideStuck();
+      // Off the pedals on its wheels: just parked.
+      this.calmT = why || pushing ? 0 : this.calmT + dt;
+      if (!why && (away || this.freeT > 1 || this.calmT > 3)) this.hideStuck();
     }
   }
 

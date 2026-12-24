@@ -58,7 +58,8 @@ export class Post {
     vignette: uniform(0.28),
   };
   private bloomNode: ReturnType<typeof bloom> | null = null;
-  private aoNode: ReturnType<typeof ao> | null = null;
+  /** The pipeline and passes in use, to free when it is rebuilt. */
+  private owned: { dispose?: () => void }[] = [];
   /** How strongly AO darkens the image (0..1). */
   private aoStrength = uniform(0.85);
 
@@ -84,7 +85,13 @@ export class Post {
     }
   }
 
+  /** What the pipeline was last built for. */
+  private builtFor = '';
   setQuality(q: Quality, aa: 'sharp' | 'smooth' = 'sharp') {
+    // Any other setting (volume, subtitles…) comes through here too: nothing to rebuild for those.
+    const want = `${q}|${aa}|${this.dynamic}`;
+    if (want === this.builtFor) return;
+    this.builtFor = want;
     const base = PRESETS[q];
     this.preset = aa === 'smooth' && base.aa === 'smaa' ? { ...base, aa: q === 'medium' ? 'fxaa' : 'taa', msaa: q === 'medium' ? base.msaa : 0 } : base;
     this.quality = q;
@@ -102,7 +109,7 @@ export class Post {
     this.sun.shadow.map = null as never;
     stillness.epoch++;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = q === 'low' ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = q === 'low' ? THREE.BasicShadowMap : THREE.PCFShadowMap;
     this.build();
     this.applySize();
   }
@@ -115,8 +122,9 @@ export class Post {
 
   private build() {
     const p = this.preset;
-    this.aoNode?.dispose();
-    this.aoNode = null;
+    // The old passes' pictures go back to the graphics chip.
+    for (const n of this.owned.splice(0)) n.dispose?.();
+    this.bloomNode = null;
     if (!p.bloom && p.aa === 'none') {
       this.pipeline = null;
       this.scenePass = null;
@@ -124,7 +132,9 @@ export class Post {
     }
     const pipeline = new THREE.RenderPipeline(this.renderer);
     pipeline.outputColorTransform = false;
-    const scenePass = (this.scenePass = pass(this.scene, this.camera, { samples: p.msaa }));
+    const own = <T>(n: T): T => (this.owned.push(n as { dispose?: () => void }), n);
+    own(pipeline);
+    const scenePass = own((this.scenePass = pass(this.scene, this.camera, { samples: p.msaa })));
     const taa = p.aa === 'taa';
     // Motion vectors are a second full-size picture: only for the pass that reads them.
     if (taa) scenePass.setMRT(mrt({ output, velocity }));
@@ -133,7 +143,7 @@ export class Post {
     if (p.ao > 0) {
       // Normals are reconstructed from depth: the city is mostly flat faces,
       // and it saves a full-screen render target.
-      const aoPass = ao(depth, null as never, this.camera);
+      const aoPass = own(ao(depth, null as never, this.camera));
       aoPass.resolutionScale = p.ao;
       // Street scale: wall bases, kerbs, under cars and awnings.
       aoPass.radius.value = 1.6;
@@ -142,17 +152,16 @@ export class Post {
       aoPass.thickness.value = 1.5;
       aoPass.samples.value = p.ao >= 0.75 ? 16 : 12;
       aoPass.useTemporalFiltering = taa;
-      this.aoNode = aoPass;
       const occ = mix(float(1), aoPass.getTextureNode().r, this.aoStrength);
       const c = scenePass.getTextureNode('output');
       color = vec4(c.rgb.mul(occ), c.a);
     }
     if (taa) {
-      color = traa(color, depth, scenePass.getTextureNode('velocity'), this.camera) as never;
+      color = own(traa(color, depth, scenePass.getTextureNode('velocity'), this.camera)) as never;
     }
     let hdr = color;
     if (p.bloom) {
-      this.bloomNode = bloom(color, 0.32, 0.45, 0.88);
+      this.bloomNode = own(bloom(color, 0.32, 0.45, 0.88));
       hdr = color.add(this.bloomNode) as typeof color;
     }
     // Rain: reflections in the wet road, then drops on the lens.
@@ -174,7 +183,7 @@ export class Post {
     // TAA softens, so it gets a firmer sharpen; SMAA keeps edges crisp and a light
     // sharpen brings out texture detail.
     pipeline.outputNode =
-      p.aa === 'fxaa' ? fxaa(graded) : p.aa === 'taa' ? sharpen(graded, 0.8, true) : p.aa === 'smaa' ? sharpen(smaa(graded) as never, 0.35, false) : graded;
+      p.aa === 'fxaa' ? fxaa(graded) : p.aa === 'taa' ? own(sharpen(graded, 0.8, true)) : p.aa === 'smaa' ? own(sharpen(own(smaa(graded)) as never, 0.35, false)) : graded;
     this.pipeline = pipeline;
   }
 

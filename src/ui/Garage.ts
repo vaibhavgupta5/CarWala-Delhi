@@ -13,7 +13,7 @@ import { TRUCK_RIMS } from '../cars/models/gunTruck';
 import { loadSample } from '../audio/samples';
 import { glowEnv } from '../cars/underglow';
 import { Showroom, TABLE_TOP } from '../render/Showroom';
-import { arrowNav, bar, h, hex, moveFocus, padNav, rupees } from './dom';
+import { arrowNav, bar, h, hex, keepScroll, moveFocus, padNav, rupees } from './dom';
 import './garage.css';
 
 /** The garage's two screens: the showroom (pick or buy a car) and the build (tune and style it). */
@@ -440,7 +440,8 @@ export class Garage {
       const dt = Math.min(0.1, (t - this.last) / 1000);
       this.last = t;
       const car = this.game.car;
-      this.stage.update(dt, car.root.position.x, this.tyreFloor(), car.root.position.z);
+      const d = this.preview ? carById(this.preview) : this.def;
+      this.stage.update(dt, car.root.position.x, this.tyreFloor(), car.root.position.z, d.style === 'bike' || d.style === 'auto' ? null : { yaw: this.game.carYaw, w: d.width, l: d.length });
       // Ease the side shift and lift of the shot so screen changes glide instead of jumping.
       const rig = this.game.rig, k = 1 - Math.exp(-dt * 5);
       rig.showroomShift += (this.shiftT - rig.showroomShift) * k;
@@ -731,9 +732,12 @@ export class Garage {
     const body = this.view === 'cars' ? this.cars() : this.slot ? this.slotView(this.slot) : this.overview();
     // A new screen slides its panels in; a re-render of the same screen (a pick, a purchase) doesn't.
     const screen = `${this.view}:${this.view === 'build' ? this.slot ?? '' : ''}`;
+    // The same screen again (a pick, a purchase): its lists stay scrolled where they were.
+    const scrolled = screen === this.shown ? keepScroll(this.el) : null;
     if (screen !== this.shown) body.classList.add('enter', this.shown.startsWith(this.view) ? 'enter-part' : 'enter-screen');
     this.shown = screen;
     this.el.replaceChildren(head, body, this.leader, this.notice);
+    scrolled?.();
     const back = prev ? this.el.querySelector<HTMLElement>(`[data-k="${CSS.escape(prev)}"]`) : null;
     if (back && !(back as HTMLButtonElement).disabled) back.focus({ preventScroll: true });
     else if (document.activeElement === document.body || !this.el.contains(document.activeElement)) this.el.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true });
@@ -821,7 +825,12 @@ export class Garage {
       const k = carClass(c);
       return h(`button.car-card${c.id === shown.id ? '.sel' : ''}${c.id === this.data.current ? '.cur' : ''}${o ? '' : '.locked'}`, {
         role: 'option', ariaSelected: String(c.id === shown.id), ariaLabel: `${c.name}, ${o ? 'owned' : rupees(c.price)}`, 'data-k': `car:${c.id}`,
-        onclick: () => { this.carWait = null; this.previewCar(c); },
+        onclick: () => {
+          this.carWait = null;
+          // Pressed again on the car already on the turntable: on to its button (buy, drive or build).
+          if (c.id === (this.preview ?? this.data.current)) this.el.querySelector<HTMLElement>('[data-k="act"]')?.focus();
+          else this.previewCar(c);
+        },
         // Arrowing along the row settles on a car before it is built (no rebuild per step).
         onfocus: () => { if (c.id !== (this.preview ?? this.data.current)) this.carWait = { id: c.id, t: 0.16 }; },
       },
@@ -831,7 +840,7 @@ export class Garage {
         h('span.cc-price', {}, o ? (c.id === this.data.current ? 'Driving' : 'Owned') : c.price === 0 ? 'Free' : h('span', {}, h('span.cc-lock', { html: icon('lock') }), rupees(c.price))));
     }));
     // Keep the picked car in view in the carousel.
-    requestAnimationFrame(() => list.querySelector('.sel')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }));
+    requestAnimationFrame(() => list.querySelector('.sel')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
     return h('div.gx-body.gx-cars', {}, detail, h('div.car-rail', {}, filters, list),
       this.prompts([['A', 'Enter', current ? 'Build' : owned ? 'Drive' : 'Buy'], ['LB RB', 'Q E', 'Screens'], ['B', 'Esc', 'Close']]));
   }

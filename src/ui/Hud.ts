@@ -26,6 +26,7 @@ export class Hud {
   onMap: () => void = () => {};
   onGarage: () => void = () => {};
   onControls: () => void = () => {};
+  onMenu: () => void = () => {};
   private keyCaps = ['E', 'G', 'Q', 'Tab', 'V'];
   private padShown = false;
 
@@ -65,7 +66,8 @@ export class Hud {
       '<button data-g="down" title="Gear down"><b>▼</b><span>Gear down</span><kbd>Q</kbd></button>' +
       '<button data-g="map" title="Map and fast travel"><b>⌖</b><span>Map</span><kbd>Tab</kbd></button>' +
       '<button data-g="garage" title="Garage: cars, upgrades, paint, repair"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7v9h-4v-7H7v7H3z" fill="currentColor"/><path d="M8 15h8v2H8zm0 3h8v2H8z" fill="currentColor"/></svg></b><span>Garage</span><kbd>V</kbd></button>' +
-      '<button data-g="controls" title="Show the controls"><b>?</b><span>Controls</span><kbd>F1</kbd></button>';
+      '<button data-g="controls" title="Show the controls"><b>?</b><span>Controls</span><kbd>F1</kbd></button>' +
+      '<button data-g="menu" title="Pause: events, settings, save"><b>☰</b><span>Menu</span><kbd>Esc</kbd></button>';
     this.modeEl = this.gearbox.querySelector('.gb-mode')!;
     this.gearbox.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('button');
@@ -76,6 +78,7 @@ export class Hud {
       else if (b.dataset.g === 'map') this.onMap();
       else if (b.dataset.g === 'garage') this.onGarage();
       else if (b.dataset.g === 'controls') this.onControls();
+      else if (b.dataset.g === 'menu') this.onMenu();
       else this.onToggleManual();
     });
     document.body.append(this.gearbox);
@@ -86,10 +89,10 @@ export class Hud {
   }
 
   /** Shows the bound keys on the gear buttons (first binding of each). */
-  setGearKeys(up: string[], down: string[], mode: string[], map: string[] = [], garage: string[] = [], help: string[] = []) {
+  setGearKeys(up: string[], down: string[], mode: string[], map: string[] = [], garage: string[] = [], help: string[] = [], menu: string[] = []) {
     const name = (c: string[]) => (c[0] ? keyName(c[0]) : '–');
-    // Button order: up, mode, down, map, garage, controls.
-    this.keyCaps = [name(up), name(mode), name(down), name(map), name(garage), name(help)];
+    // Button order: up, mode, down, map, garage, controls, menu.
+    this.keyCaps = [name(up), name(mode), name(down), name(map), name(garage), name(help), name(menu)];
     this.showCaps();
   }
 
@@ -101,8 +104,8 @@ export class Hud {
   }
 
   private showCaps() {
-    const caps = this.padShown ? ['RB', '▼', 'LB', '⧉', '◀', '☰'] : this.keyCaps;
-    const titles = this.padShown ? ['RB', 'D-pad down', 'LB', 'View button', 'D-pad left', 'Menu button'] : [];
+    const caps = this.padShown ? ['RB', '▼', 'LB', '⧉', '◀', '–', '☰'] : this.keyCaps;
+    const titles = this.padShown ? ['RB', 'D-pad down', 'LB', 'View button', 'D-pad left', '', 'Menu button'] : [];
     this.gearbox.querySelectorAll('kbd').forEach((k, i) => {
       k.textContent = caps[i];
       k.title = titles[i] ?? '';
@@ -112,10 +115,8 @@ export class Hud {
 
   /** Small map-data credit (OpenStreetMap's ODbL requires it to be visible). */
   setAttribution(text: string) {
-    const el = document.createElement('div');
-    el.className = 'attribution';
+    const el = document.querySelector('.attribution') ?? document.body.appendChild(Object.assign(document.createElement('div'), { className: 'attribution' }));
     el.textContent = text;
-    document.body.append(el);
   }
 
   setRedline(rpm: number) {

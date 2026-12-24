@@ -1,7 +1,8 @@
 import type { Game } from '../game/Game';
 import type { Progression } from '../game/Progression';
-import { h, rupees } from './dom';
+import { arrowNav, h, padNav, rupees } from './dom';
 import { METRO_CLIPS } from './metroClips';
+import { readPad } from '../input/Input';
 
 /** A station's clip name (same as slug() in scripts/voices/build-metro.py). */
 export const metroSlug = (name: string) =>
@@ -27,32 +28,55 @@ export class MetroRide {
   private ride: HTMLDivElement;
   private here: { name: string; x: number; z: number } | null = null;
   private busy = false;
+  private how = '';
 
   constructor(private game: Game, private prog: Progression) {
     this.prompt = h('div.metro-prompt.hidden');
+    this.prompt.addEventListener('click', () => game.input.press('interact'));
     this.panel = h('div.metro-panel.hidden');
     this.ride = h('div.metro-ride.hidden');
     document.body.append(this.prompt, this.panel, this.ride);
-    game.hooks.frame.push(() => this.update());
+    game.hooks.frame.push((dt) => {
+      if (game.closePanel === this.close) padNav.poll(dt, this.panel, { back: this.close });
+      this.update();
+    });
+    addEventListener('keydown', (e: KeyboardEvent) => {
+      if (game.closePanel === this.close) arrowNav(e, this.panel);
+    });
   }
+
+  private close = () => {
+    this.panel.classList.add('hidden');
+    this.panel.classList.remove('open');
+    this.game.paused = false;
+    this.game.closePanel = null;
+    this.here = null;
+    (document.activeElement as HTMLElement | null)?.blur();
+  };
 
   private update() {
     const g = this.game;
     if (this.busy || !g.rail) return;
     const p = g.car.position;
     const slow = Math.abs(g.sim.curr[8]) < 2;
-    const near = !g.paused && slow && !this.prog.busy ? g.rail.nearestAccess(p.x, p.z) : null;
-    if (near !== this.here) {
+    const near = !g.paused && !g.minimap.bigOpen && this.prog.state !== 'done' && slow && !this.prog.busy ? g.rail.nearestAccess(p.x, p.z) : null;
+    const how = `${g.hintsNo}${g.input.usingGamepad}`;
+    if (near !== this.here || (near && how !== this.how)) {
+      this.how = how;
       this.here = near;
+      document.body.classList.toggle('at-metro', !!near);
       this.prompt.classList.toggle('hidden', !near);
       if (near) {
         this.prompt.replaceChildren(
           h('div.mp-logo', {}, 'M'),
-          h('div', {}, h('div.mp-name', {}, near.name.replace(/ Metro Station$/i, '') + ' Metro'), h('div.mp-key', { html: 'Press <b>F</b> to ride the Metro' })),
+          h('div', {}, h('div.mp-name', {}, near.name.replace(/ Metro Station$/i, '') + ' Metro'), h('div.mp-key', { html: g.input.hint('interact') === null ? 'Tap to ride the Metro' : `Press <b>${g.input.hint('interact')}</b> to ride the Metro` })),
         );
       }
     }
-    if (near && g.input.actions.interact && !this.panel.classList.contains('open')) this.open(near);
+    if (near && g.input.actions.interact && !this.panel.classList.contains('open')) {
+      g.input.actions.interact = false;
+      this.open(near);
+    }
   }
 
   private open(from: { name: string; x: number; z: number }) {
@@ -65,12 +89,8 @@ export class MetroRide {
     this.panel.classList.remove('hidden');
     this.panel.classList.add('open');
     this.prompt.classList.add('hidden');
-    const close = () => {
-      this.panel.classList.add('hidden');
-      this.panel.classList.remove('open');
-      g.paused = false;
-      this.here = null;
-    };
+    g.closePanel = this.close;
+    padNav.reset();
     this.panel.replaceChildren(
       h('div.panel-title', {}, 'Delhi Metro'),
       h('div.mr-from', {}, 'From ', h('b', {}, from.name.replace(/ Metro Station$/i, ''))),
@@ -78,15 +98,17 @@ export class MetroRide {
         ? h('div.mr-list', {}, ...dests.map((d) =>
           h('button.mr-row', {
             disabled: g.save.data.coins < fare(d.km),
-            onclick: () => { close(); void this.go(from.name, d, fare(d.km)); },
+            onclick: () => { this.close(); void this.go(from.name, d, fare(d.km)); },
           },
           h('span.mr-dot', { style: { background: d.colour } }),
           h('span.mr-name', {}, d.name.replace(/ Metro Station$/i, '')),
           h('span.mr-km', {}, `${d.km.toFixed(1)} km`),
           h('span.mr-fare', {}, rupees(fare(d.km))))))
         : h('p.hint', {}, 'No other metro station on this part of the map.'),
-      h('button.mr-close', { onclick: close }, 'Back to the car'),
+      h('button.ui-btn.mr-close', { onclick: this.close }, 'Back to the car'),
     );
+    // Keyboard and controller: ready on the nearest station you can pay for.
+    this.panel.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true });
   }
 
   private async go(from: string, to: { name: string; x: number; z: number; colour: string }, cost: number) {
@@ -122,6 +144,13 @@ export class MetroRide {
       skip();
     };
     window.addEventListener('keydown', keys, true);
+    // A controller button too (once the press that chose the station is let go).
+    let was = true;
+    const pads = setInterval(() => {
+      const on = !!readPad()?.buttons.some((b) => b.pressed);
+      if (on && !was) skip();
+      was = on;
+    }, 60);
     this.ride.addEventListener('pointerdown', skip);
     const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
     const wait = (ms: number) => Promise.race([sleep(ms), skipping]);
@@ -150,6 +179,7 @@ export class MetroRide {
     // At least 3.2 s on the train, and until the announcer has finished (unless skipped).
     await Promise.race([Promise.all([announce, sleep(Math.max(0, 3200 - (performance.now() - t0)))]), skipping]);
     window.removeEventListener('keydown', keys, true);
+    clearInterval(pads);
     this.ride.removeEventListener('pointerdown', skip);
     if (skipped) g.city.stopNear();
     this.ride.classList.remove('on');

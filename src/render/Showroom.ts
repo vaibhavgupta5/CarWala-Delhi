@@ -22,6 +22,7 @@ export class Showroom {
   private hidden: THREE.Object3D[] = [];
   private saved: { background: THREE.Scene['background']; fog: THREE.Scene['fog']; env: THREE.Scene['environment'] } | null = null;
   private table: THREE.Group;
+  private under!: THREE.Mesh;
   private tape: THREE.Mesh;
   private signTex: THREE.CanvasTexture;
   private signCanvas: HTMLCanvasElement;
@@ -57,6 +58,10 @@ export class Showroom {
     this.tape.receiveShadow = true;
     this.table.add(this.tape);
     this.root.add(this.table);
+    // The dark under a car, where neither the sky nor the tubes reach: without it the tyres seem to hover.
+    this.under = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: underCar(), transparent: true, depthWrite: false }));
+    this.under.position.y = TABLE_TOP + 0.004;
+    this.root.add(this.under);
 
     // Walls: sign walls front and back, shutter walls left and right.
     [this.signCanvas, this.signTex] = wallTexture(true);
@@ -221,8 +226,14 @@ export class Showroom {
   }
 
   /** Keeps the stage under the car (x, z and ground height). */
-  update(_dt: number, x: number, groundY: number, z: number) {
+  /** `car`: heading, width and length of the vehicle on the table (null: it brings its own shadow). */
+  update(_dt: number, x: number, groundY: number, z: number, car: { yaw: number; w: number; l: number } | null = null) {
     if (!this.root.visible) return;
+    this.under.visible = !!car;
+    if (car) {
+      this.under.rotation.y = car.yaw;
+      this.under.scale.set(car.w * 1.3, 1, car.l * 1.12);
+    }
     // The sky system re-bakes its environment every few seconds; keep it out of the shop.
     if (this.scene.environment !== this.studioEnv) this.scene.environment = this.studioEnv;
     if (this.scene.fog) this.scene.fog = null;
@@ -236,6 +247,18 @@ export class Showroom {
       }
     this.root.position.set(x, groundY, z);
   }
+}
+
+/** A soft-edged dark rectangle, deepest where the four tyres stand. */
+function underCar() {
+  const [c, g] = canvas(128, 256);
+  g.filter = 'blur(11px)';
+  g.fillStyle = 'rgba(0,0,0,0.62)';
+  g.fillRect(22, 24, 84, 208);
+  g.filter = 'blur(6px)';
+  g.fillStyle = 'rgba(0,0,0,0.6)';
+  for (const x of [18, 88]) for (const y of [44, 178]) g.fillRect(x, y, 22, 34);
+  return tex(c);
 }
 
 function canvas(w: number, hgt: number) {

@@ -66,9 +66,15 @@ export class CameraRig {
   aimYaw = 0;
   /** Driving the tank: the bonnet view is from the turret roof (turning with the aim), the bumper's off its longer nose. */
   tank = false;
-  /** How far (0..1) of the way from the car to the chase camera is clear of buildings; asked only while the aim swings the view round. */
+  /** How far (0..1) of the way from the car to the chase camera is clear of buildings. */
   clear: ((from: THREE.Vector3, to: THREE.Vector3) => number) | null = null;
   private room = 1;
+  private blocked = 0;
+  /** Something overhead between car and camera (a shop awning): how far to come down under it, 0..1. */
+  overhang: ((x: number, z: number) => boolean) | null = null;
+  private duck = 0;
+  private duckT = 0;
+  private under = false;
   /** Where the driver sits; null while nobody is in the seat (thrown off the bike): the chase view stands in. */
   seat: (() => Seat | null) | null = null;
   /** The camera is at the driver's eyes this frame. */
@@ -212,11 +218,22 @@ export class CameraRig {
         this.yS += this.yV * h;
       }
       const cy = this.yS;
-      this.tmp.set(carPos.x - sx * dist, cy + height, carPos.z - sz * dist);
-      // Swung off the road by the aim: stay this side of the buildings.
-      if (this.clear && Math.abs(this.aimYaw) > 0.12) {
-        this.look.set(carPos.x, cy + 1.3 * this.scale, carPos.z);
-        const free = this.clear(this.look, this.tmp);
+      // By the shopfronts the camera would look down through an awning: drop under it, close in.
+      this.duckT -= dt;
+      if (this.overhang && this.duckT <= 0) {
+        this.duckT = 0.15;
+        this.under = false;
+        for (let i = 0; i <= 4 && !this.under; i++) this.under = this.overhang(carPos.x - sx * dist * i * 0.25, carPos.z - sz * dist * i * 0.25);
+      }
+      this.duck = this.snapNext ? +this.under : this.duck + (+this.under - this.duck) * damp(3, dt);
+      const drop = 1 - 0.45 * this.duck;
+      this.tmp.set(carPos.x - sx * dist * (1 - 0.2 * this.duck), cy + height * drop, carPos.z - sz * dist * (1 - 0.2 * this.duck));
+      // Stay this side of the buildings. (A lamp post whipping past the view doesn't count: it must block for a moment.)
+      if (this.clear) {
+        this.look.set(carPos.x, cy + 1.3 * this.scale * drop, carPos.z);
+        let free = this.clear(this.look, this.tmp);
+        this.blocked = free < 0.98 ? this.blocked + dt : 0;
+        if (this.blocked < 0.12 && !this.snapNext) free = Math.max(free, this.room);
         this.room += (free - this.room) * (free < this.room ? damp(20, dt) : damp(3, dt));
       } else this.room += (1 - this.room) * damp(3, dt);
       if (this.room < 0.995) {

@@ -286,7 +286,7 @@ Trigger rumble needs an Xbox-type controller in Chrome or Edge; on other pads th
 - **No trees in the road.** Roadside trees were placed from their own road only, so some stood on the road next to them, at junctions, on slip roads or under a flyover. Park trees were checked against buildings only. Now `npm run map` drops any tree within a road's half-width plus 1 m, decks included (`furniture.ts`, `SegmentGrid.forEachNear`). The build log reports how many were dropped as `treesOnRoad`: 206 / 860 / 751 / 355 for Old Delhi, Central, Lodhi and South.
 - **Lighter traffic.** The base count is 100 vehicles at 1× density, down from 140. Rush hour, night and weather still scale it, and the Traffic slider under Settings still goes from 0 to 1.6×.
 - **Fewer triangles.** Each tree's inner canopy (hidden behind its leaf cards, but also drawn into the sun's shadow map) dropped from 900 to 400 triangles. A street view on Low went from about 1.07 M to 0.84 M triangles a frame.
-- **Medium by default.** New players start on the Medium preset (native resolution, no ambient occlusion or car reflections) instead of High. Saves keep the quality the player chose.
+- **High by default** (was Medium). Saves still on Medium move to High once; after that they keep whatever the player picks.
 
 ### Smoother rivals and an easier Online screen (Dec 2026)
 
@@ -602,6 +602,37 @@ Everything is modelled by scripts from photos of the real thing, baked to one fi
   inside the Fortuner.
 - **Going online:** [DEPLOY.md](DEPLOY.md) is the plan for the free Vercel Hobby plan plus a small server elsewhere.
   `npm run build:web` builds without Rust.
+
+### First-time player pass (Dec 2026)
+
+- **First drive:** one hint at a time (`src/ui/Coach.ts`), each gone once done: drive, steer, brake, handbrake, map, pause.
+  Shown once per save, with a cross to skip. A new save opens in clear weather, and the start line it loads on keeps quiet
+  until the car has moved off.
+- **Races:** Enter (or a tap) at a race flag opens that race with the rival picker; Enter again starts it. Start buttons stay
+  in view on short screens, and closing the panel goes back to the road.
+- **Short windows and phones:** every panel, the map and the garage fit a 630 px tall window. On phones: pedals, steering
+  arrows and a row of buttons for horn, reset, camera, garage, map and pause; held upright, it asks to turn the phone.
+- **Camera:** ducks under shop awnings instead of ending up inside them, and ignores blockers that pass in a blink.
+- **HUD:** a Menu button under Controls; gear up/down only show with the manual gearbox.
+- **Online** appears in the menus only when a game server answers. Vercel builds without `VITE_SERVER` never ask
+  (`VITE_NO_SERVER` in `vite.config.ts`).
+
+### Deep test: every flow, every device (Dec 2026)
+
+- **Pause means pause.** The race countdown, clock, rivals, traffic and gangs stop behind the pause menu, the big map and a
+  hidden tab, and the car keeps its speed (`Game.frozen`). Online rooms keep running. Hiding the tab also saves.
+- **Travel and events:** fast travel, PIN codes and the metro wait until an event is finished or quit; a second trip started
+  before the first has loaded wins; a rush's stops count in any order; delivery damage adds up, so a repair can't win the bonus back.
+- **Controller and keys:** the big map (D-pad list, right stick, LB/RB, X/Y) and the metro panel work without a mouse. Binding a
+  key that is taken swaps the two; K, X, Z, Y and L stay with the game. Prompts name the key or button really in use.
+- **Phones:** pinch to zoom the map, buttons for the tank's machine gun and missile, 44 px touch targets.
+- **Overlaps:** payouts, chat, notices, hints and subtitles stack instead of covering the damage card, race clock or weapon bar.
+  Narrow windows get icon buttons and a smaller radar.
+- **Save data:** a damaged save no longer stops the game from starting; deleting takes two presses and clears race records too.
+- **Memory:** streets, cars and rivals taken away now also free three.js' draw records (`src/render/retire.ts`). Six fast
+  travels and six car changes used to grow them from 1,864 to 2,598; now they stay around 1,000.
+- **Less wasted work:** the street isn't drawn under the big map, the race display changes only when it has something new, and a
+  volume change no longer rebuilds the picture's effects. Map files start downloading while the engine is still being set up.
 
 ## Credits and licences
 

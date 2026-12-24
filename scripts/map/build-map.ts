@@ -568,10 +568,11 @@ const spawns: { name: string; x: number; y: number; z: number; yaw: number; look
 // More fast-travel spots: real places found by their OpenStreetMap name, each started on the
 // nearest road facing it (skipped if missing, 300 m+ from a road, or within 60 m of another spot). They are also
 // labelled on the map.
-const EXTRA_SPOTS: Record<string, [string, RegExp][]> = {
+// (A third entry starts on that street instead, this far (x, z) from the place: for a front that only one street sees.)
+const EXTRA_SPOTS: Record<string, [string, RegExp, { road: RegExp; off: P }?][]> = {
   starter: [
     ['Old Delhi Railway Station', /^Old Delhi Junction$|^Delhi Junction$/i],
-    ['Gurdwara Sis Ganj Sahib', /^Gurdwara Sis Ganj Sahib$/i],
+    ['Gurdwara Sis Ganj Sahib', /^Gurdwara Sis Ganj Sahib$/i, { road: /^Chandni Chowk$/i, off: [-46, 20] }],
     ['Fatehpuri Masjid', /^Fatehpuri Masjid$/i],
     ['Chawri Bazar', /^Chawri Bazar$/i],
     ['Lal Jain Mandir', /Digambar Lal Jain Temple/i],
@@ -626,7 +627,7 @@ function findNamed(re: RegExp): Target | null {
   return null;
 }
 const spotPlaces: { name: string; p: P }[] = [];
-for (const [name, re] of EXTRA_SPOTS[zone.id] ?? []) {
+for (const [name, re, from] of EXTRA_SPOTS[zone.id] ?? []) {
   const tg = findNamed(re);
   const p = tg?.c;
   if (process.env.SPOT_DEBUG) console.log('   spot', name, tg ? `at ${p!.map(Math.round)}` : 'not in OSM data');
@@ -645,7 +646,8 @@ for (const [name, re] of EXTRA_SPOTS[zone.id] ?? []) {
   if (!tg || !p || p[0] < minX + 80 || p[0] > maxX - 80 || p[1] < minZ + 80 || p[1] > maxZ - 80) continue;
   // Skipped only when it's the same place as another spot (start points may share a road).
   if (spawns.some((o) => dist(o.look ?? [o.x, o.z], p) < 60)) continue;
-  const sp = faceOr(tg);
+  const street = from && spawnOn(from.road, add(p, from.off), p);
+  const sp: ReturnType<typeof faceOr> = street ? { ...street, look: [Math.round(p[0]), Math.round(p[1])] } : faceOr(tg);
   if (!sp || (sp.view?.d ?? dist([sp.x, sp.z], p)) > 430) continue;
   spawns.push({ name, ...sp });
   spotPlaces.push({ name, p });

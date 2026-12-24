@@ -469,6 +469,8 @@ export class Net {
   }
 
   async serverUp() {
+    // A build for a host with no game server (see vite.config.ts) needn't ask.
+    if (import.meta.env.VITE_NO_SERVER) return false;
     try {
       await this.api('/health');
       this.upAt = performance.now();

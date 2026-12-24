@@ -15,7 +15,6 @@
   padding: 4px 8px 12px 4px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
 }
 
 .ev-card {
@@ -120,18 +119,18 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 0 2px 4px;
-  overflow-y: auto;
-  scrollbar-width: thin;
+  gap: 12px;
 }
-.ev-detail .ev-preview { flex: none; width: 100%; aspect-ratio: 420 / 236; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.08); }
+/* The facts scroll if they must; the start buttons under them are always in view. */
+.ev-d-info { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 0 12px 0 2px; overflow-y: auto; }
+.ev-d-acts { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 0 2px 2px; }
+.ev-detail .ev-preview { flex: none; width: 100%; aspect-ratio: 420 / 236; max-height: 26vh; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.08); }
 .ev-d-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; }
 .ev-d-where { font: 700 12px/1 var(--ui-font); color: var(--ui-faint); letter-spacing: 0.04em; }
 .ev-d-name { margin: 0; font: var(--ui-head); font-size: 28px; text-transform: uppercase; color: #fff; text-shadow: 0 1px 9px rgba(0, 0, 0, 0.55); text-wrap: balance; }
 .ev-detail p.ev-d-blurb { font-size: 13px; color: var(--ui-dim); }
 .ev-d-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 12px; margin: 2px 0 0; padding: 12px 0; border-top: 1px solid var(--ui-line); border-bottom: 1px solid var(--ui-line); }
-.ev-d-stats dt { font: 800 9.5px/1 var(--ui-font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ui-faint); }
+.ev-d-stats dt { font: 800 11px/1 var(--ui-font); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ui-faint); }
 .ev-d-stats dd { margin: 5px 0 0; font: 800 15px/1 var(--ui-font); color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ev-d-stats dd .ev-diff em { font-size: 12px; }
 .ev-rivals { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 12px; }
@@ -145,7 +144,33 @@
   .ev-layout { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: max-content; overflow-y: auto; }
   .events .ui-body { overflow-y: auto; }
   .ev-grid { overflow: visible; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-  .ev-detail { order: -1; min-height: max-content; overflow: visible; padding-bottom: 14px; }
+  .ev-detail { order: -1; min-height: max-content; padding-bottom: 14px; }
+  .ev-d-info { overflow: visible; }
+}
+@media (max-height: 760px) and (min-width: 1001px) {
+  .ev-d-blurb { display: none; }
+  .ev-detail .ev-preview { max-height: 17vh; }
+  .ev-d-stats { padding: 8px 0; }
+  .ev-d-name { font-size: 24px; }
+}
+/* A phone held sideways keeps the two columns: cards, and the picked race. */
+@media (max-height: 500px) and (min-width: 600px) {
+  .ev-layout { grid-template-columns: minmax(0, 1fr) 330px; grid-template-rows: minmax(0, 1fr); overflow: visible; }
+  .events .ui-body { overflow: hidden; }
+  .ev-bar { flex-wrap: nowrap; overflow-x: auto; }
+  .ev-grid { overflow-y: auto; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  .ev-detail { order: 0; min-height: 0; padding: 0; }
+  .ev-d-info { overflow-y: auto; }
+  .ev-detail .ev-preview, .ev-rivals small, .ev-d-blurb, .ev-rivals-label { display: none; }
+  .ev-rivals { grid-template-columns: 1fr; }
+  .ev-d-info > :not(.ev-d-name, .ev-d-stats) { display: none; }
+  .ev-d-info { gap: 4px; }
+  .ev-d-acts { gap: 8px; }
+  .ev-d-name { font-size: 20px; }
+  .ev-d-stats { padding: 4px 0; gap: 4px 10px; }
+  .ev-acts { flex-wrap: nowrap; gap: 6px; }
+  .ev-acts .ui-btn { padding-inline: 10px; white-space: nowrap; }
+  .ev-acts .ui-btn.primary { min-height: 44px; }
 }
 
 /* ---- Start lights and countdown ---- */

@@ -44,7 +44,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
       { label: 'Fire (gun truck)', keys: [], fixed: ['LMB', 'X'], pad: ['RB'] },
       { label: 'Map & fast travel', keys: ['map'], pad: ['VIEW'] },
       { label: 'Garage', keys: ['garage'], pad: ['LEFT'] },
-      { label: 'Event / garage', keys: ['interact'], pad: ['UP'] },
+      { label: 'Event / metro', keys: ['interact'], pad: ['UP'] },
       { label: 'Pause menu', keys: ['pause'], pad: ['MENU'] },
     ],
   },

@@ -34,6 +34,7 @@ import { Gangs } from '../city/Gangs';
 import { Barks } from '../city/Barks';
 import { carById } from '../cars/catalog';
 import { applyCar, nitroSpec } from '../cars/upgrades';
+import { keyName } from '../input/keyName';
 import { SaveStore } from './Save';
 import { Haptics } from '../input/Haptics';
 import { ControlsCard } from '../ui/ControlsCard';
@@ -96,6 +97,16 @@ export class Game {
   indoors = false;
   /** True while a menu/garage is open: the car is held and input goes to the UI. */
   paused = false;
+  /** The pause menu (and what it opens) is up: set by the menu. The title and garage keep the car settling. */
+  pauseMenu = false;
+  /** A small panel over the road (the metro's) is up: Esc, B or Menu closes it instead of pausing. */
+  closePanel: (() => void) | null = null;
+  /** Others are playing in this world, so it can't stop for one player's menu. */
+  shared: () => boolean = () => false;
+  /** The world stands still: behind the pause menu and the big map, unless it is shared. */
+  get frozen() {
+    return (this.pauseMenu || this.minimap.bigOpen) && !this.indoors && !this.shared();
+  }
   /** Set by events during a race countdown: the car is held on the line (see beforeSteps). */
   holdCar = false;
   spawnIndex = 0;
@@ -107,6 +118,8 @@ export class Game {
   private routeTimer = 0;
   private streetTimer = 0;
   private weatherTimer = 0;
+  /** A newcomer's first drive opens on a clear morning, which holds for a while. */
+  private firstWeather = true;
   /**
    * In an online room you don't host, the room's time and weather (from the host) replace your
    * own clock speed, weather setting and weather cycle. Set and cleared by Net.
@@ -123,6 +136,7 @@ export class Game {
     this.hud.onMap = () => !this.paused && this.minimap.toggleBig();
     this.hud.onGarage = () => !this.paused && this.openGarage?.();
     this.hud.onControls = () => this.controls.toggle();
+    this.hud.onMenu = () => this.input.press('pause');
     const { renderer, backend } = r;
     this.perf = new PerfOverlay(backend);
     this.env = new Environment(renderer, this.scene);
@@ -193,21 +207,24 @@ export class Game {
       zones: ZONES.filter((z) => z.id !== this.zone),
       pins: this.world.pins,
     });
-    this.minimap.onPin = (pin) => void this.travelPin(pin);
+    this.minimap.device = () => ({ pad: this.input.usingGamepad, touch: this.input.usingTouch, key: keyName(this.input.bindings.map[0]) });
+    this.minimap.onPin = (pin) => void (this.canTravel() && this.travelPin(pin));
     this.areaTitle = new AreaTitle(this.areasOf(b));
     this.minimap.header = () => ({
       title: ZONES.find((z) => z.id === this.zone)?.name ?? 'Delhi',
       sub: `${this.env.timeString} · ${WEATHER_LABELS[this.env.state.weather]}`,
       coins: `₹${this.save.data.coins.toLocaleString('en-IN')}`,
     });
-    this.minimap.onTravel = (i) => void this.spawnAt(i);
+    this.minimap.onTravel = (i) => void (this.canTravel() && this.spawnAt(i));
     this.minimap.onZone = async (id) => {
+      if (!this.canTravel()) return;
       this.save.data.zone = id;
       await this.save.flush();
       location.reload();
     };
     // A fast-travel spot of another map, clicked on the big map: load that map at that spot.
     this.minimap.onZoneSpot = async (id, spot) => {
+      if (!this.canTravel()) return;
       localStorage.setItem(`carwala.spawn.${id}`, String(spot));
       localStorage.removeItem('carwala.pendingPin');
       this.save.data.zone = id;
@@ -380,10 +397,13 @@ export class Game {
     if (import.meta.env.DEV) console.info(`zone ${old.zone} → ${next.zone}: handover ${(performance.now() - t0).toFixed(1)} ms`);
   }
 
+  /** Counts changes to the bindings, so prompts know to redraw their key names. */
+  hintsNo = 0;
   /** Key labels on HUD buttons follow the player's bindings. */
   refreshKeyHints() {
+    this.hintsNo++;
     const b = this.input.bindings;
-    this.hud.setGearKeys(b.shiftUp, b.shiftDown, b.toggleManual, b.map, b.garage, b.help);
+    this.hud.setGearKeys(b.shiftUp, b.shiftDown, b.toggleManual, b.map, b.garage, b.help, b.pause);
     this.controls.setBindings(b);
   }
 
@@ -399,6 +419,13 @@ export class Game {
     this.sim.setParamByKey('manual', this.settings.manual ? 1 : 0);
     this.hud.toast(this.settings.manual ? 'Manual gearbox' : 'Automatic gearbox');
     this.save.touch();
+  }
+
+  /** The handling or gearbox setting changed: onto the car, nitro bottle as full as it was. */
+  refit() {
+    const n = this.nitro.amount;
+    this.applyCurrentCar();
+    this.nitro.amount = n;
   }
 
   private trim = -1;
@@ -481,8 +508,20 @@ export class Game {
     if (!this.world.areas.some((a) => a.name === s.name)) this.hud.toast(s.name);
   }
 
+  private tripNo = 0;
+  /** On the way to a spot that is still loading. */
+  travelling = false;
+  /** Why fast travel is off just now (mid-event), or null. */
+  travelLock: () => string | null = () => null;
+  private canTravel() {
+    const why = this.travelLock();
+    if (why) this.hud.toast(why, 2.5);
+    return !why;
+  }
+
   async teleport(x: number, y: number, z: number, yaw: number, label = '') {
-    this.sim.setSpawn(x, y, z, yaw);
+    const trip = ++this.tripNo;
+    this.travelling = true;
     // On a slow connection the new spot takes a moment: say so instead of looking frozen.
     let shown = false;
     const slow = setTimeout(() => {
@@ -492,6 +531,10 @@ export class Game {
     await this.world.preload(x, z);
     clearTimeout(slow);
     if (shown) this.hud.toast('', 0);
+    // Sent somewhere else while this spot was loading: the later trip lands the car.
+    if (trip !== this.tripNo) return;
+    this.travelling = false;
+    this.sim.setSpawn(x, y, z, yaw);
     this.sim.resetCar();
     this.skid.breakStrips();
     this.areaTitle?.reset();
@@ -559,6 +602,7 @@ export class Game {
     this.loop = new FixedLoop(1 / SIM_HZ, {
       beforeSteps: (dt) => this.beforeSteps(dt),
       step: () => {
+        if (this.frozen) return;
         for (const h of this.hooks.step) h();
         for (const h of this.hitTakers) h.stepBoxes();
         this.traffic.stepBoxes();
@@ -568,7 +612,8 @@ export class Game {
         this.impact = Math.max(this.impact, imp);
         this.hits.after(this.sim, imp);
       },
-      render: (alpha, dt) => this.render(alpha, dt),
+      // (Frozen: the last step as it is, not swinging between it and the one before.)
+      render: (alpha, dt) => this.render(this.frozen ? 1 : alpha, dt),
       afterFrame: (t) => {
         this.lastFrameMs = t.frameMs;
         const info = renderer.info.render;
@@ -598,15 +643,16 @@ export class Game {
     // The map opens over driving only, not over the pause menu or garage (it can still close).
     if (a.map && (!this.paused || this.minimap.bigOpen)) this.minimap.toggleBig();
     if (a.garage && !this.paused) this.openGarage?.();
-    if (!this.paused) {
+    // (Not under the big map either: R there would move a car you can't see.)
+    if (!this.paused && !this.minimap.bigOpen) {
       if (a.reset) this.resetCar();
       if (a.camera) this.hud.toast(`Camera: ${CAMERA_LABELS[this.rig.cycle()]}`);
       if (a.help) this.controls.toggle();
       if (a.tuning) this.tuning?.toggle();
       if (a.preset) {
         this.settings.preset = (this.settings.preset + 1) % 3;
-        this.applyCurrentCar();
-        this.hud.toast(`Assists: ${['Arcade', 'Simulation', 'Drift'][this.settings.preset]}`);
+        this.refit();
+        this.hud.toast(`Handling: ${['Arcade', 'Simulation', 'Drift'][this.settings.preset]}`);
         this.save.touch();
       }
       if (a.toggleManual) this.toggleManual();
@@ -642,6 +688,7 @@ export class Game {
     const ns = nitroSpec(owned.upgrades.nitro);
     this.nitro.active = input.nitro && this.nitro.amount > 0.05 && ns.capacity > 0 && input.throttle > 0.5;
     this.audio.setNitro(this.nitro.active);
+    if (this.frozen) dt = 0;
     if (this.nitro.active) this.nitro.amount = Math.max(0, this.nitro.amount - dt);
     else this.nitro.amount = Math.min(ns.capacity, this.nitro.amount + ns.refill * dt);
     // Poles, lamps and young trees: give nearby ones colliders, snap the ones hit hard enough.
@@ -687,6 +734,8 @@ export class Game {
   gunArmed = false;
   /** The tank's coaxial gun is live: LB fires it instead of shifting down. */
   coaxArmed = false;
+  /** The damage card offers a repair: D-pad right is its button for now, not the tank's missile. */
+  repairOffer = false;
   /** Guns, shells and blasts (src/game/Weapons.ts; sets itself here). */
   weapons: Weapons | null = null;
   private cullM = new THREE.Matrix4();
@@ -698,6 +747,7 @@ export class Game {
   readonly skid = new SkidMarks();
 
   resetCar() {
+    if (this.travelling) return;
     // Back onto the nearest road, facing along it.
     const p = this.car.position;
     // Far off the streets (a park, over the boundary wall): look further out for a road.
@@ -729,10 +779,11 @@ export class Game {
       this.indicateHold = 1.2;
     } else if ((this.indicateHold -= dt) <= 0) this.indicate = 0;
     this.hazard = Math.max(0, this.hazard - dt);
-    car.update(this.sim.prev, s, alpha, dt, {
+    const frozen = this.frozen, wdt = frozen ? 0 : dt;
+    car.update(this.sim.prev, s, alpha, wdt, {
       night, braking: s[S.brake] > 0.1 && s[S.speed] > 0.5, reversing: s[S.gear] < 0, indicate: this.indicate, hazard: this.hazard > 0, nitro: this.nitro.active,
     });
-    this.skid.update(dt, s);
+    if (!frozen) this.skid.update(dt, s);
     this.restT = Math.abs(s[S.speed]) < 0.6 ? this.restT + dt : 0;
     this.carYaw = Math.atan2(2 * (s[S.quat + 3] * s[S.quat + 1] + s[S.quat] * s[S.quat + 2]), 1 - 2 * (s[S.quat + 1] ** 2 + s[S.quat + 2] ** 2));
     const speed = s[S.speed];
@@ -800,7 +851,7 @@ export class Game {
     this.wasPaused = this.paused;
     this.areaTitle.update(dt, p.x, p.z, this.paused || this.minimap.bigOpen || !this.announced || this.holdCar || this.minimap.checkpoints.length > 0);
     const hours = this.env.state.hours, weather = this.env.state.weather;
-    if (!this.paused) {
+    if (!this.paused && !frozen) {
       // What traffic and people need for momentum-based hits.
       const v = this.sim.carVelocity(this.carVel);
       const def = carById(this.save.data.current);
@@ -831,6 +882,7 @@ export class Game {
       this.gangs.update(dt);
     }
     this.barks.update(dt);
+    if (this.minimap.bigOpen) this.minimap.bigPad(dt);
     this.camera.getWorldDirection(this.camDir);
     this.routePath.update(dt, p.x, p.z, this.env.night);
     this.minimap.update(p.x, p.z, this.carYaw, this.camDir.x, this.camDir.z, speed, dt);
@@ -842,6 +894,13 @@ export class Game {
 
     // Weather cycle: a new weather every 6–14 in-game hours.
     if (this.settings.weather === 'cycle' && !this.roomSky) {
+      if (this.firstWeather) {
+        this.firstWeather = false;
+        if (this.save.data.stats.distance < 1000) {
+          this.env.setWeather('clear');
+          this.weatherTimer = 8;
+        }
+      }
       this.weatherTimer -= (dt * this.env.state.timeScale) / 60;
       if (this.weatherTimer <= 0) {
         this.weatherTimer = 6 + Math.random() * 8;
@@ -858,7 +917,8 @@ export class Game {
     if (this.indoors) this.r.renderer.toneMappingExposure = 1.0;
     // (On trim this close to the eye it would only show as speckle.)
     this.post.setAO(this.rig.inside ? 0.2 : w === 'fog' || w === 'rain' ? 0.6 : 0.85);
-    this.post.adapt(this.lastFrameMs, dt);
+    // (Judged on the street only: behind the map frames are nearly free, in the garage unlike any drive.)
+    if (!this.minimap.bigOpen) this.post.adapt(this.lastFrameMs, dt);
     if (this.post.trim !== this.trim) this.setTrim(this.post.trim);
 
     this.hud.update(s, dt);
@@ -869,19 +929,21 @@ export class Game {
       this.areaTitle.place ?? ZONES.find((z) => z.id === this.zone)?.name ?? 'Delhi');
     this.tuning?.update(s);
     // In the garage the engine is off: no idle drone under the menus.
-    this.audio.hush = this.indoors;
+    this.audio.hush = this.indoors || frozen;
     this.audio.update(s, this.input.horn && !this.paused);
     for (const h of this.hooks.frame) h(dt);
 
     this.save.data.hours = hours;
-    this.save.data.stats.playTime += dt;
-    if (!this.paused) this.save.data.stats.distance += Math.abs(speed) * dt;
+    if (!this.paused) this.save.data.stats.playTime += dt;
+    if (!this.paused && !frozen) this.save.data.stats.distance += Math.abs(speed) * dt;
     this.save.tick(dt);
     const sec = this.links.secondary;
     if (!this.reflectHide.length || this.reflectHide[7] !== sec?.world.tilesRoot) {
       this.reflectHide = [this.car.body, this.crowd.root, this.traffic.root, this.world.breakables.root, this.boundary.detail, this.world.tilesRoot, this.gangs.root];
       if (sec) this.reflectHide.push(sec.world.tilesRoot);
     }
+    // The big map covers the whole street: nothing to draw under it.
+    if (this.minimap.bigOpen) return;
     this.reflectHide[0] = this.car.body;
     this.reflections.update(this.car.position, this.reflectHide, this.env.sun);
     this.post.render();
@@ -960,8 +1022,9 @@ export class Game {
       this.minimap.setStreet(near?.edge.name || (near && this.zone === 'starter' ? 'Gali' : ''));
     }
     if (!this.waypoint) return;
-    if (Math.hypot(this.waypoint.x - p.x, this.waypoint.z - p.z) < 15) {
-      if (!this.silentRoute) this.hud.toast('You have arrived');
+    // (An event moves its own route on: a gate just missed keeps its line.)
+    if (!this.silentRoute && Math.hypot(this.waypoint.x - p.x, this.waypoint.z - p.z) < 15) {
+      this.hud.toast('You have arrived');
       this.setWaypoint(null);
       return;
     }

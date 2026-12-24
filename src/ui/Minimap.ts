@@ -8,6 +8,8 @@ import {
   fromLatLon,
 } from './delhiMap';
 import './bigmap.css';
+import { arrowNav, padNav } from './dom';
+import { readPad } from '../input/Input';
 
 export interface TrainDot {
   x: number;
@@ -391,9 +393,8 @@ export class Minimap {
     this.big.className = 'bigmap hidden';
     this.bigCanvas = document.createElement('canvas');
     this.bigG = this.bigCanvas.getContext('2d')!;
-    const hint = document.createElement('div');
+    const hint = (this.hintEl = document.createElement('div'));
     hint.className = 'bigmap-hint';
-    hint.innerHTML = '<span>Waypoint <kbd>Click</kbd></span><span>Travel <kbd>Click</kbd> a » or ⌖</span><span>PIN <kbd>0–9</kbd></span><span>Clear <kbd>Right-click</kbd></span><span>Pan <kbd>Drag</kbd></span><span>Zoom <kbd>Wheel</kbd></span><span>Back <kbd>Tab</kbd></span>';
     this.travelEl = document.createElement('div');
     this.travelEl.className = 'bigmap-travel';
     const saved = JSON.parse(localStorage.getItem('carwala.mapLayers') ?? '{}') as Partial<Record<LayerKey, boolean>>;
@@ -408,16 +409,25 @@ export class Minimap {
     tools.className = 'bigmap-tools';
     const tool = (label: string, title: string, fn: () => void) => {
       const b = Object.assign(document.createElement('button'), { textContent: label, title });
+      b.setAttribute('aria-label', title);
       b.onclick = fn;
       tools.append(b);
+      return b;
     };
     tool('+', 'Zoom in', () => this.zoomBy(1.6));
     tool('−', 'Zoom out (all the way: all of Delhi)', () => this.zoomBy(1 / 1.6));
     tool('◎', 'Centre on me', () => (this.glide = { cx: this.player.x, cz: this.player.z, scale: Math.max(0.4, this.view.scale) }));
     tool('⊞', 'All of Delhi', () => this.showAll());
+    this.clearEl = tool('', 'Clear the waypoint', () => this.onWaypoint(null));
+    this.clearEl.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21V4h10l-2.5 4L17 12H9.5M4 4l16 16"/></svg>';
     this.askEl = document.createElement('div');
     this.askEl.className = 'bigmap-ask';
-    this.big.append(this.bigCanvas, hint, this.travelEl, this.headEl, this.legendEl, tools, this.tipEl, this.askEl);
+    const shut = Object.assign(document.createElement('button'), { className: 'bigmap-close', type: 'button', title: 'Back to the road (Tab)' });
+    shut.setAttribute('aria-label', 'Close the map');
+    shut.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+    shut.onclick = () => this.toggleBig();
+    // (The list of places comes first: it is where the arrows and the D-pad start.)
+    this.big.append(this.bigCanvas, this.travelEl, hint, this.headEl, this.legendEl, tools, this.tipEl, this.askEl, shut);
     document.body.append(this.big);
     this.bindBigMap();
     // With the big map open, digits typed anywhere go into the PIN code box (before the
@@ -433,6 +443,45 @@ export class Minimap {
       pin.value = normalPin(pin.value + e.key);
       pin.dispatchEvent(new Event('input'));
     }, true);
+  }
+
+  private hintEl!: HTMLDivElement;
+  private clearEl!: HTMLButtonElement;
+  /** What the player holds: a controller, a touch screen, or a keyboard with the map on this key. */
+  device: () => { pad: boolean; touch: boolean; key: string } = () => ({ pad: false, touch: false, key: 'Tab' });
+  private hintFor = '';
+
+  /** The line of what does what, for the device in use. */
+  private renderHint() {
+    const d = this.device(), k = d.pad ? 'pad' : d.touch ? 'touch' : d.key;
+    if (k === this.hintFor) return;
+    this.hintFor = k;
+    const rows = d.pad ? [['D-pad', 'pick a place'], ['Right stick', 'move'], ['LB RB', 'zoom'], ['X', 'waypoint at the cross'], ['Y', 'clear it'], ['B', 'close']]
+      : d.touch ? [['Tap', 'set a waypoint'], ['Drag', 'move'], ['Pinch', 'zoom']]
+      : [['Click', 'set a waypoint'], ['Right-click', 'clear it'], ['Drag', 'move'], ['Wheel', 'zoom'], ['Arrows', 'pick a place'], [d.key, 'close']];
+    this.hintEl.innerHTML = rows.map(([a, b]) => `<span><kbd>${a}</kbd>${b}</span>`).join('');
+    this.big.classList.toggle('pad', d.pad);
+  }
+
+  /** Once a frame while the big map is open: the controller picks places, pans and zooms. */
+  bigPad(dt: number) {
+    this.renderHint();
+    this.clearEl.hidden = !this.routeTarget;
+    if (!this.device().pad) return;
+    const asking = this.askEl.classList.contains('show');
+    padNav.poll(dt, asking ? this.askEl : this.big, {
+      back: () => (asking ? this.hideAsk() : void this.toggleBig()),
+      tab: (d) => this.zoomBy(d > 0 ? 1.6 : 1 / 1.6),
+      x: () => this.clickMap(innerWidth / 2, innerHeight / 2),
+      alt: () => this.onWaypoint(null),
+    });
+    const a = readPad()?.axes, x = a?.[2] ?? 0, y = a?.[3] ?? 0;
+    if (Math.hypot(x, y) > 0.2) {
+      this.glide = null;
+      const v = (900 * dt) / this.view.scale / SCALE;
+      this.view.cx -= x * v;
+      this.view.cz -= y * v;
+    }
   }
 
   private px(x: number) {
@@ -897,10 +946,12 @@ export class Minimap {
     // button (the car wouldn't drive, Space or Enter would press the button again).
     if (!this.bigOpen && this.big.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     this.big.classList.toggle('hidden', !this.bigOpen);
+    document.body.classList.toggle('in-map', this.bigOpen);
     this.focus = this.glide = this.zoomTo = null;
     this.hotZone = null;
     this.askEl.classList.remove('show');
     if (this.bigOpen) {
+      padNav.reset();
       this.view.cx = this.player.x;
       this.view.cz = this.player.z;
       this.resizeBig();
@@ -922,6 +973,8 @@ export class Minimap {
     this.player.x = x;
     this.player.z = z;
     this.player.yaw = yaw;
+    // Behind the pause menu the radar isn't on screen.
+    if (!this.bigOpen && document.body.classList.contains('in-menu')) return;
     // Drawn about 30 times a second: on a corner radar more isn't seen, and it costs as much as the physics.
     this.sinceDrawn += dt;
     if (this.sinceDrawn < 0.03) return;
@@ -1684,12 +1737,17 @@ export class Minimap {
       }
     }
     // By PIN code: any part of Delhi the game covers.
-    this.travelEl.append(head('By PIN code'), this.pinBox(t.pins));
+    this.travelEl.append(this.pinBox(t.pins));
     this.travelEl.append(head(`Fast travel · ${t.here}`));
-    t.spots.forEach((sp, i) => this.travelEl.append(btn(sp.name, `Travel to ${sp.name}`, () => {
-      this.toggleBig();
-      this.onTravel(i);
-    }, () => this.focusOn(sp.x, sp.z, sp.name, 'Fast travel · click to go', '#3fd0c9', '»'))));
+    t.spots.forEach((sp, i) => {
+      const b = btn(sp.name, `Travel to ${sp.name}`, () => {
+        this.toggleBig();
+        this.onTravel(i);
+      }, () => this.focusOn(sp.x, sp.z, sp.name, 'Fast travel · click to go', '#3fd0c9', '»'));
+      // Where the arrows and the D-pad start.
+      if (!i) b.dataset.autofocus = '';
+      this.travelEl.append(b);
+    });
     if (t.zones.length) this.travelEl.append(head('Other parts of Delhi'));
     for (const z of t.zones) {
       const b = btn('', `${z.desc}\nClick to drive there (loads the map)`, () => this.onZone(z.id), () => this.focusZone(z.id));
@@ -1707,7 +1765,7 @@ export class Minimap {
     const wrap = Object.assign(document.createElement('div'), { className: 'bt-pinbox' });
     const form = Object.assign(document.createElement('form'), { className: 'bt-pin' });
     const input = Object.assign(document.createElement('input'), {
-      type: 'text', placeholder: 'Type a PIN · 110001', inputMode: 'numeric', autocomplete: 'off', spellcheck: false, enterKeyHint: 'go',
+      type: 'text', placeholder: 'Go to a PIN code', inputMode: 'numeric', autocomplete: 'off', spellcheck: false, enterKeyHint: 'go',
     });
     input.setAttribute('aria-label', 'PIN code, 6 digits');
     input.setAttribute('pattern', '[0-9]*');
@@ -1748,7 +1806,8 @@ export class Minimap {
     /** Rebuilds the suggestions for what is typed; returns the PIN if all six digits name one. */
     const refresh = () => {
       const typed = normalPin(input.value);
-      const sugg = pinSuggestions(typed, hereZone);
+      // Empty and not being typed in: just the box, so the places below stay in view.
+      const sugg = typed || document.activeElement === input ? pinSuggestions(typed, hereZone) : [];
       rows = sugg.map((p) => {
         const b = document.createElement('button');
         b.type = 'button';
@@ -1758,6 +1817,8 @@ export class Minimap {
         code.append(Object.assign(document.createElement('u'), { textContent: p.pin.slice(0, typed.length) }), p.pin.slice(typed.length));
         b.append(code, Object.assign(document.createElement('span'), { textContent: p.area }), Object.assign(document.createElement('em'), { textContent: here.has(p.pin) ? 'Here' : zoneShort(p.zone).replace(/^Central Delhi$/, 'Central') }));
         b.onclick = () => travel(p);
+        // (Pressing a row must not blur the box: that would take the list away under the pointer.)
+        b.onpointerdown = b.onmousedown = (e) => e.preventDefault();
         b.onmouseenter = () => show(p);
         b.onmouseleave = () => this.unfocus();
         // Keys on a row (after Tab-ing out of the box) stay off the game.
@@ -1816,6 +1877,11 @@ export class Minimap {
       } else if (e.key.length === 1 && !/[0-9]/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) e.preventDefault();
     };
     input.onkeyup = (e) => e.stopPropagation();
+    input.onfocus = refresh;
+    // Leaving the box for one of its rows keeps them up; leaving the lot puts them away.
+    wrap.addEventListener('focusout', (e) => {
+      if (!input.value && !wrap.contains(e.relatedTarget as Node | null)) refresh();
+    });
     form.onsubmit = (e) => {
       e.preventDefault();
       submit();
@@ -1894,7 +1960,15 @@ export class Minimap {
 
   private bindBigMap() {
     let drag: { x: number; y: number; moved: boolean } | null = null;
+    // Fingers down, by pointer id: one drags, two pinch.
+    const down = new Map<number, { x: number; y: number }>();
     this.bigCanvas.addEventListener('pointerdown', (e) => {
+      down.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (down.size > 1) {
+        if (drag) drag.moved = true;
+        this.bigCanvas.setPointerCapture(e.pointerId);
+        return;
+      }
       drag = { x: e.clientX, y: e.clientY, moved: false };
       this.bigCanvas.setPointerCapture(e.pointerId);
       // A click on the map takes the keyboard back from the PIN box (Tab closes the map again).
@@ -1902,6 +1976,25 @@ export class Minimap {
     });
     this.bigCanvas.addEventListener('pointermove', (e) => {
       this.hover = { x: e.clientX, y: e.clientY };
+      const mine = down.get(e.pointerId);
+      if (mine && down.size === 2) {
+        const other = [...down].find(([id]) => id !== e.pointerId)![1];
+        const was = Math.hypot(mine.x - other.x, mine.y - other.y), now = Math.hypot(e.clientX - other.x, e.clientY - other.y);
+        const mx = (e.clientX - mine.x) / 2, my = (e.clientY - mine.y) / 2;
+        mine.x = e.clientX;
+        mine.y = e.clientY;
+        this.glide = this.zoomTo = null;
+        const sx = (mine.x + other.x) / 2, sy = (mine.y + other.y) / 2;
+        const at = this.bigToWorld(sx - mx, sy - my);
+        this.view.scale = Math.max(this.minScale(), Math.min(MAX_ZOOM, (this.view.scale * now) / Math.max(20, was)));
+        // The spot between the fingers stays between them.
+        const to = this.bigToWorld(sx, sy);
+        this.view.cx += at.x - to.x;
+        this.view.cz += at.z - to.z;
+        if (drag) (drag.x = sx), (drag.y = sy);
+        return;
+      }
+      if (mine) (mine.x = e.clientX), (mine.y = e.clientY);
       if (!drag) return;
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
@@ -1912,7 +2005,15 @@ export class Minimap {
       drag.x = e.clientX;
       drag.y = e.clientY;
     });
+    this.bigCanvas.addEventListener('pointercancel', (e) => {
+      down.delete(e.pointerId);
+      drag = null;
+    });
     this.bigCanvas.addEventListener('pointerup', (e) => {
+      down.delete(e.pointerId);
+      // One finger of two lifted: the other goes on dragging from where it is.
+      const left = [...down.values()][0];
+      if (left) return void (drag = { ...left, moved: true });
       if (drag && !drag.moved && e.button === 0) {
         // A clickable marker (a travel spot, a PIN, another driver) wins over setting a waypoint.
         const hit = pickHit(this.hits.filter((t) => t.act), e.clientX, e.clientY);
@@ -1927,6 +2028,16 @@ export class Minimap {
       e.preventDefault();
       this.hideAsk();
       this.onWaypoint(null);
+    });
+    // Arrows walk the places and buttons; Enter or Space on one presses it, and only that (the
+    // game would also read Enter as "start the event here" once the map has closed).
+    window.addEventListener('keydown', (e) => {
+      const t = e.target as HTMLElement;
+      if (!this.bigOpen || !this.big.contains(t) || !t.matches('button')) return;
+      if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') e.stopPropagation();
+    }, true);
+    window.addEventListener('keydown', (e: KeyboardEvent) => {
+      if (this.bigOpen) arrowNav(e, this.askEl.classList.contains('show') ? this.askEl : this.big);
     });
     // Escape shuts the "fast travel there?" card before anything else sees it.
     window.addEventListener('keydown', (e) => {
@@ -2505,7 +2616,7 @@ export class Minimap {
     }
     // Scale bar and compass (bottom right).
     const metres = [50, 100, 250, 500, 1000, 2000, 5000].find((m) => m * k >= 70) ?? 10000;
-    const bw = metres * k, bx = W - 40 - bw, by = H - 70;
+    const bw = metres * k, bx = W - 40 - bw, by = H - (W > 1000 ? 124 : 78);
     g.fillStyle = 'rgba(10,12,16,0.7)';
     g.beginPath();
     g.roundRect(bx - 10, by - 22, bw + 20, 34, 6);

@@ -8,9 +8,9 @@ import { eventPreview } from './EventPreview';
 import { carById, carClass } from '../cars/catalog';
 import type { Quality, Settings } from '../game/Save';
 import { WEATHER_KINDS, WEATHER_LABELS } from '../env/Environment';
-import { BINDING_LABELS, type Action, type Control } from '../input/Input';
+import { BINDING_LABELS, readPad, type Action, type Control } from '../input/Input';
 import { icon, type Garage } from './Garage';
-import { arrowNav, h, keyName, padNav, rupees } from './dom';
+import { arrowNav, h, keepScroll, keyName, padNav, rupees } from './dom';
 import { dataResourcesRow, titleResourcesCard } from './ResourcesCard';
 
 type Screen = 'title' | 'pause' | 'events' | 'settings' | 'controls' | 'data' | 'online' | null;
@@ -25,12 +25,29 @@ type Size = 'sm' | 'md' | 'lg';
  * prompts. Arrow keys and the D-pad move focus between controls, Enter / A
  * presses, Esc / B goes back one level.
  */
+/** Keys the game keeps for itself (not in the list, so they can't be swapped). */
+const KEPT: Record<string, string> = { KeyK: 'repair', KeyX: 'firing', KeyZ: 'the missile', KeyY: 'chat', KeyL: 'the player list' };
+
+/**
+ * The bindings that change when `k` gets the key `code`: its main key only (the arrows stay as spares),
+ * and an action that had that key takes the old one in exchange, so no key ever does two things.
+ */
+function rebind(now: Record<string, string[]>, k: string, code: string): Record<string, string[]> {
+  const old = now[k][0], out: Record<string, string[]> = { [k]: [code, ...now[k].slice(1).filter((c) => c !== code)] };
+  if (old === code) return {};
+  for (const [o, keys] of Object.entries(now)) if (o !== k && keys.includes(code)) out[o] = [...new Set(keys.map((c) => (c === code ? old : c)))];
+  return out;
+}
+
 export class Menu {
   readonly el: HTMLDivElement;
   screen: Screen = null;
   /** The menu that sub-screens (and the garage) return to: whichever opened them. */
   private home: 'title' | 'pause' = 'title';
   private rebinding: Control | Action | null = null;
+  private keyNote = '';
+  /** Events was opened from a start line: closing it goes back to the road. */
+  private fromRoad = false;
   /** Extra pause-menu entries (multiplayer adds "Online"). */
   extra: { label: string; run: () => void }[] = [];
   onlinePanel: (() => HTMLElement) | null = null;
@@ -43,9 +60,14 @@ export class Menu {
     const prev = game.input.onKey;
     game.input.onKey = (code) => {
       if (this.rebinding) {
+        if (KEPT[code]) {
+          this.keyNote = `${keyName(code)} is for ${KEPT[code]}`;
+          this.render(`bind:${this.rebinding}`);
+          return true;
+        }
         if (code !== 'Escape') {
           const s = this.settings;
-          s.keys = { ...s.keys, [this.rebinding]: [code] };
+          s.keys = { ...s.keys, ...rebind(game.input.bindings, this.rebinding, code) };
           game.input.setBindings(s.keys);
           game.refreshKeyHints();
           game.save.touch();
@@ -62,6 +84,8 @@ export class Menu {
     // read it as "start the event here" once the menu has closed.
     addEventListener('keydown', (e: KeyboardEvent) => {
       if (!this.open || this.rebinding) return;
+      // Enter held down on a start line must not run on through the screen it opened.
+      if (e.repeat && e.code === 'Enter') e.preventDefault();
       const t = e.target as HTMLElement;
       const inMenu = this.el.contains(t) || this.garage.el.contains(t);
       if (e.code === 'Tab' || (inMenu && (e.code === 'Enter' || e.code === 'Space' || e.code === 'NumpadEnter') && t.matches('button, [role="button"], summary'))) e.stopImmediatePropagation();
@@ -71,6 +95,16 @@ export class Menu {
       if (this.screen && !this.garage.open && !this.rebinding) arrowNav(e, this.el);
     });
     game.hooks.frame.push((dt: number) => this.frame(dt));
+    // Enter on a race's start line: the Events screen, on that race.
+    prog.openEvent = (id) => {
+      this.evZone = null;
+      this.evKind = 'all';
+      this.evSel = id;
+      this.home = 'pause';
+      this.fromRoad = true;
+      this.show('events');
+      this.el.querySelector<HTMLElement>('[data-primary]')?.focus();
+    };
   }
 
   get gameSettings() {
@@ -88,11 +122,15 @@ export class Menu {
   show(s: Screen) {
     if (s === 'title' || s === 'pause') this.home = s;
     const changed = s !== this.screen;
+    if (changed && this.home === s) this.findServer?.();
     this.screen = s;
+    this.rebinding = null;
+    if (s !== 'events') this.fromRoad = false;
     this.el.classList.toggle('hidden', s === null);
     this.el.classList.toggle('title', s === 'title');
     this.el.dataset.screen = s ?? '';
     this.game.paused = this.open;
+    this.game.pauseMenu = s !== null && this.home === 'pause';
     if (changed) padNav.reset();
     if (s) this.render(changed ? undefined : null);
   }
@@ -102,7 +140,14 @@ export class Menu {
     if (this.garage.open) this.garage.back();
     else if (this.screen === 'title') return;
     else if (this.screen === 'pause') this.show(null);
-    else if (this.screen) this.show(this.home);
+    else if (this.screen) this.show(this.fromRoad ? null : this.home);
+  }
+
+  private stopRebinding() {
+    const k = this.rebinding;
+    this.rebinding = null;
+    padNav.reset();
+    this.render(`bind:${k}`);
   }
 
   private frame(dt = 1 / 60) {
@@ -111,14 +156,17 @@ export class Menu {
     if (cl.contains('in-title') !== (this.screen === 'title')) cl.toggle('in-title', this.screen === 'title');
     const a = this.game.input.actions;
     if (a.pause) {
-      if (this.rebinding) return;
-      if (this.garage.open || this.screen) this.escape();
+      if (this.rebinding) return this.stopRebinding();
+      if (this.game.closePanel) this.game.closePanel();
+      else if (this.garage.open || this.screen) this.escape();
       else if (this.game.minimap.bigOpen) this.game.minimap.toggleBig();
       else this.show('pause');
     }
     // Enter / F drives from the title, unless a tile has focus (Enter presses that instead);
     // on a controller D-pad up is navigation, A presses the Drive tile.
     if (this.screen === 'title' && a.interact && !this.el.contains(document.activeElement) && !this.game.input.usingGamepad) this.show(null);
+    // Waiting for a key: B calls it off (a controller has no keys to press).
+    if (this.rebinding && readPad()?.buttons[1]?.pressed) this.stopRebinding();
     if (this.screen && !this.garage.open && !this.rebinding) padNav.poll(dt, this.el, { back: () => this.escape() });
   }
 
@@ -133,7 +181,10 @@ export class Menu {
     const panel =
       s === 'title' ? this.title() : s === 'pause' ? this.pause() : s === 'events' ? this.events() : s === 'settings' ? this.settingsScreen()
       : s === 'controls' ? this.controls() : s === 'data' ? this.dataScreen() : s === 'online' && this.onlinePanel ? this.onlinePanel() : h('div');
+    // The same screen drawn again (a setting changed): it stays scrolled where it was.
+    const scrolled = focus === undefined ? null : keepScroll(this.el);
     this.el.replaceChildren(panel);
+    scrolled?.();
     const el = keep ? this.el.querySelector<HTMLElement>(`[data-k="${CSS.escape(keep)}"]`) : null;
     if (el) el.focus({ preventScroll: true });
     else if (focus === undefined && s !== 'online') this.el.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true });
@@ -185,13 +236,20 @@ export class Menu {
       ),
       h('div.title-car', {}, h('span', { className: `class-badge cls-${carClass(car)}` }, carClass(car)), h('span', {}, car.name)),
       h('div.title-tiles', {},
-        tile('.tile-drive', fresh ? 'Free roam' : 'Continue', 'Drive', this.game.world.spawns[0]?.name ?? 'Old Delhi', () => this.show(null)),
-        tile('', 'Career', 'Events', `${done} cleared · races, sprints, deliveries`, () => this.show('events')),
+        tile('.tile-drive', fresh ? 'Free roam' : 'Continue', 'Drive', this.game.world.spawns[0]?.name ?? 'Old Delhi', () => this.drive()),
+        tile('', 'Career', 'Events', done ? `${done} cleared · races, sprints, deliveries` : 'Races, sprints, deliveries', () => this.show('events')),
         tile('', 'Showroom', 'Garage', `${cars} cars · upgrade · style · repair`, () => this.openGarage()),
         tile('.tile-small', 'Options', 'Settings', 'Sound · graphics · controls', () => this.show('settings')),
       ),
-      h('div.title-hint', {}, h('kbd', {}, 'Enter'), ' drive  ·  ', h('kbd', {}, '←→'), ' choose  ·  ', h('kbd', {}, 'Esc'), ' pause'),
+      h('div.title-hint', {}, h('kbd', {}, 'Enter'), ' to drive'),
     );
+  }
+
+  private drive() {
+    // A phone gives the road the whole screen, sideways (browsers that can't just carry on).
+    if (this.game.input.usingTouch && !document.fullscreenElement)
+      void document.documentElement.requestFullscreen?.().then(() => (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape')).catch(() => {});
+    this.show(null);
   }
 
   /** Back to whichever menu opened the current screen (title or pause). */
@@ -201,6 +259,13 @@ export class Menu {
 
   /** Title screen "Play online" button (set when multiplayer is wired in). */
   onOnline: (() => void) | null = null;
+  /** Asks whether a game server is there, on opening the title or pause menu. */
+  findServer: (() => void) | null = null;
+
+  /** Redraws the title or pause menu (something they list has changed), keeping focus. */
+  refresh() {
+    if (this.screen === 'title' || this.screen === 'pause') this.render((document.activeElement as HTMLElement | null)?.dataset?.k ?? null);
+  }
 
   private pause() {
     const d = this.game.save.data;
@@ -213,7 +278,8 @@ export class Menu {
         row('resume', 'Resume', 'Back to the road', () => this.show(null), '.hot'),
         run ? row('restart', 'Restart event', this.prog.active!.name, () => { const e = this.prog.active!; const lv = this.prog.botLevel; this.show(null); void this.prog.startEvent(e, undefined, lv); }) : null,
         run ? row('quit', 'Quit event', 'No reward', () => { this.prog.abandon(); this.show(null); }, '.danger') : null,
-        row('garage', 'Garage', 'Cars, upgrades, style, repair', () => this.openGarage()),
+        // (No swapping or repairing the car halfway through an event.)
+        run ? null : row('garage', 'Garage', 'Cars, upgrades, style, repair', () => this.openGarage()),
         row('events', 'Events', 'Races, sprints, deliveries', () => this.show('events')),
         ...this.extra.map((x) => row(`x:${x.label}`, x.label, x.label === 'Online' ? 'Rooms, quick play, friends' : '', x.run)),
         row('map', 'Map & fast travel', 'Waypoints, places, PIN codes', () => { this.show(null); this.game.minimap.toggleBig(); }),
@@ -327,6 +393,7 @@ export class Menu {
     const go = (level: BotLevel | null) => {
       if (!here) {
         // Another map: load it, then start there.
+        this.prog.abandon();
         localStorage.setItem('carwala.pendingEvent', `${e.id}|${level ?? ''}`);
         g.minimap.onZone(zone);
         return;
@@ -346,15 +413,15 @@ export class Menu {
           gangs ? h('p.ev-d-gang', {}, h('i.gang-mark'), h('span', {}, `${gangs === 1 ? 'A gang car is' : `${gangs} gang cars are`} in this one, and they barge. Win for `, h('b', {}, `+${rupees(gangBonus(e, this.evLevel, lv.pay))}`))) : null),
         h('div.ev-acts', {},
           h('button.ui-btn.primary', { 'data-k': 'race', 'data-primary': '', onclick: () => go(this.evLevel) }, here ? `Race ${lv.count} rivals` : 'Travel & race'),
-          h('button.ui-btn', { 'data-k': 'solo', onclick: () => go(null) }, 'Solo · time'),
-          here ? h('button.ui-btn.ghost', { 'data-k': 'gps', title: 'Set a waypoint to the start', onclick: () => { this.show(null); g.setWaypoint({ x: e.start.x, z: e.start.z }); g.hud.toast(`GPS set: ${e.name}`); } }, 'GPS') : null),
+          h('button.ui-btn', { 'data-k': 'solo', onclick: () => go(null) }, 'Solo, timed'),
+          here ? h('button.ui-btn.ghost', { 'data-k': 'gps', title: 'Set a waypoint to the start', onclick: () => { this.show(null); g.setWaypoint({ x: e.start.x, z: e.start.z }); g.hud.toast(`GPS set: ${e.name}`); } }, 'Set GPS') : null),
       );
     } else {
       acts.push(h('div.ev-acts', {},
         h('button.ui-btn.primary', { 'data-k': 'start', 'data-primary': '', onclick: () => go(null) }, here ? 'Start' : 'Travel & start'),
-        here ? h('button.ui-btn.ghost', { 'data-k': 'gps', title: 'Set a waypoint to the start', onclick: () => { this.show(null); g.setWaypoint({ x: e.start.x, z: e.start.z }); g.hud.toast(`GPS set: ${e.name}`); } }, 'GPS') : null));
+        here ? h('button.ui-btn.ghost', { 'data-k': 'gps', title: 'Set a waypoint to the start', onclick: () => { this.show(null); g.setWaypoint({ x: e.start.x, z: e.start.z }); g.hud.toast(`GPS set: ${e.name}`); } }, 'Set GPS') : null));
     }
-    return [
+    return [h('div.ev-d-info', {},
       eventPreview(e, here ? g.graph : null, 'big'),
       h('div.ev-d-head', {},
         h(`span.ev-tag.k-${e.kind}`, {}, EVENT_LABELS[e.kind]),
@@ -369,8 +436,8 @@ export class Menu {
         timed ? fact('Time limit', fmtShort(e.medals[2])) : fact('Gold', fmtShort(e.medals[0])),
         timed ? fact('Gold', fmtShort(e.medals[0])) : fact('Silver', fmtShort(e.medals[1])),
         fact('Your best', b !== undefined ? h('span', {}, fmt(b), this.medalOf(e) ? h(`span.ev-medal.${this.medalOf(e)}`) : null) : '—'),
-        fact('Map', zname.split(' & ')[0])),
-      ...acts,
+        fact('Map', zname.split(' & ')[0]))),
+      h('div.ev-d-acts', {}, ...acts),
     ];
   }
 
@@ -380,6 +447,7 @@ export class Menu {
     const set = <K extends keyof Settings>(k: K, v: Settings[K]) => {
       s[k] = v;
       g.applySettings();
+      if (k === 'preset' || k === 'manual') g.refit();
       g.save.touch();
       this.render(`set:${String(k)}`);
     };
@@ -411,10 +479,10 @@ export class Menu {
       h('div.set-cols', {},
         h('div', {},
           h('h3.ui-group', {}, 'Graphics'),
-          row('Quality', first, 'Shadows, bloom, resolution; ambient occlusion on High and up'),
-          row('Anti-aliasing', select('antialias', [['sharp', 'Sharp (SMAA)'], ['smooth', 'Smooth (TAA)']]), 'Smooth is steadier but softer'),
-          row('Dynamic resolution', toggle('dynamicRes'), 'Keeps 60 fps'),
-          row('Performance overlay', toggle('showPerf')),
+          row('Quality', first, 'Lower this if driving feels jerky'),
+          row('Edges', select('antialias', [['sharp', 'Sharp'], ['smooth', 'Smooth']]), 'Smooth is steadier but softer'),
+          row('Keep it smooth', toggle('dynamicRes'), 'Softens the picture when the frame rate drops'),
+          row('Show frame rate', toggle('showPerf')),
           h('h3.ui-group', {}, 'Sound'),
           row('Volume', range('volume', 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`)),
           row('Menu music', range('music', 0, 1, 0.05, (v) => (v === 0 ? 'Off' : `${Math.round(v * 100)}%`)), 'The beat on the title screen'),
@@ -426,18 +494,18 @@ export class Menu {
           row('Vibration', select('vibration', [[0, 'Off'], [0.4, 'Light'], [0.7, 'Normal'], [1, 'Strong']]), 'Crashes, landings, kerbs, rough road, wheelspin, ABS, gear changes'),
         ),
         h('div', {},
-          h('h3.ui-group', {}, 'Cheats'),
-          h('div.set-row', {}, h('span.set-label', {}, 'Money', h('small', {}, `You have ${rupees(g.save.data.coins)}`)),
-            h('button.ui-btn', { 'data-k': 'cheat:money', onclick: () => { this.prog.addCoins(MONEY_CHEAT); g.save.touch(); this.render('cheat:money'); } }, `Add ${rupees(MONEY_CHEAT)}`)),
           h('h3.ui-group', {}, 'Driving'),
-          row('Assists', select('preset', [[0, 'Arcade'], [1, 'Simulation'], [2, 'Drift']])),
-          row('Manual gearbox', toggle('manual')),
+          row('Handling', select('preset', [[0, 'Arcade'], [1, 'Simulation'], [2, 'Drift']]), 'Arcade is the easiest to drive'),
+          row('Manual gearbox', toggle('manual'), 'Change gear yourself'),
           h('h3.ui-group', {}, 'City'),
           row('Street language', select('streetTalk', [['clean', 'Clean'], ['dilli', 'Dilli (rude)'], ['gaali', 'Full gaali (18+)']]), 'What NPCs shout when you hit or cut them off'),
           row('Traffic', range('trafficDensity', 0, 1.6, 0.1, (v) => (v === 0 ? 'Off' : `${v.toFixed(1)}×`))),
           row('Pedestrians', range('crowdDensity', 0, 1.6, 0.1, (v) => (v === 0 ? 'Off' : `${v.toFixed(1)}×`))),
           row('Weather', select('weather', [['cycle', 'Changing'], ...WEATHER_KINDS.map((w) => [w, WEATHER_LABELS[w]] as [Settings['weather'], string])])),
           row('Day length', select('timeScale', [[0, 'Time stopped'], [0.5, '48 min'], [1, '24 min'], [2, '12 min'], [6, '4 min']]), 'Real minutes per day'),
+          h('h3.ui-group', {}, 'Cheats'),
+          h('div.set-row', {}, h('span.set-label', {}, 'Money', h('small', {}, `You have ${rupees(g.save.data.coins)}`)),
+            h('button.ui-btn', { 'data-k': 'cheat:money', onclick: () => { this.prog.addCoins(MONEY_CHEAT); g.save.touch(); this.render('cheat:money'); } }, `Add ${rupees(MONEY_CHEAT)}`)),
         ),
       ),
     ], [h('button.ui-btn.ghost', { 'data-k': 'controls', onclick: () => this.show('controls') }, 'Controls…'), h('button.ui-btn.ghost', { 'data-k': 'data', onclick: () => this.show('data') }, 'Data & downloads…')]);
@@ -448,18 +516,19 @@ export class Menu {
     const rows = (Object.keys(BINDING_LABELS) as (Control | Action)[]).map((k, i) =>
       h('div.key-row', {},
         h('span', {}, BINDING_LABELS[k]!),
-        h(`button.key${this.rebinding === k ? '.wait' : ''}`, { 'data-k': `bind:${k}`, ...(i === 0 ? { 'data-autofocus': '' } : {}), onclick: () => { this.rebinding = k; this.render(`bind:${k}`); } },
-          this.rebinding === k ? 'Press a key…' : b[k].map(keyName).join(' / ')),
+        h(`button.key${this.rebinding === k ? '.wait' : ''}`, { 'data-k': `bind:${k}`, ...(i === 0 ? { 'data-autofocus': '' } : {}), disabled: this.game.input.usingTouch, onclick: () => { this.rebinding = k; this.keyNote = ''; this.render(`bind:${k}`); } },
+          this.rebinding === k ? this.keyNote || 'Press a key…' : b[k].map(keyName).join(' / ')),
       ));
-    return this.panel('lg', '.controls', 'Controls', 'Click a key to change it', [
+    return this.panel('lg', '.controls', 'Controls', this.game.input.usingTouch ? 'These keys are for a keyboard' : 'Click a key to change it', [
       h('div.key-grid', {}, ...rows),
-      h('p.ui-hint', {}, 'Controller: RT throttle · LT brake · stick steer · A handbrake · B nitro · X camera · Y reset · LB/RB gears · Menu pauses · View map. In menus the D-pad moves, A selects, B goes back. Touch controls appear on phones.'),
+      h('p.ui-hint', {}, 'Controller: RT throttle · LT brake · stick steer · A handbrake · B nitro · X camera · Y reset · LB/RB gears · L3 horn · R3 look back · D-pad: ▲ start event or metro, ▼ manual gearbox, ◀ garage, ▶ repair (hold) · Menu pauses · View map. In menus the D-pad moves, A selects, B goes back. Touch controls appear on phones.'),
     ], [h('button.ui-btn.ghost', { 'data-k': 'reset-keys', onclick: () => { this.settings.keys = {}; this.game.input.setBindings({}); this.game.refreshKeyHints(); this.game.save.touch(); this.render('reset-keys'); } }, 'Reset to defaults')]);
   }
 
   private dataScreen() {
     const save = this.game.save;
     const file = h('input', { type: 'file', accept: 'application/json', style: { display: 'none' } }) as HTMLInputElement;
+    const note = h('p.ui-text.data-note', { role: 'status' });
     file.onchange = async () => {
       const f = file.files?.[0];
       if (!f) return;
@@ -467,7 +536,7 @@ export class Menu {
         await save.importFile(f);
         location.reload();
       } catch {
-        this.game.hud.toast('That file is not a Carwala save');
+        note.textContent = 'That file isn’t a Carwala save. Nothing was changed.';
       }
     };
     return this.panel('sm', '.data', 'Save data', null, [
@@ -476,11 +545,25 @@ export class Menu {
         h('button.ui-btn', { 'data-k': 'export', 'data-autofocus': '', onclick: () => save.exportFile() }, 'Export save file'),
         h('button.ui-btn', { 'data-k': 'import', onclick: () => file.click() }, 'Import save file'),
         file,
-        h('button.ui-btn.danger', { 'data-k': 'wipe', onclick: async () => {
-          if (!confirm('Delete all progress (coins, cars, records)? This cannot be undone.')) return;
+        // Two presses: the first arms it for a few seconds.
+        h('button.ui-btn.danger', { 'data-k': 'wipe', onclick: async (e: Event) => {
+          const b = e.currentTarget as HTMLButtonElement;
+          if (!b.dataset.sure) {
+            b.dataset.sure = '1';
+            b.textContent = 'Press again to delete everything';
+            note.textContent = 'Coins, cars, upgrades and records go. This can’t be undone.';
+            setTimeout(() => {
+              delete b.dataset.sure;
+              b.textContent = 'Delete all progress';
+              note.textContent = '';
+            }, 5000);
+            return;
+          }
+          b.disabled = true;
           await save.reset();
           location.reload();
         } }, 'Delete all progress')),
+      note,
       dataResourcesRow(),
     ]);
   }
@@ -508,6 +591,8 @@ export function devCheats(game: Game, prog: Progression) {
   let buf = '';
   const prev = game.input.onKey;
   game.input.onKey = (code) => {
+    // (Picking a new key for a control comes first: P there is a P, not the start of a code.)
+    if (prev?.(code)) return true;
     if (code.startsWith('Key')) {
       buf = (buf + code.slice(3).toLowerCase()).slice(-longest);
       for (const c of CHEATS)
@@ -519,6 +604,6 @@ export function devCheats(game: Game, prog: Progression) {
       // Paused: a letter that carries a code on is swallowed, so it changes nothing else.
       if (game.paused && CHEATS.some((c) => [...Array(c.code.length).keys()].some((n) => buf.endsWith(c.code.slice(0, n + 1))))) return true;
     }
-    return prev?.(code) ?? false;
+    return false;
   };
 }

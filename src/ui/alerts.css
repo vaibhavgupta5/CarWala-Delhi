@@ -147,8 +147,8 @@
 .al-stuck {
   position: fixed;
   left: 50%;
-  /* Above the event prompt (bottom 120px, ~120px tall). */
-  bottom: 272px;
+  /* Under the top edge, clear of the car (lower while an event prompt has the spot). */
+  top: 60px;
   translate: -50% 0;
   display: grid;
   grid-template-columns: auto auto auto;
@@ -172,16 +172,23 @@
 .al-stuck b { color: #ffd56a; }
 .al-stuck kbd { font-size: 13px; }
 
+body.near-event .al-stuck { top: 178px; }
+/* Under the race clock, or the metro's prompt. */
+body.in-event .al-stuck { top: 118px; }
+body.at-metro .al-stuck { top: 140px; }
+/* The damage card has the left corner: payouts and chat go below it. */
+body.al-on :is(.stunt-pop, .net-chat) { top: 212px; }
+
 .al-why {
   grid-column: 2 / 4;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   color: rgba(255, 255, 255, 0.6);
 }
 
 @keyframes al-pop {
-  from { opacity: 0; translate: -50% 10px; }
+  from { opacity: 0; translate: -50% -10px; }
   to { opacity: 1; translate: -50% 0; }
 }
 

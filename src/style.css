@@ -62,8 +62,8 @@ body.cursor-idle #game { cursor: none; }
 
 .perf {
   position: fixed;
-  top: 10px;
-  left: 10px;
+  top: 52px;
+  left: 14px;
   padding: 8px;
   background: rgba(10, 10, 12, 0.72);
   border-radius: 6px;
@@ -394,27 +394,6 @@ body.cursor-idle #game { cursor: none; }
   z-index: 5;
 }
 
-.touch-btn {
-  position: fixed;
-  display: grid;
-  place-items: center;
-  width: 78px;
-  height: 78px;
-  font: 700 14px var(--ui-font);
-  background: rgba(255, 255, 255, 0.14);
-  border: 2px solid rgba(255, 255, 255, 0.35);
-  border-radius: 50%;
-  touch-action: none;
-}
-
-.touch-btn.left { left: 280px; bottom: 30px; }
-.touch-btn.right { left: 372px; bottom: 30px; }
-.touch-btn.gas { right: 30px; bottom: 150px; width: 90px; height: 110px; border-radius: 18px; }
-.touch-btn.brake { right: 136px; bottom: 150px; width: 80px; height: 90px; border-radius: 18px; }
-.touch-btn.hb { right: 136px; bottom: 260px; }
-.touch-btn.nitro { right: 36px; bottom: 280px; }
-
-
 /* ---------- Gear controls (right side, above the speedometer) ---------- */
 .gearbox {
   position: fixed;
@@ -464,14 +443,10 @@ body.cursor-idle #game { cursor: none; }
   border-radius: 4px;
 }
 
-/* In automatic the up/down buttons switch to manual first; show them quieter. */
+/* An automatic changes gear by itself: only the switch to manual shows (E and Q still work). */
 .gearbox:not(.manual) button[data-g='up'],
-.gearbox:not(.manual) button[data-g='down'] { opacity: 0.7; }
+.gearbox:not(.manual) button[data-g='down'] { display: none; }
 
-/* Phones and tablets: sit above the on-screen pedals. */
-@media (pointer: coarse) {
-  .gearbox { bottom: 380px; }
-}
 
 /* ---------- Coins and bonuses ---------- */
 .coins {
@@ -565,21 +540,21 @@ body.cursor-idle #game { cursor: none; }
 .event-prompt {
   position: fixed;
   left: 50%;
-  bottom: 120px;
+  /* Under the top edge: the car and the road ahead stay in view. */
+  top: 60px;
   translate: -50% 0;
-  padding: 14px 26px;
+  z-index: 6;
+  padding: 10px 22px 12px;
   text-align: center;
   background: rgba(20, 16, 12, 0.85);
   border: 1px solid rgba(255, 138, 31, 0.6);
   border-radius: 10px;
-  pointer-events: none;
+  cursor: pointer;
 }
+.event-prompt:hover { background: rgba(48, 30, 14, 0.92); }
 
-/* Driver's seat: messages keep clear of the dials. The prompt goes under the top edge, right of the mirror
-   (no race HUD there while it shows); speech and the reset button just above the dashboard. */
-body.in-cockpit .event-prompt { top: 72px; bottom: auto; }
+/* Driver's seat: speech keeps clear of the dials, just above the dashboard. */
 body.in-cockpit .subtitle { bottom: 40vh; }
-body.in-cockpit .al-stuck { bottom: calc(40vh + 64px); }
 
 .ep-kind {
   font-size: 11px;
@@ -843,10 +818,10 @@ body.in-menu .coins { opacity: 0; }
 
 /* ---------- Delhi Metro ---------- */
 .metro-prompt {
-  position: fixed; left: 50%; bottom: 120px; translate: -50% 0;
+  position: fixed; left: 50%; top: 60px; z-index: 6; translate: -50% 0; cursor: pointer;
   display: flex; align-items: center; gap: 14px; padding: 12px 22px 12px 14px;
   background: rgba(12, 14, 18, 0.9); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px;
-  pointer-events: none; color: #fff;
+  color: #fff;
 }
 .metro-prompt .mp-logo {
   width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
@@ -871,7 +846,7 @@ body.in-menu .coins { opacity: 0; }
 .metro-panel .mr-name { font-weight: 700; }
 .metro-panel .mr-km { opacity: 0.7; font-size: 13px; }
 .metro-panel .mr-fare { color: var(--ac, #ffd23f); font-weight: 800; }
-.metro-panel .mr-close { align-self: flex-end; padding: 8px 18px; background: transparent; color: #fff; border: 1px solid rgba(255,255,255,0.3); cursor: pointer; }
+.metro-panel .mr-close { align-self: flex-end; }
 .metro-ride {
   position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; align-content: center; gap: 28px;
   background: radial-gradient(circle at 50% 40%, #20242b, #07080a 70%); color: #fff;
@@ -989,12 +964,12 @@ body.in-menu .controls-card { display: none; }
 @media (pointer: coarse), (max-width: 600px) { .controls-card { display: none; } }
 @media (prefers-reduced-motion: reduce) { .controls-card { transition: opacity 200ms; transform: none; } }
 
-/* ---------- Compact controls card (Dec 2026): two columns, small type, never more than ~40% of the screen ---------- */
+/* ---------- Compact controls card: two columns ---------- */
 .controls-card {
   width: 340px;
   padding: 10px 12px 9px;
-  font-size: 11px;
-  max-height: 42vh;
+  font-size: 12.5px;
+  max-height: calc(100vh - 32px);
   overflow: hidden;
   transform-origin: top right;
 }
@@ -1002,16 +977,15 @@ body.in-menu .controls-card { display: none; }
 .controls-card .cc-title { font-size: 14px; }
 .controls-card .cc-device { font-size: 9.5px; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .controls-card .cc-group { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; }
-.controls-card .cc-group-title { grid-column: 1 / -1; margin-bottom: 2px; font-size: 9px; }
+.controls-card .cc-group-title { grid-column: 1 / -1; margin-bottom: 2px; font-size: 10.5px; }
 .controls-card .cc-group + .cc-group { margin-top: 5px; padding-top: 5px; }
 .controls-card .cc-row { grid-template-columns: auto 1fr; gap: 6px; min-height: 19px; }
 .controls-card .cc-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.controls-card kbd { height: 16px; min-width: 17px; padding: 0 4px; font-size: 9.5px; border-bottom-width: 2px; }
+.controls-card kbd { height: 16px; min-width: 17px; padding: 0 4px; font-size: 11px; border-bottom-width: 2px; }
 .controls-card .pb { height: 17px; min-width: 17px; font-size: 9px; padding: 0 4px; }
 .controls-card .pb-a, .controls-card .pb-b, .controls-card .pb-x, .controls-card .pb-y,
 .controls-card .pb-ls, .controls-card .pb-l3, .controls-card .pb-r3 { width: 17px; padding: 0; }
-.controls-card .cc-foot { margin-top: 6px; font-size: 9.5px; }
-@media (max-height: 760px), (max-width: 900px) { .controls-card { transform: scale(0.85) translateY(-8px); } .controls-card.show { transform: scale(0.85); } }
+.controls-card .cc-foot { margin-top: 6px; font-size: 11px; }
 
 /* Gear/map buttons: controller labels look like pad buttons. */
 .gearbox.pad kbd { background: #2a303b; color: #fff; border: 1px solid rgba(255, 255, 255, 0.25); }
@@ -2077,7 +2051,7 @@ body.pad-nav .ui-prompts { display: flex; }
   transition: background-color 100ms ease-out, color 100ms ease-out;
 }
 .ui-row b { font: var(--ui-head); font-size: 19px; letter-spacing: 0.01em; text-transform: uppercase; }
-.ui-row small { font: 600 12px/1.3 var(--ui-font); color: var(--ui-faint); }
+.ui-row small { font: 600 13px/1.3 var(--ui-font); color: var(--ui-faint); }
 .ui-row:hover, .ui-row:focus-visible, body.pad-nav .ui-row:focus { color: var(--t-ink); background: #fff; outline: none; }
 .ui-row:hover small, .ui-row:focus-visible small, body.pad-nav .ui-row:focus small { color: color-mix(in srgb, var(--t-ink) 70%, transparent); }
 .ui-row.hot { color: var(--t-ink); background: var(--t-rim); }
@@ -2086,7 +2060,7 @@ body.pad-nav .ui-prompts { display: flex; }
 .ui-row.danger b { color: #ff9a8c; }
 .ui-row.danger:hover b, .ui-row.danger:focus-visible b { color: #b3261a; }
 .ui-facts { display: grid; grid-template-columns: repeat(5, auto); justify-content: space-between; gap: 8px 12px; margin: 4px 0 0; padding-top: 14px; border-top: 1px solid var(--ui-line); }
-.ui-facts dt { font: 800 9.5px/1 var(--ui-font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ui-faint); }
+.ui-facts dt { font: 800 11px/1 var(--ui-font); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ui-faint); }
 .ui-facts dd { margin: 4px 0 0; font: 800 14px/1 var(--ui-font); color: #fff; font-variant-numeric: tabular-nums; }
 
 /* ---- Events ---- */
@@ -2423,3 +2397,51 @@ body.pad-nav .title-hint { display: none; }
 .ui-panel.online .ol-tabs { display: flex; padding: 14px 24px 0; border-bottom: 0; }
 .ui-panel.online .ol-tabs .ui-seg button { padding: 0 18px; }
 .ui-panel.online .ol-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 24px 22px; }
+
+/* ---- Short windows (a small laptop with the browser's bars): menus fit without scrolling ---- */
+@media (max-height: 760px) and (min-width: 600px) {
+  .menu { padding: 12px 24px; }
+  .ui-panel, .panel { max-height: calc(100dvh - 24px); }
+  .ui-head { min-height: 58px; padding-block: 8px; }
+  .ui-title { font-size: 30px; }
+  .ui-body { padding-block: 14px; }
+  .ui-panel.pause { --ui-w: min(540px, 100%); }
+  .pause .ui-rows { display: grid; grid-template-columns: 1fr 1fr; }
+  .pause .ui-row.hot { grid-column: 1 / -1; }
+}
+
+/* ---- Phones held sideways ---- */
+@media (max-height: 500px) and (min-width: 600px) {
+  .title-screen { grid-template-rows: auto 1fr auto; padding: 14px calc(18px + env(safe-area-inset-right)) 14px calc(18px + env(safe-area-inset-left)); }
+  .title-screen .logo { font-size: 52px; }
+  .title-screen .logo-sub { margin-top: 6px; font-size: 11px; letter-spacing: 0.2em; }
+  .title-zone, .title-car, .title-hint { display: none; }
+  .title-sun { width: 96px; left: calc(100% - 60px); top: -8px; }
+  .title-side { flex-direction: row; align-items: stretch; }
+  .title-side .vp-card { display: none; }
+  .title-wallet, .title-online { justify-content: center; padding: 6px 14px; }
+  .wallet-coins { font-size: 20px; }
+  .title-tiles { grid-row: 3; gap: 10px; }
+  .menu .tile { min-height: 92px; padding: 10px 14px; }
+  .tile-label { font-size: 24px; }
+  .tile-drive .tile-label { font-size: 34px; }
+  .tile-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .menu { padding: 8px 12px; }
+  .ui-panel, .panel { max-height: calc(100dvh - 16px); }
+  .ui-head { min-height: 48px; padding-block: 4px; }
+  .ui-title { font-size: 24px; }
+  .ui-body { gap: 10px; padding: 10px 16px; }
+  .ui-foot { padding: 6px 16px 8px; }
+  .ui-row { padding: 7px 12px; }
+  .ui-row small { display: none; }
+}
+
+.event-result { pointer-events: auto; cursor: var(--cursor-hand, pointer); }
+.event-result.hidden { pointer-events: none; }
+
+/* Race clock at the top centre: notices drop in under it. */
+body.in-event .toast { top: 122px; }
+.data-note:empty { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .metro-ride :is(.mr-train, .mr-window) { animation: none !important; }
+}
