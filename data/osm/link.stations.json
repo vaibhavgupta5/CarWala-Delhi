@@ -1,0 +1,960 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API via overpass-rust v.0.3.6",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-24T17:18:47Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 5884769591,
+  "lat": 28.5702466,
+  "lon": 77.1868852,
+  "tags": {
+    "name": "Bhikaji Kama Place Gate No. 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6453544486,
+  "lat": 28.5702618,
+  "lon": 77.1878709,
+  "tags": {
+    "name": "Bhikaji Cama Place",
+    "name:fa": "میدان بھیکاجی کاما",
+    "name:hi": "भीकाजी कामा प्लेस",
+    "name:ur": "بھیکاجی کاما پلیس گیل",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "BKCP",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q28172666",
+    "wikipedia": "en:Bhikaji Cama Place metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 6258194785,
+  "lat": 28.5699826,
+  "lon": 77.1889040,
+  "tags": {
+    "name": "Bhikaji Cama Place Gate No. 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9943115048,
+  "lat": 28.5692795,
+  "lon": 77.1888019,
+  "tags": {
+    "name": "Bhikaji Cama Place Gate No. 3",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6458202842,
+  "lat": 28.5758170,
+  "lon": 77.1980786,
+  "tags": {
+    "name": "Sarojini Nagar",
+    "name:fa": "سروجنی نگر",
+    "name:hi": "सरोजिनी नगर",
+    "name:ur": "سروجنی نگر",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "SOJI",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q28172662",
+    "wikipedia": "en:Sarojini Nagar metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 9943115049,
+  "lat": 28.5758102,
+  "lon": 77.1978631,
+  "tags": {
+    "name": "Gate No. 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9943115050,
+  "lat": 28.5758633,
+  "lon": 77.1996907,
+  "tags": {
+    "name": "Gate No. 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 910356438,
+  "lat": 28.5822036,
+  "lon": 77.1862115,
+  "tags": {
+    "alt_name:ur": "دلی صفدر جنگ;صفدر جنگ;دِلّی صفدر جنگ",
+    "internet_access": "no",
+    "name": "Delhi Safdarjang",
+    "name:hi": "दिल्ली सफ़दरजंग",
+    "name:ur": "دہلی صفدر جنگ",
+    "network": "IR",
+    "operator": "NR",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "DSJ",
+    "train": "yes",
+    "wikidata": "Q15648788"
+  }
+},
+{
+  "type": "node",
+  "id": 1988513597,
+  "lat": 28.5812101,
+  "lon": 77.1963127,
+  "tags": {
+    "internet_access": "no",
+    "name": "Sarojini Nagar",
+    "name:hi": "सरोजिनी नगर",
+    "name:ur": "سروجنی نگر",
+    "network": "IR",
+    "operator": "NR",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "SOJ",
+    "train": "yes",
+    "wikidata": "Q12455998"
+  }
+},
+{
+  "type": "node",
+  "id": 5732543996,
+  "lat": 28.5668653,
+  "lon": 77.2074705,
+  "tags": {
+    "name": "AIIMS Metro Gate No. 3",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6362647075,
+  "lat": 28.5690160,
+  "lon": 77.2076122,
+  "tags": {
+    "name": "AIIMS Metro Gate No. 4",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "4",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 7018301883,
+  "lat": 28.5668602,
+  "lon": 77.2078058,
+  "tags": {
+    "name": "A.I.I.M.S.",
+    "name:fa": "ایمز",
+    "name:hi": "एम्ज़",
+    "name:kn": "ಏಐಐಎಮ್ಎಸ್",
+    "name:ru": "Индийский институт научной медицины",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "payment:cards": "yes",
+    "payment:cash": "yes",
+    "payment:coins": "yes",
+    "payment:contactless": "yes",
+    "payment:electronic_purses": "yes",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "AIIMS",
+    "short_name": "AIIMS",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q4651928",
+    "wikipedia": "en:AIIMS metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 6148020165,
+  "lat": 28.5680481,
+  "lon": 77.2083743,
+  "tags": {
+    "name": "AIIMS Metro Gate No. 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6173217286,
+  "lat": 28.5667803,
+  "lon": 77.2080980,
+  "tags": {
+    "name": "AIIMS Metro Gate No. 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5247558834,
+  "lat": 28.5737805,
+  "lon": 77.2078999,
+  "tags": {
+    "entrance": "main",
+    "name": "Gate No. 4",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6453544487,
+  "lat": 28.5736524,
+  "lon": 77.2075857,
+  "tags": {
+    "name": "Dilli Haat - INA (Pink Line)",
+    "name:fa": "دهلی هات - اینا (خط صورتی)",
+    "name:hi": "दिल्ली हाट - आई एन ए",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "INA",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q17055892",
+    "wikipedia": "en:Dilli Haat - INA metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 5715389217,
+  "lat": 28.5734038,
+  "lon": 77.2089757,
+  "tags": {
+    "alt_name": "Indian National Airways",
+    "name": "Gate No. 5",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "5",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5715389218,
+  "lat": 28.5751200,
+  "lon": 77.2094308,
+  "tags": {
+    "level": "0",
+    "name": "Gate No. 3",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6205819670,
+  "lat": 28.5738461,
+  "lon": 77.2097301,
+  "tags": {
+    "name": "Dilli Haat - INA Metro Station Gate Number 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes",
+    "wheelchair": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 6205820658,
+  "lat": 28.5735141,
+  "lon": 77.2097544,
+  "tags": {
+    "name": "Dilli Haat - INA Metro Station Gate Number 6",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "6",
+    "subway": "yes",
+    "wheelchair": "limited"
+  }
+},
+{
+  "type": "node",
+  "id": 6205820699,
+  "lat": 28.5740870,
+  "lon": 77.2097021,
+  "tags": {
+    "alt_name": "Indian National Airways",
+    "fixme": "correct name and remove alt name like in gate 6. also add ref according to lift number.",
+    "highway": "elevator",
+    "level": "0;-1",
+    "name": "INA (Yellow Line)",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6205820982,
+  "lat": 28.5742491,
+  "lon": 77.2091369,
+  "tags": {
+    "alt_name": "Indian National Airways",
+    "highway": "elevator",
+    "level": "0;-1",
+    "name": "INA (Yellow Line)",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6205820983,
+  "lat": 28.5739921,
+  "lon": 77.2090234,
+  "tags": {
+    "alt_name": "Indian National Airways",
+    "name": "Gate No. 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6453992653,
+  "lat": 28.5741769,
+  "lon": 77.2093017,
+  "tags": {
+    "name": "Dilli Haat - INA (Yellow Line)",
+    "name:fa": "دهلی هات - اینا (خط زرد)",
+    "name:hi": "दिल्ली हाट - आई एन ए",
+    "name:ru": "ИНА",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "INA",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q17055892",
+    "wikipedia": "en:Dilli Haat - INA metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 6173216964,
+  "lat": 28.5684161,
+  "lon": 77.2203631,
+  "tags": {
+    "name": "South Extension",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "subway": "yes",
+    "wheelchair": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 6173217287,
+  "lat": 28.5684523,
+  "lon": 77.2199159,
+  "tags": {
+    "name": "South Extension",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "4",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6453544489,
+  "lat": 28.5685664,
+  "lon": 77.2205677,
+  "tags": {
+    "name": "South Extension",
+    "name:fa": "امتداد جنوبی",
+    "name:hi": "साउथ एक्सटेंशन",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "SOEN",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q28172660",
+    "wikipedia": "en:South Extension metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 6766995943,
+  "lat": 28.5685485,
+  "lon": 77.2199598,
+  "tags": {
+    "name": "South Extension",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "subway": "yes",
+    "wheelchair": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 6766995947,
+  "lat": 28.5688745,
+  "lon": 77.2202899,
+  "tags": {
+    "name": "South Extension",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "subway": "yes",
+    "wheelchair": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 6766995949,
+  "lat": 28.5691827,
+  "lon": 77.2202677,
+  "tags": {
+    "name": "South Extension",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6766995950,
+  "lat": 28.5689353,
+  "lon": 77.2188724,
+  "tags": {
+    "name": "South Extension",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes",
+    "wheelchair": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 1665799172,
+  "lat": 28.5796637,
+  "lon": 77.2134862,
+  "tags": {
+    "amenity": "bus_station",
+    "bus": "yes",
+    "name": "Safdarjung Terminal",
+    "name:ur": "صفدر جنگ ٹرمینل",
+    "public_transport": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 5498959373,
+  "lat": 28.5856537,
+  "lon": 77.2128138,
+  "tags": {
+    "name": "Jor Bagh Metro Gate No. 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5715392711,
+  "lat": 28.5851527,
+  "lon": 77.2121761,
+  "tags": {
+    "name": "Jor Bagh Metro Gate No. 3",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5715392990,
+  "lat": 28.5854627,
+  "lon": 77.2127228,
+  "tags": {
+    "elevator": "yes",
+    "elevator:ref": "3",
+    "name": "Jor Bagh (Elevator)",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 1988513582,
+  "lat": 28.5797537,
+  "lon": 77.2168728,
+  "tags": {
+    "internet_access": "no",
+    "name": "Lodhi Colony",
+    "name:hi": "लोधी कॉलोनी",
+    "name:ur": "لودھی کالنی",
+    "network": "IR",
+    "operator": "NR",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "LDCY",
+    "train": "yes",
+    "wikidata": "Q12451780"
+  }
+},
+{
+  "type": "node",
+  "id": 5773501989,
+  "lat": 28.5692497,
+  "lon": 77.2388902,
+  "tags": {
+    "name": "Lajpat Nagar (Pink Line)",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "5",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5773502068,
+  "lat": 28.5702683,
+  "lon": 77.2368366,
+  "tags": {
+    "name": "Lajpat Nagar (Pink Line)",
+    "name:ar": "لاجبت نغر",
+    "name:ur": "لاجپت نگر",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6453544488,
+  "lat": 28.5695800,
+  "lon": 77.2385055,
+  "tags": {
+    "name": "Lajpat Nagar (Pink Line)",
+    "name:ar": "لاجبت نغر",
+    "name:hi": "लाजपत नगर",
+    "name:ru": "Ладжпат-Нагар",
+    "name:ur": "لاجپت نگر",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "LJPN",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q6474492",
+    "wikipedia": "en:Lajpat Nagar metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 6553107233,
+  "lat": 28.5699941,
+  "lon": 77.2369633,
+  "tags": {
+    "access": "no",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "4",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9584236504,
+  "lat": 28.5644044,
+  "lon": 77.2342555,
+  "tags": {
+    "name": "Moolchand",
+    "name:fa": "مولچند",
+    "name:hi": "मूलचंद",
+    "name:ru": "Мулчанд",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "MLCD",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q6907367",
+    "wikipedia": "en:Moolchand metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 5773502061,
+  "lat": 28.5705321,
+  "lon": 77.2359209,
+  "tags": {
+    "name": "Lajpat Nagar (Violet Line)",
+    "name:ar": "لاجبت نغر",
+    "name:ur": "لاجپت نگر",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6385422571,
+  "lat": 28.5707731,
+  "lon": 77.2366217,
+  "tags": {
+    "name": "Lajpat Nagar (Violet Line)",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6453992654,
+  "lat": 28.5705968,
+  "lon": 77.2364011,
+  "tags": {
+    "name": "Lajpat Nagar (Violet Line)",
+    "name:ar": "لاجبت نغر",
+    "name:fa": "لاجپت نگر",
+    "name:hi": "लाजपत नगर",
+    "name:ru": "Ладжпат-Нагар",
+    "name:ur": "لاجپت نگر",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "LJPN",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q6474492",
+    "wikipedia": "en:Lajpat Nagar metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 6112995939,
+  "lat": 28.5658596,
+  "lon": 77.2485518,
+  "tags": {
+    "name": "Vinobapuri Metro Gate No. 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6196100477,
+  "lat": 28.5658710,
+  "lon": 77.2492973,
+  "tags": {
+    "name": "Vinobapuri",
+    "name:fa": "ونوبا پوری",
+    "name:hi": "विनोबापुरी",
+    "name:ur": "ونوبا پوری",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "VNPR",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q28172738",
+    "wikipedia": "en:Vinobapuri metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 6198752464,
+  "lat": 28.5659791,
+  "lon": 77.2508102,
+  "tags": {
+    "name": "Vinobapuri Metro Gate No. 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6198752667,
+  "lat": 28.5659329,
+  "lon": 77.2489220,
+  "tags": {
+    "elevator:ref": "2",
+    "highway": "elevator",
+    "name": "Vinobapuri",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 910356522,
+  "lat": 28.5789548,
+  "lon": 77.2276886,
+  "tags": {
+    "internet_access": "no",
+    "name": "Sewa Nagar",
+    "name:hi": "सेवा नगर",
+    "name:ur": "سیوا نگر",
+    "network": "IR",
+    "operator": "NR",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "SWNR",
+    "train": "yes",
+    "wikidata": "Q12458603"
+  }
+},
+{
+  "type": "node",
+  "id": 9584236505,
+  "lat": 28.5830386,
+  "lon": 77.2393151,
+  "tags": {
+    "name": "Jangpura",
+    "name:fa": "جنگ پورہ",
+    "name:hi": "जंगपुरा",
+    "name:ru": "Джангпура",
+    "name:ur": "جنگ پورہ",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "opening_hours": "Mo-Su 06:00-23:15",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "JGPA",
+    "station": "subway",
+    "subway": "yes",
+    "wheelchair": "yes",
+    "wikidata": "Q6154100",
+    "wikipedia": "en:Jangpura metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 10721866293,
+  "lat": 28.5831816,
+  "lon": 77.2395341,
+  "tags": {
+    "name": "Gate 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6128609981,
+  "lat": 28.5843922,
+  "lon": 77.2392860,
+  "tags": {
+    "name": "Gate 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10583235918,
+  "lat": 28.5843334,
+  "lon": 77.2382900,
+  "tags": {
+    "name": "Gate 3",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 1988513581,
+  "lat": 28.5792815,
+  "lon": 77.2440352,
+  "tags": {
+    "internet_access": "no",
+    "name": "Lajpat Nagar",
+    "name:ar": "لاجبت نغر",
+    "name:fa": "لاجپت نگر",
+    "name:hi": "लाजपत नगर",
+    "name:ur": "لاجپت نگر",
+    "network": "IR",
+    "operator": "NR",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "LPNR",
+    "train": "yes",
+    "wikidata": "Q12451209"
+  }
+}
+
+  ]
+}

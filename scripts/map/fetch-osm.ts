@@ -18,7 +18,7 @@ const query = `[out:json][timeout:180][bbox:${s},${w},${n},${e}];
 (
   way[highway]; way[building]; relation[building]; way[railway]; way[landuse]; way[leisure];
   way[natural]; way[amenity]; way[historic]; relation[historic]; way[barrier~"wall|city_wall"];
-  way[man_made]; way[waterway];
+  way[man_made]; way[waterway]; way[aeroway]; relation[aeroway]; node[aeroway];
   relation[type=multipolygon][landuse]; relation[type=multipolygon][leisure];
   node[railway~"^(station|halt|subway_entrance)$"]; node[public_transport=station];
 );

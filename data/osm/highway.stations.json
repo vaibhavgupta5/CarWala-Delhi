@@ -1,0 +1,765 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API via overpass-rust v.0.3.6",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-24T17:17:45Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 9952687887,
+  "lat": 28.5638154,
+  "lon": 77.1226672,
+  "tags": {
+    "name": "Gate No. 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 12236483126,
+  "lat": 28.5637784,
+  "lon": 77.1210743,
+  "tags": {
+    "level": "-1",
+    "name": "Domestic Airport Departure",
+    "name:en": "Domestic Airport Departure",
+    "name:hi": "डोमेस्टिक एयरपोर्ट प्रस्थान",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/10/09)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "4",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 2833058753,
+  "lat": 28.5648350,
+  "lon": 77.1226566,
+  "tags": {
+    "name": "Terminal 1 IGI Airport",
+    "name:fa": "ترمینال ۱ فرودگاه بین‌المللی ایندیرا گاندی",
+    "name:hi": "टर्मिनल 1 आईजीआई एयरपोर्ट",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "IGDA",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q28172567",
+    "wikipedia": "en:Terminal 1-IGI Airport metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 9952687885,
+  "lat": 28.5662217,
+  "lon": 77.1227208,
+  "tags": {
+    "name": "Gate No. 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9952687886,
+  "lat": 28.5650833,
+  "lon": 77.1218854,
+  "tags": {
+    "name": "Gate No. 3",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 2832938301,
+  "lat": 28.5608462,
+  "lon": 77.1402814,
+  "tags": {
+    "name": "Shankar Vihar",
+    "name:fa": "شنکر ویهار",
+    "name:hi": "शंकर विहार",
+    "name:ur": "شنکر وہار",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "SKVR",
+    "station": "subway",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 2832938196,
+  "lat": 28.5578270,
+  "lon": 77.1611168,
+  "tags": {
+    "name": "Vasant Vihar",
+    "name:fa": "وسنت ویهار",
+    "name:hi": "वसंत विहार",
+    "name:ur": "وسنت وہار",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "VTVR",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q28172570",
+    "wikipedia": "en:Vasant Vihar metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 9937092494,
+  "lat": 28.5579553,
+  "lon": 77.1611850,
+  "tags": {
+    "name": "Vasant Vihar Metro Gate No. 4",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "4",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 2832938185,
+  "lat": 28.5568967,
+  "lon": 77.1750592,
+  "tags": {
+    "name": "Munirka",
+    "name:fa": "منیرکا",
+    "name:hi": "मुनिरका",
+    "name:ur": "منیرکا",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "MIRK",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q28172590",
+    "wikipedia": "en:Munirka metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 5677933256,
+  "lat": 28.5569508,
+  "lon": 77.1747357,
+  "tags": {
+    "entrance": "exit",
+    "name": "Munirka Metro Gate No. 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes",
+    "wheelchair": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 5695695466,
+  "lat": 28.5565893,
+  "lon": 77.1742994,
+  "tags": {
+    "line": "Magenta",
+    "name": "Munirka Metro Gate No. 3",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5578381441,
+  "lat": 28.5584913,
+  "lon": 77.1627199,
+  "tags": {
+    "name": "Vasant Vihar Metro Gate No. 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5669881380,
+  "lat": 28.5580136,
+  "lon": 77.1625993,
+  "tags": {
+    "name": "Vasant Vihar Metro Gate No. 3",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5669881791,
+  "lat": 28.5585044,
+  "lon": 77.1631419,
+  "tags": {
+    "name": "Vasant Vihar Metro Gate No. 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5677935471,
+  "lat": 28.5576928,
+  "lon": 77.1737984,
+  "tags": {
+    "name": "Munirka Metro Gate No. 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5738751508,
+  "lat": 28.5893826,
+  "lon": 77.1697824,
+  "tags": {
+    "highway": "elevator",
+    "name": "Durgabai Deshmukh South Campus",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "4",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5738752559,
+  "lat": 28.5890820,
+  "lon": 77.1699963,
+  "tags": {
+    "name": "Durgabai Deshmukh South Campus Gate Number 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5738752560,
+  "lat": 28.5896868,
+  "lon": 77.1687525,
+  "tags": {
+    "name": "Durgabai Deshmukh South Campus Gate Number 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5738752631,
+  "lat": 28.5893946,
+  "lon": 77.1689401,
+  "tags": {
+    "highway": "elevator",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 927873513,
+  "lat": 28.5918719,
+  "lon": 77.1617158,
+  "tags": {
+    "name": "Dhaula Kuan",
+    "name:fa": "دھولا کوان",
+    "name:hi": "धौला कुआँ",
+    "name:ur": "دھولہ کنواں",
+    "network": "Delhi Metro",
+    "network:wikidata": "Q271195",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "operator:wikidata": "Q1029339",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "DKV",
+    "station": "subway",
+    "subway": "yes",
+    "wheelchair": "yes",
+    "wikidata": "Q5269438"
+  }
+},
+{
+  "type": "node",
+  "id": 13744131922,
+  "lat": 28.5921029,
+  "lon": 77.1618540,
+  "tags": {
+    "level": "0",
+    "name": "Dhaula Kuan Metro Station Gate Number 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 13744131927,
+  "lat": 28.5918842,
+  "lon": 77.1619691,
+  "tags": {
+    "level": "0",
+    "name": "Dhaula Kuan Metro Station Gate Number 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 1988585239,
+  "lat": 28.5958292,
+  "lon": 77.1678452,
+  "tags": {
+    "alt_name:ur": "سردار پٹیل مارگ",
+    "internet_access": "no",
+    "name": "Sardar Patel Marg",
+    "name:hi": "सरदार पटेल मार्ग",
+    "name:ur": "سردار پٹیل روڈ",
+    "network": "IR",
+    "operator": "NR",
+    "public_transport": "halt",
+    "railway": "halt",
+    "ref": "SDPR",
+    "train": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 13744131928,
+  "lat": 28.5920196,
+  "lon": 77.1623545,
+  "tags": {
+    "level": "0",
+    "name": "Dhaula Kuan Metro Station Lift Number 3",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 910450587,
+  "lat": 28.5917667,
+  "lon": 77.1715215,
+  "tags": {
+    "internet_access": "no",
+    "name": "Chanakyapuri",
+    "name:hi": "चाणक्यपुरी",
+    "name:ur": "چانکیہ پوری",
+    "network": "IR",
+    "operator": "NR",
+    "public_transport": "halt",
+    "railway": "halt",
+    "ref": "CNKP",
+    "train": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 2833058722,
+  "lat": 28.5503805,
+  "lon": 77.1855231,
+  "tags": {
+    "name": "R. K. Puram",
+    "name:fa": "آر. کی. پورم",
+    "name:hi": "आर. के. पुरम",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "RKPM",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q28172592",
+    "wikipedia": "en:R. K. Puram metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 9942777389,
+  "lat": 28.5498010,
+  "lon": 77.1865036,
+  "tags": {
+    "name": "R. K. Puram Metro Gate No. 4",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "4",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9942777394,
+  "lat": 28.5502997,
+  "lon": 77.1852974,
+  "tags": {
+    "name": "R. K. Puram Metro Gate No. 3",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9942777395,
+  "lat": 28.5491004,
+  "lon": 77.1864738,
+  "tags": {
+    "name": "R. K. Puram Metro Gate No. 5",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "5",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5848638308,
+  "lat": 28.5565396,
+  "lon": 77.1753108,
+  "tags": {
+    "entrance": "yes",
+    "name": "Munirka Metro Gate No. 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes",
+    "wheelchair": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 6297788261,
+  "lat": 28.5514022,
+  "lon": 77.1842277,
+  "tags": {
+    "name": "R. K. Puram Metro Gate No. 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6297789747,
+  "lat": 28.5511904,
+  "lon": 77.1846382,
+  "tags": {
+    "name": "R. K. Puram Metro Gate No. 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5884769591,
+  "lat": 28.5702466,
+  "lon": 77.1868852,
+  "tags": {
+    "name": "Bhikaji Kama Place Gate No. 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6453544486,
+  "lat": 28.5702618,
+  "lon": 77.1878709,
+  "tags": {
+    "name": "Bhikaji Cama Place",
+    "name:fa": "میدان بھیکاجی کاما",
+    "name:hi": "भीकाजी कामा प्लेस",
+    "name:ur": "بھیکاجی کاما پلیس گیل",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "BKCP",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q28172666",
+    "wikipedia": "en:Bhikaji Cama Place metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 6258194785,
+  "lat": 28.5699826,
+  "lon": 77.1889040,
+  "tags": {
+    "name": "Bhikaji Cama Place Gate No. 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9943115048,
+  "lat": 28.5692795,
+  "lon": 77.1888019,
+  "tags": {
+    "name": "Bhikaji Cama Place Gate No. 3",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5884769589,
+  "lat": 28.5789723,
+  "lon": 77.1752015,
+  "tags": {
+    "alt_name": "Sir Mokshagundam Vishweshwaraiah Moti Bagh Metro Station Gate Number 2",
+    "name": "Sir M Vishweshwaraiah Moti Bagh Metro Station Gate Number 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes",
+    "wheelchair": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 5884779003,
+  "lat": 28.5787723,
+  "lon": 77.1753633,
+  "tags": {
+    "alt_name": "Sir Mokshagundam Vishweshwaraiah Moti Bagh Metro Station Lift Number 3",
+    "highway": "elevator",
+    "level": "0;1",
+    "name": "Sir M Vishweshwaraiah Moti Bagh Metro Station Lift Number 3",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "subway": "yes",
+    "wheelchair": "designated"
+  }
+},
+{
+  "type": "node",
+  "id": 6453544485,
+  "lat": 28.5785326,
+  "lon": 77.1757410,
+  "tags": {
+    "name": "Sir M. Vishweshwaraiah Moti Bagh",
+    "name:fa": "سر م. ویشوِشوارایا موتی باغ",
+    "name:hi": "सर एम. विश्वेश्वरय्या मोती बाग",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "SVMB",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q30591952",
+    "wikipedia": "en:Sir Vishweshwaraiah Moti Bagh metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 12787838074,
+  "lat": 28.5780500,
+  "lon": 77.1757394,
+  "tags": {
+    "alt_name": "Sir Mokshagundam Vishweshwaraiah Moti Bagh Metro Station Lift Number 4",
+    "highway": "elevator",
+    "level": "0;-1;1",
+    "name": "Sir M Vishweshwaraiah Moti Bagh Metro Station Lift Number 4",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "4",
+    "subway": "yes",
+    "wheelchair": "designated"
+  }
+},
+{
+  "type": "node",
+  "id": 12787838075,
+  "lat": 28.5777993,
+  "lon": 77.1758578,
+  "tags": {
+    "alt_name": "Sir Mokshagundam Vishweshwaraiah Moti Bagh Metro Station Gate Number 1",
+    "name": "Sir M Vishweshwaraiah Moti Bagh Metro Station Gate Number 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes",
+    "wheelchair": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 12787838076,
+  "lat": 28.5780579,
+  "lon": 77.1768366,
+  "tags": {
+    "alt_name": "Sir Mokshagundam Vishweshwaraiah Moti Bagh Metro Station Lift Number 5",
+    "highway": "elevator",
+    "level": "0;-1",
+    "name": "Sir M Vishweshwaraiah Moti Bagh Metro Station Lift Number 5",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "5",
+    "subway": "yes",
+    "wheelchair": "designated"
+  }
+},
+{
+  "type": "node",
+  "id": 910356438,
+  "lat": 28.5822036,
+  "lon": 77.1862115,
+  "tags": {
+    "alt_name:ur": "دلی صفدر جنگ;صفدر جنگ;دِلّی صفدر جنگ",
+    "internet_access": "no",
+    "name": "Delhi Safdarjang",
+    "name:hi": "दिल्ली सफ़दरजंग",
+    "name:ur": "دہلی صفدر جنگ",
+    "network": "IR",
+    "operator": "NR",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "DSJ",
+    "train": "yes",
+    "wikidata": "Q15648788"
+  }
+}
+
+  ]
+}

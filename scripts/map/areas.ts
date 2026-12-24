@@ -233,6 +233,9 @@ export function emitRailways(world: TileWorld, ways: OsmWay[], pos: Map<number, 
   const metroTracks = tracks.filter((t) => t.metro && metroComp.comp.has(t.w.nodes[0]) && elevComps.has(metroComp.comp.get(t.w.nodes[0])!));
   // Ramp samples over roads, per portal: the ramp must clear them (or stay underground beneath).
   const conflicts: { d: number; need: number }[][] = portals.map(() => []);
+  const samples: { d: number[]; need: number }[] = [];
+  /** Roads already up on a flyover, that the viaduct's usual height doesn't clear. */
+  const humps: { p: P; need: number }[] = [];
   for (const t of metroTracks)
     t.pts.forEach((p, i) => {
       if (!near(p)) return;
@@ -241,6 +244,8 @@ export function emitRailways(world: TileWorld, ways: OsmWay[], pos: Map<number, 
       let bp = -1, bd = Infinity;
       portalDist.forEach((m, k) => { const d = viaNodes(m, t.seg[i], 1); if (d < bd) { bd = d; bp = k; } });
       if (bp >= 0) conflicts[bp].push({ d: bd, need });
+      if (need > METRO_H) humps.push({ p, need });
+      samples.push({ d: portalDist.map((m) => viaNodes(m, t.seg[i], 1)), need });
     });
   // (The portal's trough reaches PORTAL_LEN past it, over the line underground: keep it off the roads too.)
   const solve = (list: { d: number; need: number }[], start: number) => {
@@ -262,10 +267,26 @@ export function emitRailways(world: TileWorld, ways: OsmWay[], pos: Map<number, 
     for (const j of group) { shifts[j] = sh; done.add(j); }
     if (sh > 0) railStats.portalsMoved += group.length;
   });
+  // Moving one portal can bring another's ramp (the line's far end, a branch) down on a road: whichever
+  // ramp is lowest at a road it neither clears nor passes under moves on too.
+  for (let round = 0, moved = true; moved && round < 40; round++) {
+    moved = false;
+    for (const c of samples) {
+      let k = 0;
+      for (let j = 1; j < c.d.length; j++) if (c.d[j] - shifts[j] < c.d[k] - shifts[k]) k = j;
+      const past = c.d.length ? c.d[k] - shifts[k] : -Infinity;
+      if (past < -PORTAL_LEN - 3 || METRO_GRADE * past >= c.need || c.need > METRO_H + 0.01) continue;
+      const sh = c.d[k] + PORTAL_LEN + 3.5;
+      portals.forEach((q, j) => { if (j === k || dist(pos.get(q)!, pos.get(portals[k])!) < 20) shifts[j] = Math.max(shifts[j], sh); });
+      moved = true;
+    }
+  }
   for (const t of metroTracks)
     t.y = t.pts.map((_, i) => {
       let y = METRO_H;
       portalDist.forEach((m, k) => { y = Math.min(y, METRO_GRADE * (viaNodes(m, t.seg[i], 1) - shifts[k])); });
+      // (By distance, not along the line, so both tracks and the ways they are cut into rise together.)
+      if (y > METRO_H - 0.01) for (const h of humps) y = Math.max(y, h.need - METRO_GRADE * dist(t.pts[i], h.p));
       return y;
     });
 

@@ -1,0 +1,201 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API via overpass-rust v.0.3.6",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-24T17:17:45Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 728302345,
+  "lat": 28.5317378,
+  "lon": 77.0604076,
+  "tags": {
+    "name": "Bijwasan",
+    "place": "locality"
+  }
+},
+{
+  "type": "node",
+  "id": 10812183818,
+  "lat": 28.5346109,
+  "lon": 77.0894873,
+  "tags": {
+    "name": "Samalkha",
+    "name:hi": "समलखा",
+    "place": "suburb",
+    "postal_code": "110097",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2206963059,
+  "lat": 28.5579591,
+  "lon": 77.0580701,
+  "tags": {
+    "name": "Sector 22",
+    "place": "locality"
+  }
+},
+{
+  "type": "node",
+  "id": 2206947004,
+  "lat": 28.5591911,
+  "lon": 77.0659671,
+  "tags": {
+    "name": "Sector 21",
+    "place": "locality"
+  }
+},
+{
+  "type": "node",
+  "id": 2694541376,
+  "lat": 28.5713646,
+  "lon": 77.0588753,
+  "tags": {
+    "name": "Sector 20",
+    "place": "locality"
+  }
+},
+{
+  "type": "node",
+  "id": 2122160471,
+  "lat": 28.5788649,
+  "lon": 77.0656272,
+  "tags": {
+    "name": "Sector 9",
+    "place": "locality"
+  }
+},
+{
+  "type": "node",
+  "id": 1042645530,
+  "lat": 28.5843698,
+  "lon": 77.0582331,
+  "tags": {
+    "name": "Sector 10",
+    "place": "locality"
+  }
+},
+{
+  "type": "node",
+  "id": 728300500,
+  "lat": 28.5378602,
+  "lon": 77.0735618,
+  "tags": {
+    "name": "Pushpanjali",
+    "place": "locality"
+  }
+},
+{
+  "type": "node",
+  "id": 940975618,
+  "lat": 28.5570477,
+  "lon": 77.0720814,
+  "tags": {
+    "alt_name:hi": "शाहबाद मोहम्मद पुर",
+    "name": "Shahbad Muhammadpur",
+    "name:hi": "शाहबाद मोहम्मदपुर",
+    "name:ur": "شاہ باد محمد پور",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 7788133644,
+  "lat": 28.5499844,
+  "lon": 77.1215185,
+  "tags": {
+    "name": "Delhi Aerocity",
+    "name:hi": "दिल्ली एरोसिटी",
+    "place": "locality"
+  }
+},
+{
+  "type": "node",
+  "id": 2122160160,
+  "lat": 28.5711087,
+  "lon": 77.0730945,
+  "tags": {
+    "name": "Sector 8",
+    "place": "locality"
+  }
+},
+{
+  "type": "node",
+  "id": 2694534841,
+  "lat": 28.5719416,
+  "lon": 77.0728294,
+  "tags": {
+    "name": "Bagrola",
+    "place": "locality"
+  }
+},
+{
+  "type": "node",
+  "id": 2835278953,
+  "lat": 28.5817533,
+  "lon": 77.0872962,
+  "tags": {
+    "name": "Raj Nagar II",
+    "place": "suburb",
+    "postal_code": "110077",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2835278952,
+  "lat": 28.5853106,
+  "lon": 77.0851858,
+  "tags": {
+    "name": "Raj Nagar I",
+    "place": "locality"
+  }
+},
+{
+  "type": "node",
+  "id": 8572346025,
+  "lat": 28.5845458,
+  "lon": 77.1219448,
+  "tags": {
+    "name": "Shumran Lines",
+    "place": "neighbourhood",
+    "postal_code": "110010",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 313349116,
+  "lat": 28.5444849,
+  "lon": 77.1256912,
+  "tags": {
+    "name": "Mahipalpur",
+    "name:hi": "महिपालपुर",
+    "place": "neighbourhood",
+    "postal_code": "110037",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q15675605",
+    "wikipedia": "en:Mahipalpur"
+  }
+},
+{
+  "type": "way",
+  "id": 260067983,
+  "center": {
+    "lat": 28.5792481,
+    "lon": 77.1000356
+  },
+  "tags": {
+    "landuse": "residential",
+    "name": "Prahladpur",
+    "place": "locality"
+  }
+}
+
+  ]
+}

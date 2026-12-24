@@ -1,0 +1,720 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API via overpass-rust v.0.3.6",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-24T17:17:45Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 2794272222,
+  "lat": 28.5628004,
+  "lon": 77.1839124,
+  "tags": {
+    "name": "Sector 1",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 10815144106,
+  "lat": 28.5612584,
+  "lon": 77.1943617,
+  "tags": {
+    "name": "Humayunpur",
+    "name:en": "Humayunpur",
+    "name:hi": "हुमायूँपुर",
+    "name:ur": "ہمایوں پور",
+    "place": "neighbourhood",
+    "postal_code": "110029",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q5939756",
+    "wikipedia": "en:Humayunpur"
+  }
+},
+{
+  "type": "node",
+  "id": 2965813393,
+  "lat": 28.5613346,
+  "lon": 77.1982570,
+  "tags": {
+    "name": "Arjun Nagar",
+    "place": "neighbourhood",
+    "postal_code": "110029",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2798637566,
+  "lat": 28.5607037,
+  "lon": 77.2036565,
+  "tags": {
+    "name": "Green Park Extension",
+    "place": "neighbourhood",
+    "postal_code": "110016",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 6263093911,
+  "lat": 28.5610254,
+  "lon": 77.2072802,
+  "tags": {
+    "name": "Yusuf Sarai Market",
+    "note": "This should be changed to an area with landuse=retail after surveying.",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2715609617,
+  "lat": 28.5621177,
+  "lon": 77.2124515,
+  "tags": {
+    "name": "Gautam Nagar",
+    "place": "neighbourhood",
+    "postal_code": "110049",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2729085216,
+  "lat": 28.5603016,
+  "lon": 77.2195190,
+  "tags": {
+    "name": "Uday Park",
+    "place": "neighbourhood",
+    "postal_code": "110049",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2706761307,
+  "lat": 28.5621911,
+  "lon": 77.2264771,
+  "tags": {
+    "name": "Hudco Place",
+    "place": "neighbourhood",
+    "postal_code": "110049",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 423735599,
+  "lat": 28.5685715,
+  "lon": 77.1876831,
+  "tags": {
+    "name": "Bhikaji Cama Place",
+    "place": "neighbourhood",
+    "postal_code": "110066",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2794272221,
+  "lat": 28.5663751,
+  "lon": 77.1830056,
+  "tags": {
+    "name": "East Block",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 13565025475,
+  "lat": 28.5663927,
+  "lon": 77.1881790,
+  "tags": {
+    "name": "Madhavpuram Village",
+    "name:en": "Madhavpuram Village",
+    "name:hi": "माधवपुरम गाँव",
+    "place": "neighbourhood",
+    "postal_code": "110066",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 1114905512,
+  "lat": 28.5752723,
+  "lon": 77.1878506,
+  "tags": {
+    "name": "Netaji Nagar Market",
+    "place": "neighbourhood",
+    "postal_code": "110023",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 1740890845,
+  "lat": 28.5740277,
+  "lon": 77.1848215,
+  "tags": {
+    "name": "Netaji Nagar",
+    "name:hi": "नेताजी नगर",
+    "name:ur": "نیتاجی نگر",
+    "place": "suburb",
+    "postal_code": "110023",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2794272225,
+  "lat": 28.5725627,
+  "lon": 77.1822044,
+  "tags": {
+    "name": "Sector 13",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 423735535,
+  "lat": 28.5650200,
+  "lon": 77.1925584,
+  "tags": {
+    "name": "Safdarjung Enclave",
+    "name:hi": "सफ़दरजंग एन्क्लेव",
+    "place": "suburb",
+    "postal_code": "110029",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 355436048,
+  "lat": 28.5744778,
+  "lon": 77.1963144,
+  "tags": {
+    "name": "Sarojini Nagar",
+    "name:hi": "सरोजिनी नगर",
+    "place": "suburb",
+    "postal_code": "110023",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q7424449",
+    "wikipedia": "en:Sarojini Nagar"
+  }
+},
+{
+  "type": "node",
+  "id": 2822460822,
+  "lat": 28.5790104,
+  "lon": 77.2009408,
+  "tags": {
+    "alt_name": "Pilanji Village",
+    "name": "Pilanji",
+    "name:hi": "पिल्लांजी",
+    "place": "neighbourhood",
+    "postal_code": "110023",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 939107100,
+  "lat": 28.5717018,
+  "lon": 77.2045946,
+  "tags": {
+    "name": "Kidwai Nagar West",
+    "place": "neighbourhood",
+    "postal_code": "110023",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 939107103,
+  "lat": 28.5767940,
+  "lon": 77.2062778,
+  "tags": {
+    "name": "Laxmi Bai Nagar",
+    "name:hi": "लक्ष्मीबाई नगर",
+    "name:ur": "لکشمی بائی نگر",
+    "place": "neighbourhood",
+    "postal_code": "110023",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q15242073",
+    "wikipedia": "en:Laxmibai Nagar"
+  }
+},
+{
+  "type": "node",
+  "id": 10815216280,
+  "lat": 28.5724243,
+  "lon": 77.2078585,
+  "tags": {
+    "name": "Kidwai Nagar",
+    "name:hi": "किदवई नगर",
+    "place": "suburb",
+    "postal_code": "110023",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 939107102,
+  "lat": 28.5716096,
+  "lon": 77.2131433,
+  "tags": {
+    "alt_name": "East Kidwai Nagar",
+    "name": "Kidwai Nagar East",
+    "place": "neighbourhood",
+    "postal_code": "110023",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 13647602658,
+  "lat": 28.5741862,
+  "lon": 77.2102033,
+  "tags": {
+    "name": "INA Market",
+    "official_name": "Indian National Airways Market",
+    "place": "neighbourhood",
+    "postal_code": "110023",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2713746396,
+  "lat": 28.5668357,
+  "lon": 77.2200829,
+  "tags": {
+    "name": "South Extension II",
+    "place": "neighbourhood",
+    "short_name": "South Ex II"
+  }
+},
+{
+  "type": "node",
+  "id": 2715081960,
+  "lat": 28.5695811,
+  "lon": 77.2244496,
+  "tags": {
+    "name": "Chuni Lahri Basti",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 10815131004,
+  "lat": 28.5681089,
+  "lon": 77.2221923,
+  "tags": {
+    "name": "South Extension",
+    "name:hi": "साउथ एक्सटेंशन",
+    "place": "suburb",
+    "wikidata": "Q7567203",
+    "wikipedia": "en:South Extension"
+  }
+},
+{
+  "type": "node",
+  "id": 2422718025,
+  "lat": 28.5705664,
+  "lon": 77.2203844,
+  "tags": {
+    "name": "South Extension I",
+    "place": "neighbourhood",
+    "short_name": "South Ex I"
+  }
+},
+{
+  "type": "node",
+  "id": 2805241485,
+  "lat": 28.5753194,
+  "lon": 77.2203485,
+  "tags": {
+    "name": "Pir Ganj",
+    "name:ur": "پیر گنج",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 786590738,
+  "lat": 28.5746738,
+  "lon": 77.2232050,
+  "tags": {
+    "name": "Kotla Mubarak",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2715081918,
+  "lat": 28.5704987,
+  "lon": 77.2255192,
+  "tags": {
+    "name": "Wazir Nagar",
+    "name:ur": "وزیر نگر",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2715081950,
+  "lat": 28.5719299,
+  "lon": 77.2258138,
+  "tags": {
+    "name": "Nanak Chand Basti",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2715081966,
+  "lat": 28.5742160,
+  "lon": 77.2273933,
+  "tags": {
+    "name": "Mahavir Nagar",
+    "name:hi": "महावीर नगर",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2715081974,
+  "lat": 28.5727295,
+  "lon": 77.2270561,
+  "tags": {
+    "name": "Arjun Nagar",
+    "place": "neighbourhood",
+    "postal_code": "110003",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 10823999061,
+  "lat": 28.5876212,
+  "lon": 77.2143495,
+  "tags": {
+    "name": "Jor Bagh",
+    "name:hi": "जोर बाग़",
+    "place": "neighbourhood",
+    "postal_code": "110003",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2805237423,
+  "lat": 28.5785161,
+  "lon": 77.2195112,
+  "tags": {
+    "name": "Prem Nagar",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2805237424,
+  "lat": 28.5777561,
+  "lon": 77.2193941,
+  "tags": {
+    "name": "Tyagraj Nagar",
+    "name:hi": "त्यागराज नगर",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2715163824,
+  "lat": 28.5774817,
+  "lon": 77.2256295,
+  "tags": {
+    "alt_name": "Sewa Nagar",
+    "name": "Kasturba Nagar",
+    "place": "neighbourhood",
+    "postal_code": "110003",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 939107101,
+  "lat": 28.5862030,
+  "lon": 77.2268576,
+  "tags": {
+    "name": "Lodhi Colony",
+    "name:hi": "लोदी कॉलोनी",
+    "name:ur": "لودھی کالونی",
+    "place": "suburb",
+    "wikidata": "Q13644977",
+    "wikimedia_commons": "Category:Lodhi Colony",
+    "wikipedia": "en:Lodhi Colony"
+  }
+},
+{
+  "type": "node",
+  "id": 10823999060,
+  "lat": 28.5840648,
+  "lon": 77.2213286,
+  "tags": {
+    "name": "Lodhi Art District",
+    "place": "neighbourhood",
+    "postal_code": "110003",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "tourism": "attraction",
+    "wikidata": "Q113426962",
+    "wikimedia_commons": "Category:Lodhi Art District",
+    "wikipedia": "en:Lodhi Art District"
+  }
+},
+{
+  "type": "node",
+  "id": 2713618326,
+  "lat": 28.5607740,
+  "lon": 77.2299752,
+  "tags": {
+    "name": "Andrews Ganj Extension",
+    "place": "neighbourhood",
+    "postal_code": "110049",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2713549529,
+  "lat": 28.5611840,
+  "lon": 77.2398036,
+  "tags": {
+    "name": "Lajpat Nagar IV",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2713549516,
+  "lat": 28.5615391,
+  "lon": 77.2431499,
+  "tags": {
+    "name": "Amar Colony",
+    "place": "neighbourhood",
+    "postal_code": "110024",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2713549533,
+  "lat": 28.5621997,
+  "lon": 77.2476131,
+  "tags": {
+    "name": "Dayanand Colony",
+    "name:hi": "दयानन्द कॉलोनी",
+    "place": "neighbourhood",
+    "wikidata": "Q5243043",
+    "wikipedia": "en:Dayanand Colony"
+  }
+},
+{
+  "type": "node",
+  "id": 2713618332,
+  "lat": 28.5651135,
+  "lon": 77.2280152,
+  "tags": {
+    "name": "Andrews Ganj",
+    "name:hi": "एंड्रयूज़ गंज",
+    "place": "suburb",
+    "postal_code": "110049",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 7182578787,
+  "lat": 28.5643077,
+  "lon": 77.2324539,
+  "tags": {
+    "addr:postcode": "110049",
+    "name": "Defence Colony Police Quarters",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2713543676,
+  "lat": 28.5678755,
+  "lon": 77.2404914,
+  "tags": {
+    "name": "Lajpat Nagar III",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2713549507,
+  "lat": 28.5641220,
+  "lon": 77.2372705,
+  "tags": {
+    "name": "Vikram Vihar",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2798408963,
+  "lat": 28.5713575,
+  "lon": 77.2330402,
+  "tags": {
+    "name": "Defence Colony",
+    "name:hi": "डिफेंस कॉलोनी",
+    "place": "suburb",
+    "postal_code": "110024",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q5251164",
+    "wikipedia": "en:Defence Colony"
+  }
+},
+{
+  "type": "node",
+  "id": 2713543087,
+  "lat": 28.5700938,
+  "lon": 77.2431796,
+  "tags": {
+    "name": "Lajpat Nagar II",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2822600399,
+  "lat": 28.5641897,
+  "lon": 77.2453756,
+  "tags": {
+    "name": "Double Storey",
+    "name:hi": "डबल स्टोरी",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 10815131003,
+  "lat": 28.5660924,
+  "lon": 77.2432851,
+  "tags": {
+    "name": "Lajpat Nagar",
+    "name:hi": "लाजपत नगर",
+    "name:ur": "لاجپت نگر",
+    "place": "suburb",
+    "postal_code": "110124",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q6474490",
+    "wikimedia_commons": "Category:Lajpat Nagar",
+    "wikipedia": "en:Lajpat Nagar"
+  }
+},
+{
+  "type": "node",
+  "id": 939182593,
+  "lat": 28.5685108,
+  "lon": 77.2513847,
+  "tags": {
+    "name": "Nehru Nagar",
+    "name:hi": "नेहरू नगर",
+    "name:ur": "نہرو نگر",
+    "place": "neighbourhood",
+    "postal_code": "110065",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2713609280,
+  "lat": 28.5669763,
+  "lon": 77.2491906,
+  "tags": {
+    "name": "Vinobapuri",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 6738530835,
+  "lat": 28.5754865,
+  "lon": 77.2483706,
+  "tags": {
+    "name": "Jal Vihar",
+    "name:hi": "जल विहार",
+    "place": "neighbourhood",
+    "postal_code": "110024",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2723877684,
+  "lat": 28.5878849,
+  "lon": 77.2519283,
+  "tags": {
+    "name": "Jaipur Estate",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 939271208,
+  "lat": 28.5652204,
+  "lon": 77.2547041,
+  "tags": {
+    "name": "Sriniwaspuri",
+    "place": "neighbourhood",
+    "postal_code": "110065",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "way",
+  "id": 1393269776,
+  "center": {
+    "lat": 28.5653336,
+    "lon": 77.1869544
+  },
+  "tags": {
+    "name": "Mohammadpur",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "way",
+  "id": 1413007325,
+  "center": {
+    "lat": 28.5745708,
+    "lon": 77.2227348
+  },
+  "tags": {
+    "name": "Bapu Park",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "relation",
+  "id": 18092543,
+  "center": {
+    "lat": 28.5685499,
+    "lon": 77.2411261
+  },
+  "tags": {
+    "boundary": "place",
+    "name": "Lajpat Nagar",
+    "place": "quarter",
+    "type": "boundary"
+  }
+}
+
+  ]
+}

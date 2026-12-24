@@ -194,7 +194,7 @@ export class Ramps {
       [cands[i], cands[j]] = [cands[j], cands[i]];
     }
     const total = cands.reduce((s, e) => s + e.len, 0);
-    const want = Math.max(16, Math.min(70, Math.round(total / 420)));
+    const want = Math.max(16, Math.min(260, Math.round(total / 900)));
     const W = 3.3, TOP = TOP_LEN;
     // Places to avoid, filed under every 48 m square they reach into: a map has thousands (every
     // few metres of track), and each spot tried only needs the ones around it.
@@ -317,10 +317,17 @@ export class Ramps {
       }
       grp.updateMatrixWorld(true);
       this.root.add(grp);
+      this.groups.push(grp);
       const c = rampCollider({ ...r, height: h });
       const id = this.sim.addTrimesh(c.pos, c.idx, 0, true);
       if (id) this.colliders.push(id);
     }
+  }
+
+  private groups: THREE.Group[] = [];
+  /** Only the ones near the car draw. */
+  update(x: number, z: number) {
+    for (const g of this.groups) g.visible = (g.position.x - x) ** 2 + (g.position.z - z) ** 2 < 420 * 420;
   }
 
   /** Footprints in each edge's frame, for traffic to steer round. */

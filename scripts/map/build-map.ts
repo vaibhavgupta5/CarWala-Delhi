@@ -8,7 +8,8 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { type P, Projection, cleanRing, positive, signedArea, centroid, pointInPoly, dist, sub, norm, dot, at, mulberry32, add, scale } from './geo.ts';
 import { TileWorld, MAT, SURF, setSeamClip, type ClipPlane } from './mesh.ts';
-import { buildRoadNet, emitRoads, type OsmWay, type Edge, ROAD_Y, PIERS, pierStats } from './roads.ts';
+import { buildRoadNet, carriagewaysNear, emitRoads, type OsmWay, type Edge, ROAD_Y, PIERS, pierStats, parapetGaps } from './roads.ts';
+import { emitHighway } from './highway.ts';
 import { Occupancy, emitBuilding, heightFor, infill, buildingStats, type BuildingDef } from './buildings.ts';
 import { isGreen, isWater, isOpenArea, ground, emitWater, emitRailways, emitPlatform, emitWall, railStats } from './areas.ts';
 import { emitFurniture } from './furniture.ts';
@@ -18,8 +19,8 @@ import { footStats } from './roads.ts';
 import { emitGate, emitWallPoly, emitWallLine, emitJamaMasjid, emitIndiaGate, emitCanopy, emitMughalTomb } from './landmarks.ts';
 import { emitHeritage } from './landmarks-heritage.ts';
 import { markSkyline, setLandmarkRoads } from './landmarks-kit.ts';
-import { ZONES, SEAMS } from './zones.ts';
-import { PINCODES } from '../../src/world/pincodes.ts';
+import { ZONES, seamsOf } from './zones.ts';
+import { prepareAirport, emitAirport } from './airport.ts';
 
 const zoneId = process.argv[2] ?? 'starter';
 const zone = ZONES[zoneId];
@@ -32,6 +33,21 @@ interface OsmRel { type: 'relation'; id: number; members: { type: string; role: 
 const osm = JSON.parse(await readFile(`data/osm/${zone.id}.json`, 'utf8')) as { elements: (OsmWay | OsmRel | OsmNode)[] };
 
 const [south, west, north, east] = zone.bbox;
+// What lies just past each seam, from the neighbour's extract.
+const have = new Set(osm.elements.map((e) => `${e.type}/${e.id}`));
+for (const m of seamsOf(zone.id)) {
+  const box = [south - m.margin, west - m.margin, north + m.margin, east + m.margin];
+  const inBox = (g: { lat: number; lon: number } | null | undefined) => !!g && g.lat > box[0] && g.lon > box[1] && g.lat < box[2] && g.lon < box[3];
+  const other = JSON.parse(await readFile(`data/osm/${m.other}.json`, 'utf8')) as typeof osm;
+  for (const e of other.elements) {
+    const k = `${e.type}/${e.id}`;
+    if (have.has(k)) continue;
+    const near = e.type === 'node' ? inBox(e) : e.type === 'way' ? e.geometry?.some(inBox) : e.members?.some((q) => q.geometry?.some(inBox));
+    if (!near) continue;
+    have.add(k);
+    osm.elements.push(e);
+  }
+}
 const proj = new Projection(zone.origin[0], zone.origin[1], zone.scaleLat);
 const pos = new Map<number, P>();
 const ways: OsmWay[] = [];
@@ -57,6 +73,48 @@ try {
 } catch { /* optional */ }
 const ring = (w: OsmWay): P[] => w.nodes.map((id) => pos.get(id)).filter((p): p is P => !!p);
 const closed = (w: OsmWay) => w.nodes.length >= 4 && w.nodes[0] === w.nodes[w.nodes.length - 1];
+/** Distance to the nearest main road, in a corridor part (see ZoneDef.corridor); 0 elsewhere. */
+let mainRoadDist = (_p: P) => 0;
+if (zone.corridor) {
+  const MAIN = /^(motorway|trunk|primary|secondary)(_link)?$/, CELL = 200;
+  const cells = new Map<string, [P, P][]>();
+  for (const w of ways) {
+    if (!MAIN.test(w.tags.highway ?? '')) continue;
+    const pts = ring(w);
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      for (let gx = Math.floor((Math.min(a[0], b[0]) - CELL) / CELL); gx <= Math.floor((Math.max(a[0], b[0]) + CELL) / CELL); gx++)
+        for (let gz = Math.floor((Math.min(a[1], b[1]) - CELL) / CELL); gz <= Math.floor((Math.max(a[1], b[1]) + CELL) / CELL); gz++) {
+          const k = `${gx},${gz}`;
+          if (!cells.has(k)) cells.set(k, []);
+          cells.get(k)!.push([a, b]);
+        }
+    }
+  }
+  // (The streets of a neighbour carry on for a block across the line, rather than stop dead on it.)
+  const lines = seamsOf(zone.id).map((m) => {
+    const ns = m.side === 'north' || m.side === 'south', q = proj.project(ns ? m.deg : zone.origin[0], ns ? zone.origin[1] : m.deg);
+    return { k: ns ? 1 : 0, at: q[ns ? 1 : 0] };
+  });
+  mainRoadDist = (p) => {
+    let d = Infinity;
+    for (const l of lines) d = Math.min(d, Math.abs(p[l.k] - l.at));
+    for (const [a, b] of cells.get(`${Math.floor(p[0] / CELL)},${Math.floor(p[1] / CELL)}`) ?? []) {
+      const ab = sub(b, a), t = Math.max(0, Math.min(1, dot(sub(p, a), ab) / (dot(ab, ab) || 1)));
+      d = Math.min(d, dist(p, add(a, scale(ab, t))));
+    }
+    return d;
+  };
+  const far = zone.corridor.streets;
+  const keep = ways.filter((w) => {
+    const h = w.tags.highway;
+    if (!w.tags.building && (!h || MAIN.test(h))) return true;
+    const pts = ring(w);
+    return w.tags.building ? pts.length > 0 && mainRoadDist(centroid(pts)) < far : pts.some((p) => mainRoadDist(p) < far);
+  });
+  ways.length = 0;
+  for (const w of keep) ways.push(w);
+}
 
 /** Joins multipolygon member ways into closed rings. */
 function assemble(r: OsmRel, role: string): P[][] {
@@ -89,6 +147,8 @@ const c0 = proj.project(south, west), c1 = proj.project(north, east);
 const minX = Math.min(c0[0], c1[0]), maxX = Math.max(c0[0], c1[0]);
 const minZ = Math.min(c0[1], c1[1]), maxZ = Math.max(c0[1], c1[1]);
 const TILE = 256;
+// (Takes the airfield's own ways out of the street network, so before the roads are laid.)
+const airfield = zone.id === 'airport' ? prepareAirport({ elements: osm.elements, ways, pos, proj, bounds: [minX, minZ, maxX, maxZ] }) : null;
 const world = new TileWorld(TILE, minX, minZ);
 world.nx = Math.ceil((maxX - minX) / TILE);
 world.nz = Math.ceil((maxZ - minZ) / TILE);
@@ -104,30 +164,30 @@ sky.nz = world.nz;
 // Roads, ground and street furniture are cut exactly at the line; a building or landmark goes
 // whole to the zone holding its centre. The extract reaches a little past the line (fetchBox), so
 // both sides build the roads and junctions there the same way.
-const seams = SEAMS.filter((m) => m.north === zone.id || m.south === zone.id).map((m) => {
-  const other = ZONES[m.north === zone.id ? m.south : m.north];
-  if (other.scaleLat === undefined || other.scaleLat !== zone.scaleLat) throw new Error(`seam ${m.north}/${m.south}: zones must share scaleLat`);
-  // This zone's south side if it is the northern one.
-  const side = m.north === zone.id ? 'south' : 'north';
-  const at = proj.project(m.lat, zone.origin[1])[1];
-  return { other, side, at, plane: { at, keep: side === 'south' ? 1 : -1 } as ClipPlane };
+const seams = seamsOf(zone.id).map((m) => {
+  const other = ZONES[m.other];
+  if (other.scaleLat === undefined || other.scaleLat !== zone.scaleLat) throw new Error(`seam ${zone.id}/${m.other}: parts must share scaleLat`);
+  const across = m.side === 'south' || m.side === 'north';
+  const at = across ? proj.project(m.deg, zone.origin[1])[1] : proj.project(zone.origin[0], m.deg)[0];
+  // (+x is west: this part keeps the larger x of a seam on its east side.)
+  return { other, side: m.side, at, plane: { axis: across ? 2 : 0, at, keep: m.side === 'south' || m.side === 'east' ? 1 : -1 } as ClipPlane };
 });
 const planes = seams.map((m) => m.plane);
 /** Past one of this zone's seams (the neighbour's side of the line)? */
-const beyondSeam = (p: P) => planes.some((pl) => (p[1] - pl.at) * pl.keep < 0);
+const beyondSeam = (p: P) => planes.some((pl) => (p[pl.axis >> 1] - pl.at) * pl.keep < 0);
 for (const w of [world, sky]) {
   w.clip = planes;
-  w.extraRows = [seams.some((m) => m.side === 'south') ? 1 : 0, seams.some((m) => m.side === 'north') ? 1 : 0];
+  w.extraRows = (['south', 'north', 'east', 'west'] as const).map((d) => (seams.some((m) => m.side === d) ? 1 : 0)) as [number, number, number, number];
 }
 // Generated buildings keep 30 m inside the map edge, but only 3 m from a seam, so the streets
 // stay built up right to the line.
 // (The extract and bounds reach past a seam: the raster stops 1 m short of the line itself, so a
 // generated building never straddles it and overlaps the neighbour's own generated ones.)
-const edgeAt = (side: 'south' | 'north', bound: number) => {
-  const m = seams.find((s) => s.side === side);
-  return m ? (side === 'south' ? Math.max(bound + 3, m.at + 1) : Math.min(bound - 3, m.at - 1)) : side === 'south' ? bound + 30 : bound - 30;
+const edgeAt = (side: 'south' | 'north' | 'east' | 'west', bound: number) => {
+  const m = seams.find((q) => q.side === side), low = side === 'south' || side === 'east';
+  return m ? (low ? Math.max(bound + 3, m.at + 1) : Math.min(bound - 3, m.at - 1)) : low ? bound + 30 : bound - 30;
 };
-const occ = new Occupancy(minX + 30, edgeAt('south', minZ), maxX - 30, edgeAt('north', maxZ), 1.5);
+const occ = new Occupancy(edgeAt('east', minX), edgeAt('south', minZ), edgeAt('west', maxX), edgeAt('north', maxZ), 1.5);
 
 // --- Roads -----------------------------------------------------------------
 const net = buildRoadNet(ways, pos);
@@ -180,14 +240,52 @@ for (const w of ways) {
   if (pts.length >= 2) railLines.push({ name: w.tags.name ?? '', metro: true, colour: w.tags.colour ?? '', pts, y: pts.map(() => -12) });
 }
 let platforms = 0;
-for (const w of ways) if (w.tags.railway === 'platform') { emitPlatform(world, w, ring(w), occ); platforms++; }
+for (const w of ways) {
+  const t = w.tags;
+  // Only those at street level: metro platforms under the road (Rajiv Chowk) or up on a viaduct are elsewhere.
+  if (t.railway !== 'platform' || parseInt(t.layer ?? '0', 10) !== 0 || /^-/.test(t.level ?? '') || t.location === 'underground' || t.tunnel === 'yes') continue;
+  emitPlatform(world, w, ring(w), occ);
+  platforms++;
+}
 
 // --- Walls, gates, landmarks ----------------------------------------------------------
 // Shahjahanabad's gates. OSM tags most as historic=city_gate, but some (Turkman Gate) only as
 // historic=yes, so the named ones count too.
 const isGate = (t: Record<string, string>) =>
   !!t.building && (t.historic === 'city_gate' || (!!t.historic && /^(Ajmeri|Turkman|Delhi|Lahori|Kashmiri|Mori|Kabuli|Lahore) Gate$/i.test(t['name:en'] ?? t.name ?? '')));
-let walls = 0, gates = 0;
+let walls = 0, gates = 0, wallGaps = 0;
+/**
+ * The stretches of a wall between the streets and lanes that go through it (OSM draws it straight
+ * across them), opened `r` m past each kerb.
+ */
+const openRuns = (pts: P[], r: number) => {
+  const runs: P[][] = [];
+  // `corner`: the run's last point stays; otherwise the next one takes its place, so only bends are kept.
+  let run: P[] = [], corner = true;
+  const flush = () => {
+    if (run.length > 1) runs.push(run);
+    run = [];
+  };
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1], n = Math.max(1, Math.ceil(dist(a, b) / 1.5));
+    for (let k = i ? 1 : 0; k <= n; k++) {
+      const p: P = [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n];
+      let open = false;
+      carriagewaysNear(net, p, r, (e, _gap, y) => { if (y < 2.5 && e.spec.cls !== 'footway') open = true; });
+      if (open) {
+        if (run.length) wallGaps++;
+        flush();
+        continue;
+      }
+      const first = !run.length;
+      if (first || corner) run.push(p);
+      else run[run.length - 1] = p;
+      corner = first || k === n;
+    }
+  }
+  flush();
+  return runs;
+};
 for (const w of ways) {
   const t = w.tags;
   const pts = ring(w);
@@ -218,12 +316,15 @@ for (const w of ways) {
   } else if (t.barrier === 'city_wall') {
     const mid = pts[Math.floor(pts.length / 2)];
     const fortWall = inFort(mid) || dist(mid, fortC) < 700;
-    for (const w of [world, sky]) emitWallLine(w, pts, fortWall ? 4.5 : 2.5, fortWall ? 18 : 9);
-    for (let i = 0; i < pts.length - 1; i++) wallSegs.push({ a: pts[i], b: pts[i + 1], h: fortWall ? 18 : 9 });
-    for (let i = 0; i < pts.length - 1; i++) occ.markSegment(pts[i], pts[i + 1], 6);
+    // (The fort's stands whole: its roads go in at the gates.)
+    for (const run of fortWall ? [pts] : openRuns(pts, 1.6)) {
+      for (const w of [world, sky]) emitWallLine(w, run, fortWall ? 4.5 : 2.5, fortWall ? 18 : 9);
+      for (let i = 0; i < run.length - 1; i++) wallSegs.push({ a: run[i], b: run[i + 1], h: fortWall ? 18 : 9 });
+      for (let i = 0; i < run.length - 1; i++) occ.markSegment(run[i], run[i + 1], 6);
+    }
     walls++;
   } else if (t.barrier === 'wall' && !t.building) {
-    emitWall(world, pts, false, occ);
+    for (const run of openRuns(pts, 0.3)) emitWall(world, run, false, occ);
     walls++;
   }
 }
@@ -264,6 +365,9 @@ if (humayun) {
 // Khas; see landmarks-heritage.ts). Their OSM buildings are not built again as plain blocks.
 const heritage = emitHeritage({ zone: zone.id, world, sky, ways, ring, closed, net, occ, beyondSeam });
 
+const airport = airfield && emitAirport(airfield, { world, sky, net, occ });
+if (airport) console.log('  airport:', JSON.stringify(airport.stats));
+
 // --- Buildings ------------------------------------------------------------------------
 const defs: BuildingDef[] = [];
 const addOsmBuilding = (id: number, tags: Record<string, string>, poly: P[]) => {
@@ -272,7 +376,7 @@ const addOsmBuilding = (id: number, tags: Record<string, string>, poly: P[]) => 
   if (parseInt(tags.layer ?? '0', 10) < 0 && tags.location !== 'surface') return;
   if (masjidRel && id === masjidRel.id) return;
   if (humayun && id === humayun.id) return;
-  if (heritage.has(id)) return;
+  if (heritage.has(id) || airfield?.built.has(id)) return;
   const r = positive(cleanRing(poly));
   if (r.length < 3) return;
   const area = Math.abs(signedArea(r));
@@ -290,6 +394,26 @@ const addOsmBuilding = (id: number, tags: Record<string, string>, poly: P[]) => 
 };
 for (const w of ways) if (w.tags.building && closed(w)) addOsmBuilding(w.id, w.tags, ring(w));
 for (const r of rels) if (r.tags.building) for (const rg of assemble(r, 'outer')) addOsmBuilding(r.id, r.tags, rg);
+// Nothing solid may stand across a street. Metro stations on stilts are mapped as buildings over the road
+// (South Campus over the Ring Road), and some outlines lie over a street: those are left out. Lanes that
+// really run under a building (car parks, back gates: "service") keep it.
+{
+  const boxes = defs.map((d) => [Math.min(...d.poly.map((q) => q[0])), Math.min(...d.poly.map((q) => q[1])), Math.max(...d.poly.map((q) => q[0])), Math.max(...d.poly.map((q) => q[1]))]);
+  const across = new Set<number>();
+  for (const ed of net.edges) {
+    if (ed.spec.cls === 'pedestrian' || ed.spec.cls === 'footway' || ed.spec.cls === 'service') continue;
+    for (let d = 1; d < ed.len; d += 3) {
+      const { p, dir, i } = at(ed.pts, ed.cum, d), side = ed.spec.halfW * 0.7, up = ed.elev[i - 1] ?? 0;
+      const L: P = [p[0] - dir[1] * side, p[1] + dir[0] * side], R: P = [p[0] + dir[1] * side, p[1] - dir[0] * side];
+      boxes.forEach((b, k) => {
+        if (p[0] < b[0] || p[0] > b[2] || p[1] < b[1] || p[1] > b[3] || across.has(k) || up > defs[k].height) return;
+        if (pointInPoly(p, defs[k].poly) && pointInPoly(L, defs[k].poly) && pointInPoly(R, defs[k].poly)) across.add(k);
+      });
+    }
+  }
+  if (across.size) console.log(`  ${across.size} buildings left out: they stood across a street (${[...across].map((k) => defs[k].id).slice(0, 12).join(', ')})`);
+  for (const k of [...across].sort((x, y) => y - x)) defs.splice(k, 1);
+}
 const osmBuildings = defs.length;
 /** Buildings by 16 m cell, for keeping street furniture and tracks out of them. */
 const furnGrid = new Map<string, P[][]>();
@@ -306,7 +430,9 @@ const inBuilding = (p: P) => (furnGrid.get(`${Math.floor(p[0] / 16)},${Math.floo
 for (const b of defs) gridBuilding(b.poly);
 // Kachcha tracks through the parks, the golf course and the ridge (before infill keeps clear of them).
 const tracks = emitTracks(world, ways, pos, net, occ, inBuilding);
-const infilled = infill(world, net, occ, (b) => defs.push(b), zone.id === 'central');
+const infilled = infill(world, net, occ, (b) => {
+  if (!zone.corridor || mainRoadDist(centroid(b.poly)) < zone.corridor.infill) defs.push(b);
+}, zone.id === 'central' || zone.id === 'link' || !!zone.corridor);
 // A building straddling a seam is built whole by the zone holding its centre (the other side
 // still keeps generated buildings off it).
 setSeamClip(false);
@@ -317,9 +443,30 @@ const nearMonument = (p: P) => hasIndiaGate && (dist(p, igC) < 45 || dist(p, can
 const islandStats = emitIslands(world, islands, (p) => inBuilding(p) || nearMonument(p));
 const junctionDress = emitJunctions(world, net, islands, (p) => inBuilding(p) || nearMonument(p));
 const medianPlants = emitMedianPlants(world, net);
+// Expressways: crash barriers and overhead direction boards. A board names the places ahead and
+// off to each side, nearest first.
+const DESTINATIONS: [string, number, number][] = [
+  ['IGI Airport', 28.5555, 77.0868], ['Gurugram', 28.4595, 77.0266], ['Dhaula Kuan', 28.5917, 77.1615], ['Vasant Kunj', 28.5293, 77.1545],
+  ['AIIMS', 28.5672, 77.21], ['Connaught Place', 28.6315, 77.2167], ['Dwarka', 28.5921, 77.046], ['Noida', 28.5355, 77.391], ['Mahipalpur', 28.5445, 77.128],
+];
+const highway = emitHighway(world, net, (p) => inBuilding(p) || nearMonument(p), (p, dir) => {
+  const out: [string, string, number][] = [];
+  for (const [name, lat, lon] of DESTINATIONS) {
+    const v = sub(proj.project(lat, lon), p), L = Math.hypot(v[0], v[1]);
+    if (L < 900) continue;
+    const c = dot(dir, v) / L;
+    if (c < 0.25) continue;
+    // Cross > 0 is towards perp(dir), the right (as in streets.ts).
+    const side = dir[0] * v[1] - dir[1] * v[0];
+    out.push([c > 0.8 ? 'U' : side > 0 ? 'R' : 'L', `${name} ${Math.max(1, Math.round(L / 1000))} km`, L]);
+  }
+  out.sort((a, b) => a[2] - b[2]);
+  return out.slice(0, 3).sort((a, b) => 'ULR'.indexOf(a[0]) - 'ULR'.indexOf(b[0])).map(([k, n]) => [k, n]);
+});
 const greenRings = areaPolys.filter((a) => isGreen(a.tags) || a.tags.historic === 'castle').flatMap((a) => a.rings.map((r) => positive(r)));
 // New Delhi's cables run underground.
 const furniture = emitFurniture(world, net, occ, greenRings, zone.id !== 'central');
+airport?.clear();
 
 // --- Map edge --------------------------------------------------------------------------
 // No invisible wall here: the game builds a visible city wall just outside the bounds, with its
@@ -518,6 +665,29 @@ const ZONE_SPAWNS: Record<string, [string, RegExp, number, number, Kind][]> = {
     ['IIT Gate', /Outer Ring|Aurobindo|.+/i, 28.5468, 77.1935, 'place'],
     ['Outer Ring Road', /Outer Ring/i, 28.5495, 77.2005, 'road'],
   ],
+  link: [
+    ['AIIMS Flyover', /Mahatma Gandhi Marg|Aurobindo/i, 28.5689, 77.2078, 'road'],
+    ['Dilli Haat', /Aurobindo|.+/i, 28.5733, 77.2075, 'place'],
+    ['South Extension', /Mahatma Gandhi Marg|South Ex/i, 28.5685, 77.2195, 'road'],
+    ['Lajpat Nagar', /Mahatma Gandhi Marg|Lala Lajpat/i, 28.569, 77.2405, 'road'],
+    ['Defence Colony', /Defence Colony|Bhishma|.+/i, 28.5735, 77.2325, 'road'],
+    ['Barapullah Flyover', /Baba Banda Singh Bahadur Setu|Barapullah/i, 28.5805, 77.235, 'road'],
+    ['Sarojini Nagar Market', /.+/i, 28.5775, 77.1965, 'road'],
+  ],
+  highway: [
+    ['Dhaula Kuan', /Mahatma Gandhi Marg|NH48|Sardar Patel|Ring Road/i, 28.5917, 77.1615, 'road'],
+    ['NH-48 Expressway', /Delhi-Gurugram Expressway|NH48/i, 28.572, 77.139, 'road'],
+    ['Mahipalpur', /Mahipalpur|Delhi-Gurugram|Abdul Gaffar/i, 28.549, 77.129, 'road'],
+    ['Shanti Path', /Shanti Path/i, 28.592, 77.182, 'road'],
+    ['Moti Bagh', /Mahatma Gandhi Marg/i, 28.5795, 77.173, 'road'],
+    ['Munirka Flyover', /Munirka|Rao Tula Ram/i, 28.5575, 77.17, 'road'],
+    ['Vasant Kunj Malls', /Nelson Mandela/i, 28.5415, 77.156, 'road'],
+  ],
+  airport: [
+    ['Terminal 3', /^$/, 28.55559, 77.08547, 'road'],
+    ['Terminal 1', /.+/i, 28.5607, 77.1205, 'road'],
+    ['Aerocity', /.+/i, 28.5488, 77.1213, 'road'],
+  ],
 };
 /**
  * Faces a place with a clear view: from its own roads first, then any road, closer first
@@ -652,23 +822,13 @@ for (const [name, re, from] of EXTRA_SPOTS[zone.id] ?? []) {
   spawns.push({ name, ...sp });
   spotPlaces.push({ name, p });
 }
-
-// PIN codes: at the median of the features OSM tags with that postcode (else the area's
-// post office), started on the nearest road.
-const pins: { pin: string; area: string; x: number; y: number; z: number; yaw: number }[] = [];
-for (const pc of PINCODES.filter((q) => q.zone === zone.id)) {
-  const pts: P[] = [];
-  const tagged2 = (t: Record<string, string>) => (t['addr:postcode'] ?? '').replace(/\D/g, '') === pc.pin;
-  for (const w of ways) if (tagged2(w.tags)) { const r = ring(w); if (r.length) pts.push(centroid(r)); }
-  for (const nd of tagged) if (nd.tags && tagged2(nd.tags)) pts.push(proj.project(nd.lat, nd.lon));
-  const inMap2 = (p: P) => p[0] > minX + 60 && p[0] < maxX - 60 && p[1] > minZ + 60 && p[1] < maxZ - 60;
-  const ok = pts.filter(inMap2);
-  const med = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1];
-  let p: P = ok.length ? [med(ok.map((q) => q[0])), med(ok.map((q) => q[1]))] : proj.project(pc.lat, pc.lon);
-  if (!inMap2(p)) p = [Math.max(minX + 80, Math.min(maxX - 80, p[0])), Math.max(minZ + 80, Math.min(maxZ - 80, p[1]))];
-  const sp = spawnOn(/.+/, p, p);
-  if (sp) pins.push({ pin: pc.pin, area: pc.area, ...sp });
+// The airport's longest runway, on its start box, looking down it.
+if (airport) {
+  const r = airport.data.speedRun, back = 25;
+  spawns.push({ name: 'Runway Speed Run', x: +(r.x - Math.sin(r.yaw) * back).toFixed(2), y: 1.23, z: +(r.z - Math.cos(r.yaw) * back).toFixed(2), yaw: r.yaw });
+  spotPlaces.push({ name: 'Runway Speed Run', p: [r.x, r.z] });
 }
+
 
 // Neighbourhoods (scripts/map/fetch-areas.ts), for the area name shown on entering one. A name
 // not in Latin script with no English name is left out; suburbs that hold neighbourhoods (Old Delhi)
@@ -703,27 +863,14 @@ const manifest = {
   origin: [minX, minZ], bounds: [minX, minZ, maxX, maxZ], lat0: proj.lat0, lon0: proj.lon0,
   groundSurface: SURF.broken,
   attribution: '© OpenStreetMap contributors (ODbL)',
-  spawns: spawns.map(({ view: _v, ...sp }) => sp), tiles, skyline, pins, areas,
+  spawns: spawns.map(({ view: _v, ...sp }) => sp), tiles, skyline, areas,
   // Direction boards before the main junctions: posts and backs are in the tiles, the faces are
   // painted at runtime (src/world/delhi/DelhiWorld.ts). Only this map's side of a seam.
-  signs: junctionDress.signs.filter((g) => !beyondSeam([g.x, g.z])),
-  // Drive-across borders: where the neighbour's map joins this one. Its coordinates + offset are
-  // this map's (the two share a scale, so that is exact); bounds are its bounds in this map's frame.
-  links: seams.map((m) => {
-    const o = proj.project(m.other.origin[0], m.other.origin[1]);
-    const [os, ow, on, oe] = m.other.bbox;
-    const a = proj.project(os, ow), b = proj.project(on, oe);
-    const ob = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
-    return {
-      zone: m.other.id, side: m.side, at: +m.at.toFixed(3),
-      span: [+Math.max(minX, ob[0]).toFixed(2), +Math.min(maxX, ob[2]).toFixed(2)],
-      offset: [+o[0].toFixed(4), +o[1].toFixed(4)],
-      bounds: ob.map((v) => +v.toFixed(2)),
-    };
-  }),
+  signs: [...junctionDress.signs, ...highway.signs].filter((g) => !beyondSeam([g.x, g.z])),
 };
 await writeFile(`${outDir}/manifest.json`, JSON.stringify(manifest));
 await writeFile(`${outDir}/world.json`, JSON.stringify(worldData()));
+if (airport) await writeFile(`${outDir}/airport.json`, JSON.stringify(airport.data));
 await writeFile(`${outDir}/debug.svg`, debugSvg());
 // The piers placed, for scripts/map/check-structures.ts (not shipped with the game).
 await mkdir('data/debug', { recursive: true });
@@ -737,10 +884,11 @@ const bytes = tiles.reduce((s, t) => s + t.bytes, 0);
 const tris = tiles.reduce((s, t) => s + t.tris, 0);
 const biggest = tiles.reduce((m, t) => (t.bytes > m.bytes ? t : m), tiles[0]);
 console.log(`${zone.name}: ${net.edges.length} road edges, ${net.junctions.length} junctions, ${osmBuildings} OSM + ${infilled} generated buildings`);
-console.log(`  ${greens} green, ${waters} water, ${rails} rail ways, ${platforms} platforms, ${walls} walls, ${gates} gates, masjid ${masjidRel ? 'yes' : 'no'}`);
+console.log(`  ${greens} green, ${waters} water, ${rails} rail ways, ${platforms} platforms, ${walls} walls (opened for a street in ${wallGaps} places), ${Math.round(parapetGaps.m)} m of deck wall left out at joins, ${gates} gates, masjid ${masjidRel ? 'yes' : 'no'}`);
 console.log(`  ${tiles.length} tiles, ${(bytes / 1048576).toFixed(1)} MB, ${(tris / 1e6).toFixed(2)} M tris; biggest ${biggest.file} ${(biggest.bytes / 1048576).toFixed(2)} MB / ${biggest.tris} tris`);
 console.log(`  furniture: ${JSON.stringify(furniture)}`);
 console.log(`  streets: islands ${JSON.stringify(islandStats)}, junctions ${JSON.stringify(junctionDress.stats)}, median plants ${medianPlants}, bollards ${footStats.bollards}`);
+console.log(`  highway: ${JSON.stringify(highway.stats)}`);
 console.log(`  tracks: ${JSON.stringify(tracks)}`);
 console.log(`  piers: ${PIERS.length} (flyover piers moved off lanes ${pierStats.moved}, portal frames ${pierStats.frames}, dropped ${pierStats.dropped}); rail: ${JSON.stringify(railStats)}`);
 console.log(`  spawns: ${spawns.map((s) => s.name).join(', ')}`);
@@ -794,7 +942,7 @@ function seamPieces(pts: P[], y: number[]) {
       // Where the segment meets the line it crosses.
       let f = 1;
       for (const pl of planes) {
-        const da = (a[1] - pl.at) * pl.keep, db = (b[1] - pl.at) * pl.keep;
+        const k = pl.axis >> 1, da = (a[k] - pl.at) * pl.keep, db = (b[k] - pl.at) * pl.keep;
         if ((da < 0) !== (db < 0)) f = Math.min(f, da / (da - db));
       }
       const c: P = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], cy = y[i - 1] + (y[i] - y[i - 1]) * f;
@@ -843,8 +991,8 @@ function worldData() {
   })));
   const areas = areaPolys.flatMap((a) => {
     const kind = isWater(a.tags) ? 'water' : isGreen(a.tags) || a.tags.historic === 'castle' ? 'green' : null;
-    return kind ? a.rings.filter((rg) => !rg.every(beyondSeam)).map((rg) => ({ k: kind, pts: rg.flatMap((p) => [Math.round(p[0]), Math.round(p[1])]) })) : [];
-  });
+    return kind ? a.rings.filter((rg) => !rg.every(beyondSeam)).map((rg) => ({ k: kind as string, pts: rg.flatMap((p) => [Math.round(p[0]), Math.round(p[1])]) })) : [];
+  }).concat(airport?.paved ?? []);
   const counts: number[] = [], coords: number[] = [], heights: number[] = [];
   for (const b of defs) {
     if (beyondSeam(centroid(b.poly))) continue;
@@ -977,6 +1125,6 @@ function worldData() {
   }
   return {
     version: 1, bounds: [minX, minZ, maxX, maxZ], nodes, edges, areas, places, rails, stations,
-    buildings: { count: defs.length, counts: b64(new Uint8Array(counts)), heights: b64(new Uint8Array(heights)), coords: b64(new Int16Array(coords)) },
+    buildings: { count: counts.length, counts: b64(new Uint8Array(counts)), heights: b64(new Uint8Array(heights)), coords: b64(new Int16Array(coords)) },
   };
 }

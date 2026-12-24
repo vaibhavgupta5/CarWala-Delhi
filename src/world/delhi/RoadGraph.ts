@@ -17,6 +17,8 @@ export interface RawEdge {
   sl: number;
   sr: number;
   p: number;
+  /** Past the city wall (see Edge.out). */
+  x?: number;
 }
 
 export interface RawRail {
@@ -38,7 +40,8 @@ export interface WorldJson {
   rails?: RawRail[];
   /** Stations (m = metro, e = entrance). */
   stations?: { n: string; x: number; z: number; m: number; e: number }[];
-  buildings: { count: number; counts: string; heights: string; coords: string };
+  /** Footprints; `wide`: 32-bit coordinates (the whole city) instead of 16-bit (one part). */
+  buildings: { count: number; wide?: number; counts: string; heights: string; coords: string };
 }
 
 export interface Edge {
@@ -63,6 +66,8 @@ export interface Edge {
   swR: number;
   /** Pedestrianised street (sandstone): no motor traffic. */
   pedestrian: boolean;
+  /** Runs past the city wall: 1 in part, 2 altogether. Traffic drives off there; the player can't follow. */
+  out: number;
 }
 
 export interface Sample {
@@ -97,7 +102,7 @@ export class RoadGraph {
   readonly buildingCounts: Uint8Array;
   readonly buildingHeights: Uint8Array;
   /** Quarter-metre x, z pairs. */
-  readonly buildingCoords: Int16Array;
+  readonly buildingCoords: Int16Array | Int32Array;
   /**
    * Road ends at a seam (where the next map carries the road on): traffic drives off there
    * rather than turning round (see markSeams).
@@ -105,8 +110,8 @@ export class RoadGraph {
   readonly seamNodes = new Set<number>();
   private grid = new Map<number, number[]>();
   /** Building polygons bucketed by 20 m cell (built on first clearance query). */
-  private bgrid: Map<number, number[]> | null = null;
-  private bpolys: Float32Array[] = [];
+  /** Which buildings touch each 20 m square: a flat table over the built-up area (`at[k]`..`at[k + 1]` in `ids`), and where each one's corners start. */
+  private bgrid: { x0: number; z0: number; w: number; h: number; at: Int32Array; ids: Int32Array; from: Int32Array } | null = null;
   /** Per edge: free space (m) left and right of the centre line every CLEAR_STEP metres, a→b frame. */
   private clear = new Map<number, { l: Float32Array; r: Float32Array }>();
   /** The same out across the footpaths, for pedestrians. */
@@ -134,14 +139,14 @@ export class RoadGraph {
       this.adj[e.b].push(id);
       const edge: Edge = {
         id, a: e.a, b: e.b, xs, zs, ys, cum, len: cum[n - 1], halfW: e.w, lanes: e.l, oneway: !!e.o, rank: e.r,
-        cls: e.c, name: e.n, swL: e.sl, swR: e.sr, pedestrian: !!e.p,
+        cls: e.c, name: e.n, swL: e.sl, swR: e.sr, pedestrian: !!e.p, out: e.x ?? 0,
       };
       for (let i = 0; i < n - 1; i++) this.addToGrid(id, xs[i], zs[i], xs[i + 1], zs[i + 1]);
       return edge;
     });
     this.buildingCounts = b64(w.buildings.counts, Uint8Array);
     this.buildingHeights = b64(w.buildings.heights, Uint8Array);
-    this.buildingCoords = b64(w.buildings.coords, Int16Array);
+    this.buildingCoords = w.buildings.wide ? b64(w.buildings.coords, Int32Array) : b64(w.buildings.coords, Int16Array);
   }
 
   /**
@@ -157,50 +162,64 @@ export class RoadGraph {
   }
 
   private buildBuildingGrid() {
-    const g = new Map<number, number[]>();
-    let o = 0;
-    for (let i = 0; i < this.buildingCounts.length; i++) {
+    const N = this.buildingCounts.length, C = this.buildingCoords, Q = 80; // (20 m in quarter-metres)
+    const box = new Int32Array(N * 4), from = new Int32Array(N + 1);
+    let x0 = 0, z0 = 0, x1 = 0, z1 = 0;
+    for (let i = 0, o = 0; i < N; i++) {
       const n = this.buildingCounts[i];
-      const p = new Float32Array(n * 2);
-      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      let ax = Infinity, bx = -Infinity, az = Infinity, bz = -Infinity;
       for (let k = 0; k < n; k++) {
-        const x = this.buildingCoords[o++] / 4, z = this.buildingCoords[o++] / 4;
-        p[k * 2] = x;
-        p[k * 2 + 1] = z;
-        x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+        const x = C[o++], z = C[o++];
+        if (x < ax) ax = x;
+        if (x > bx) bx = x;
+        if (z < az) az = z;
+        if (z > bz) bz = z;
       }
-      this.bpolys.push(p);
-      for (let cx = Math.floor(x0 / 20); cx <= Math.floor(x1 / 20); cx++)
-        for (let cz = Math.floor(z0 / 20); cz <= Math.floor(z1 / 20); cz++) {
-          const k = this.key(cx, cz);
-          let l = g.get(k);
-          if (!l) g.set(k, (l = []));
-          l.push(i);
-        }
+      from[i + 1] = o;
+      box.set([Math.floor(ax / Q), Math.floor(az / Q), Math.floor(bx / Q), Math.floor(bz / Q)], i * 4);
+      if (!i || box[i * 4] < x0) x0 = box[i * 4];
+      if (!i || box[i * 4 + 1] < z0) z0 = box[i * 4 + 1];
+      if (!i || box[i * 4 + 2] > x1) x1 = box[i * 4 + 2];
+      if (!i || box[i * 4 + 3] > z1) z1 = box[i * 4 + 3];
     }
-    this.bgrid = g;
+    const w = x1 - x0 + 1, h = z1 - z0 + 1, at = new Int32Array(w * h + 1);
+    // Counted first, then filed.
+    const each = (f: (k: number, i: number) => void) => {
+      for (let i = 0; i < N; i++)
+        for (let cz = box[i * 4 + 1]; cz <= box[i * 4 + 3]; cz++)
+          for (let cx = box[i * 4]; cx <= box[i * 4 + 2]; cx++) f((cz - z0) * w + cx - x0, i);
+    };
+    each((k) => at[k + 1]++);
+    for (let k = 0; k < w * h; k++) at[k + 1] += at[k];
+    const ids = new Int32Array(at[w * h]), next = at.slice(0, w * h);
+    each((k, i) => (ids[next[k]++] = i));
+    this.bgrid = { x0, z0, w, h, at, ids, from };
   }
 
   /** Buildings touching the 3×3 block of 20 m cells round a point: how built-up the street is. */
   builtUp(x: number, z: number) {
     if (!this.bgrid) this.buildBuildingGrid();
-    const cx = Math.floor(x / 20), cz = Math.floor(z / 20);
+    const g = this.bgrid!, cx = Math.floor(x / 20) - g.x0, cz = Math.floor(z / 20) - g.z0;
     let n = 0;
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) n += this.bgrid!.get(this.key(cx + i, cz + j))?.length ?? 0;
+    for (let i = cx - 1; i <= cx + 1; i++)
+      for (let j = cz - 1; j <= cz + 1; j++) if (i >= 0 && j >= 0 && i < g.w && j < g.h) n += g.at[j * g.w + i + 1] - g.at[j * g.w + i];
     return n;
   }
 
   /** Whether (x, z) is inside a building footprint. */
   inBuilding(x: number, z: number) {
     if (!this.bgrid) this.buildBuildingGrid();
-    const list = this.bgrid!.get(this.key(Math.floor(x / 20), Math.floor(z / 20)));
-    if (!list) return false;
-    for (const i of list) {
-      const p = this.bpolys[i], n = p.length / 2;
+    const g = this.bgrid!, C = this.buildingCoords, cx = Math.floor(x / 20) - g.x0, cz = Math.floor(z / 20) - g.z0;
+    if (cx < 0 || cz < 0 || cx >= g.w || cz >= g.h) return false;
+    x *= 4;
+    z *= 4;
+    const k = cz * g.w + cx;
+    for (let q = g.at[k]; q < g.at[k + 1]; q++) {
+      const o = g.from[g.ids[q]], e = g.from[g.ids[q] + 1];
       let c = false;
-      for (let a = 0, b = n - 1; a < n; b = a++) {
-        const za = p[a * 2 + 1], zb = p[b * 2 + 1];
-        if (za > z !== zb > z && x < ((p[b * 2] - p[a * 2]) * (z - za)) / (zb - za) + p[a * 2]) c = !c;
+      for (let a = o, b = e - 2; a < e; b = a, a += 2) {
+        const za = C[a + 1], zb = C[b + 1];
+        if (za > z !== zb > z && x < ((C[b] - C[a]) * (z - za)) / (zb - za) + C[a]) c = !c;
       }
       if (c) return true;
     }
@@ -304,7 +323,7 @@ export class RoadGraph {
           if (seen.has(id)) continue;
           seen.add(id);
           const e = this.edges[id];
-          if (filter && !filter(e)) continue;
+          if (e.out === 2 || (filter && !filter(e))) continue;
           for (let i = 0; i < e.xs.length - 1; i++) {
             const ax = e.xs[i], az = e.zs[i], bx = e.xs[i + 1], bz = e.zs[i + 1];
             const vx = bx - ax, vz = bz - az;
@@ -355,60 +374,72 @@ export class RoadGraph {
     return !e.oneway || e.a === from;
   }
 
+  /** Scratch space for route, kept from one search to the next. */
+  private search: { g: Float32Array; prev: Int32Array; prevEdge: Int32Array; done: Uint8Array } | null = null;
+
   /**
    * A* over the graph from a point to a point (both snapped to the nearest
-   * drivable road). Returns the route as a polyline of x, z pairs.
+   * drivable road). Returns the route as a polyline of x, z pairs. `wrongWay`: goes against a
+   * one-way street where that saves a very long way round, or is the only way (the GPS).
    */
-  route(fx: number, fz: number, tx: number, tz: number): number[] | null {
+  route(fx: number, fz: number, tx: number, tz: number, wrongWay = false): number[] | null {
     const okCar = (e: Edge) => !e.pedestrian;
-    const s = this.nearest(fx, fz, 120, okCar), t = this.nearest(tx, tz, 200, okCar);
+    // (Far out on a lawn or a runway, look wider only when nothing is close: a wide search costs more.)
+    const by = (x: number, z: number) => this.nearest(x, z, 120, okCar) ?? this.nearest(x, z, 500, okCar);
+    const s = by(fx, fz), t = by(tx, tz);
     if (!s || !t) return null;
     if (s.edge === t.edge) return this.slicePts(s.edge, s.s, t.s);
     // Start from both ends of the start edge (respecting one-ways).
     const N = this.nodes.length / 3;
-    const g = new Float32Array(N).fill(Infinity);
-    const prev = new Int32Array(N).fill(-1);
-    const prevEdge = new Int32Array(N).fill(-1);
+    const { g, prev, prevEdge, done } = (this.search ??= { g: new Float32Array(N), prev: new Int32Array(N), prevEdge: new Int32Array(N), done: new Uint8Array(N) });
+    g.fill(Infinity);
+    prev.fill(-1);
+    prevEdge.fill(-1);
+    done.fill(0);
+    /** Extra metres it counts for to go `len` against a one-way. */
+    const against = (len: number) => (wrongWay ? len * 5 + 250 : Infinity);
     const [gx, gz] = [t.edge.xs[0], t.edge.zs[0]];
     const h = (n: number) => Math.hypot(this.nodes[n * 3] - gx, this.nodes[n * 3 + 1] - gz);
-    const open: [number, number][] = [];
+    // A binary heap: costs and nodes side by side.
+    const cost: number[] = [], open: number[] = [];
     const push = (n: number, f: number) => {
-      open.push([f, n]);
-      let i = open.length - 1;
+      let i = open.length;
       while (i > 0) {
         const p = (i - 1) >> 1;
-        if (open[p][0] <= open[i][0]) break;
-        [open[p], open[i]] = [open[i], open[p]];
+        if (cost[p] <= f) break;
+        cost[i] = cost[p];
+        open[i] = open[p];
         i = p;
       }
+      cost[i] = f;
+      open[i] = n;
     };
     const pop = () => {
-      const top = open[0];
-      const last = open.pop()!;
-      if (open.length) {
-        open[0] = last;
+      const top = open[0], f = cost.pop()!, n = open.pop()!, len = open.length;
+      if (len) {
         let i = 0;
         for (;;) {
-          const l = i * 2 + 1, r = l + 1;
-          let m = i;
-          if (l < open.length && open[l][0] < open[m][0]) m = l;
-          if (r < open.length && open[r][0] < open[m][0]) m = r;
-          if (m === i) break;
-          [open[m], open[i]] = [open[i], open[m]];
+          let m = i * 2 + 1;
+          if (m >= len) break;
+          if (m + 1 < len && cost[m + 1] < cost[m]) m++;
+          if (cost[m] >= f) break;
+          cost[i] = cost[m];
+          open[i] = open[m];
           i = m;
         }
+        cost[i] = f;
+        open[i] = n;
       }
-      return top[1];
+      return top;
     };
     const se = s.edge;
-    if (!se.oneway) {
-      g[se.a] = s.s;
-      push(se.a, s.s + h(se.a));
+    if (!se.oneway || wrongWay) {
+      g[se.a] = s.s + (se.oneway ? against(s.s) : 0);
+      push(se.a, g[se.a] + h(se.a));
     }
     g[se.b] = Math.min(g[se.b], se.len - s.s);
     push(se.b, g[se.b] + h(se.b));
     const goalA = t.edge.a, goalB = t.edge.b;
-    const done = new Uint8Array(N);
     while (open.length) {
       const n = pop();
       if (done[n]) continue;
@@ -416,12 +447,14 @@ export class RoadGraph {
       if (n === goalA || n === goalB) break;
       for (const id of this.adj[n]) {
         const e = this.edges[id];
-        if (e === se || !this.drivable(e, n)) continue;
+        if (e === se || e.pedestrian || e.out || e.cls === 'footway') continue;
+        const back = e.oneway && e.a !== n;
+        if (back && !wrongWay) continue;
         const m = this.other(e, n);
         // Prefer bigger roads a little, like a sensible driver.
-        const cost = e.len * (e.rank >= 3 ? 0.85 : e.rank <= 0 ? 1.4 : 1);
-        if (g[n] + cost < g[m]) {
-          g[m] = g[n] + cost;
+        const c = e.len * (e.rank >= 5 ? 0.75 : e.rank >= 3 ? 0.85 : e.rank <= 0 ? 1.4 : 1) + (back ? against(e.len) : 0);
+        if (!done[m] && g[n] + c < g[m]) {
+          g[m] = g[n] + c;
           prev[m] = n;
           prevEdge[m] = id;
           push(m, g[m] + h(m));
@@ -430,7 +463,7 @@ export class RoadGraph {
     }
     // Pick the goal end that was reached more cheaply (including the last partial edge).
     const te = t.edge;
-    const viaA = g[goalA] + t.s, viaB = te.oneway ? Infinity : g[goalB] + (te.len - t.s);
+    const viaA = g[goalA] + t.s, viaB = g[goalB] + (te.len - t.s) + (te.oneway ? against(te.len - t.s) : 0);
     const end = viaA <= viaB ? goalA : goalB;
     if (!isFinite(g[end])) return null;
     const chain: number[] = [];

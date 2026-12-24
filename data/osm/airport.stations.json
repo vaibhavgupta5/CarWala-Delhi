@@ -1,0 +1,463 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API via overpass-rust v.0.3.6",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-24T17:18:47Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 6539894862,
+  "lat": 28.5519218,
+  "lon": 77.0585605,
+  "tags": {
+    "name": "Dwarka Sector 21",
+    "name:fa": "دوارکا، بخش ۲۱",
+    "name:hi": "द्वारका सेक्टर 21",
+    "network": "Delhi Metro",
+    "network:wikidata": "Q271195",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "operator:wikidata": "Q1029339",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "DSTO",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q5317950",
+    "wikipedia": "en:Dwarka Sector 21 metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 6539894861,
+  "lat": 28.5656109,
+  "lon": 77.0670366,
+  "tags": {
+    "name": "Dwarka Sector 8",
+    "name:fa": "دوارکا، بخش ۸",
+    "name:hi": "द्वारका सेक्टर 8",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "DSET",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q5317949",
+    "wikipedia": "en:Dwarka Sector 8 metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 9942419069,
+  "lat": 28.5659715,
+  "lon": 77.0671680,
+  "tags": {
+    "name": "Gate No. 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9942419070,
+  "lat": 28.5659885,
+  "lon": 77.0668925,
+  "tags": {
+    "name": "Gate No. 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6539894860,
+  "lat": 28.5742720,
+  "lon": 77.0653316,
+  "tags": {
+    "name": "Dwarka Sector 9",
+    "name:fa": "دوارکا، بخش ۹",
+    "name:hi": "द्वारका सेक्टर 9",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "DSN",
+    "station": "subway",
+    "subway": "yes",
+    "wheelchair": "limited",
+    "wikidata": "Q5317951",
+    "wikipedia": "en:Dwarka Sector 9 metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 9942419067,
+  "lat": 28.5746448,
+  "lon": 77.0651915,
+  "tags": {
+    "name": "Gate No. 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9942419068,
+  "lat": 28.5745230,
+  "lon": 77.0649651,
+  "tags": {
+    "name": "Gate No. 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9942419065,
+  "lat": 28.5813825,
+  "lon": 77.0572123,
+  "tags": {
+    "name": "Gate No. 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9942419066,
+  "lat": 28.5812033,
+  "lon": 77.0570538,
+  "tags": {
+    "name": "Gate No. 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6539894859,
+  "lat": 28.5810577,
+  "lon": 77.0574996,
+  "tags": {
+    "name": "Dwarka Sector 10",
+    "name:fa": "دوارکا، بخش ۱۰",
+    "name:hi": "द्वारका सेक्टर 10",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "DST",
+    "station": "subway",
+    "subway": "yes",
+    "wheelchair": "limited",
+    "wikidata": "Q5317944",
+    "wikipedia": "en:Dwarka Sector 10 metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 3736001861,
+  "lat": 28.5603258,
+  "lon": 77.0715537,
+  "tags": {
+    "alt_name:hi": "शाहबाद मोहम्मद पुर",
+    "internet_access": "no",
+    "name": "Shahbad Muhammadpur",
+    "name:hi": "शाहबाद मोहम्मदपुर",
+    "name:ur": "شاہ آباد محمد پور",
+    "network": "IR",
+    "operator": "NR",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "SMDP",
+    "train": "yes",
+    "wikidata": "Q55643367"
+  }
+},
+{
+  "type": "node",
+  "id": 927873494,
+  "lat": 28.5564626,
+  "lon": 77.0866995,
+  "tags": {
+    "name": "IGI Airport",
+    "name:en": "IGI Airport",
+    "name:fa": "فرودگاه بین‌المللی ایندیرا گاندی",
+    "name:hi": "आई.जी.आई एयरपोर्ट",
+    "network": "Delhi Metro",
+    "network:wikidata": "Q271195",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "operator:wikidata": "Q1029339",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "APOT",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q4698881",
+    "wikipedia": "en:IGI Airport metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 14105787629,
+  "lat": 28.5562000,
+  "lon": 77.0866301,
+  "tags": {
+    "railway": "subway_entrance"
+  }
+},
+{
+  "type": "node",
+  "id": 554257763,
+  "lat": 28.5487786,
+  "lon": 77.1207949,
+  "tags": {
+    "name": "Delhi Aerocity",
+    "name:fa": "شهر هوایی دهلی",
+    "name:hi": "दिल्ली एरोसिटी",
+    "network": "Delhi Metro",
+    "network:wikidata": "Q271195",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "operator:wikidata": "Q1029339",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "DACY",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q5253729",
+    "wikipedia": "en:Delhi Aerocity metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 9952687887,
+  "lat": 28.5638154,
+  "lon": 77.1226672,
+  "tags": {
+    "name": "Gate No. 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 12236483126,
+  "lat": 28.5637784,
+  "lon": 77.1210743,
+  "tags": {
+    "level": "-1",
+    "name": "Domestic Airport Departure",
+    "name:en": "Domestic Airport Departure",
+    "name:hi": "डोमेस्टिक एयरपोर्ट प्रस्थान",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/10/09)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "4",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 2833058753,
+  "lat": 28.5648350,
+  "lon": 77.1226566,
+  "tags": {
+    "name": "Terminal 1 IGI Airport",
+    "name:fa": "ترمینال ۱ فرودگاه بین‌المللی ایندیرا گاندی",
+    "name:hi": "टर्मिनल 1 आईजीआई एयरपोर्ट",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "IGDA",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q28172567",
+    "wikipedia": "en:Terminal 1-IGI Airport metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 9952687885,
+  "lat": 28.5662217,
+  "lon": 77.1227208,
+  "tags": {
+    "name": "Gate No. 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9952687886,
+  "lat": 28.5650833,
+  "lon": 77.1218854,
+  "tags": {
+    "name": "Gate No. 3",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 12236483138,
+  "lat": 28.5652417,
+  "lon": 77.1206676,
+  "tags": {
+    "level": "-1",
+    "name": "Domestic Airport Arrival",
+    "name:en": "Domestic Airport Arrival",
+    "name:hi": "डोमेस्टिक एयरपोर्ट आगमन",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/10/09)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "5",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11826592219,
+  "lat": 28.5768764,
+  "lon": 77.1115641,
+  "tags": {
+    "capacity:persons": "10",
+    "highway": "elevator",
+    "level": "0;1;2",
+    "name": "Sadar Bazar Cantonment Metro Station Lift Number 3",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "wheelchair": "designated"
+  }
+},
+{
+  "type": "node",
+  "id": 11826592223,
+  "lat": 28.5768044,
+  "lon": 77.1119304,
+  "tags": {
+    "name": "Sadar Bazar Cantonment Metro Station Gate Number 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "wheelchair": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 12818483441,
+  "lat": 28.5768392,
+  "lon": 77.1117768,
+  "tags": {
+    "name": "Sadar Bazar Cantonment Metro Station Gate Number 1A",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1A",
+    "wheelchair": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 2832938307,
+  "lat": 28.5771145,
+  "lon": 77.1111279,
+  "tags": {
+    "name": "Sadar Bazar Cantonment",
+    "name:fa": "اردوگاه صدر بازار",
+    "name:hi": "सदर बाज़ार छावनी",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "SABR",
+    "station": "subway",
+    "subway": "yes",
+    "wheelchair": "no",
+    "wikipedia": "en:Sadar Bazar Cantonment metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 12818483458,
+  "lat": 28.5770475,
+  "lon": 77.1117395,
+  "tags": {
+    "name": "Sadar Bazar Cantonment Metro Station Gate Number 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "wheelchair": "no"
+  }
+}
+
+  ]
+}

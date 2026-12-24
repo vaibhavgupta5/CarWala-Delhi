@@ -13,6 +13,7 @@ export interface OsmWay {
 
 /** Per class: lanes per direction (two-way), lane width, default footpath width, rank. */
 const CLASSES: Record<string, { lanes: number; lw: number; sw: number; rank: number }> = {
+  motorway: { lanes: 4, lw: 3.6, sw: 0, rank: 5 },
   trunk: { lanes: 2, lw: 3.5, sw: 3, rank: 5 },
   primary: { lanes: 2, lw: 3.5, sw: 3, rank: 4 },
   secondary: { lanes: 1, lw: 3.5, sw: 2.5, rank: 3 },
@@ -22,6 +23,7 @@ const CLASSES: Record<string, { lanes: number; lw: number; sw: number; rank: num
   living_street: { lanes: 1, lw: 2.5, sw: 0, rank: 0 },
   service: { lanes: 1, lw: 2.5, sw: 0, rank: 0 },
   pedestrian: { lanes: 1, lw: 3.0, sw: 0, rank: 0 },
+  motorway_link: { lanes: 2, lw: 3.6, sw: 0, rank: 2 },
   trunk_link: { lanes: 1, lw: 3.8, sw: 0, rank: 2 },
   primary_link: { lanes: 1, lw: 3.8, sw: 0, rank: 2 },
   secondary_link: { lanes: 1, lw: 3.8, sw: 0, rank: 2 },
@@ -192,6 +194,18 @@ export function bridgeElevations(
     }
   }
   for (const [n, d] of distTo) elev.set(n, Math.min(target.get(n)!, d * RAMP_GRADE));
+  // Where a lower deck runs into a higher one, climb to it at the same grade, not in one step.
+  // (Never above what the ramp from the ground allows: that falls off at the same grade.)
+  const queue = [...elev.keys()];
+  while (queue.length) {
+    const n = queue.pop()!, y = elev.get(n)!;
+    for (const e of adj.get(n)!) {
+      const least = y - e.d * RAMP_GRADE;
+      if (least <= (elev.get(e.to) ?? Infinity) + 0.01) continue;
+      elev.set(e.to, least);
+      queue.push(e.to);
+    }
+  }
   return elev;
 }
 
@@ -481,7 +495,7 @@ export function emitRoads(world: TileWorld, net: RoadNet & { junctionPolys?: Map
         const mat = s.sandstone ? MAT.sandstonePave : MAT.asphalt;
         const us = s.sandstone ? 1 / 3 : 1 / 8;
         world.strip(t, L, R, cum.map((v) => [0, v * us]), cum.map((v) => [s.halfW * 2 * us, v * us]), { mat, collide: SURF.asphalt });
-        if (elevated) emitDeckUnderside(world, t, L, R, part.vals, e.spec.halfW);
+        if (elevated) emitDeckUnderside(world, t, L, R, part.vals, net, e);
       }
       if (!s.sandstone) emitMarkings(world, e, d0, d1);
       if (!s.sandstone && !elevated) emitGrime(world, e, d0, d1);
@@ -769,8 +783,16 @@ function emitFootpaths(world: TileWorld, net: RoadNet, e: Edge, elevated: boolea
 /** Footpath extras placed, for the build log. */
 export const footStats = { bollards: 0 };
 
-function emitDeckUnderside(world: TileWorld, t: ReturnType<TileWorld['tileAt']>, L: V3[], R: V3[], vals: number[], hw: number) {
+function emitDeckUnderside(world: TileWorld, t: ReturnType<TileWorld['tileAt']>, L: V3[], R: V3[], vals: number[], net: Pick<RoadNet, 'grid'>, own: Edge) {
   if (Math.max(...vals) < 0.3) return;
+  // In the lanes of another road at this height (a slip road joining): no wall there.
+  const joins = (q: V3) => {
+    let hit = false;
+    carriagewaysNear(net, [q[0], q[2]], 0, (o, gap, y) => {
+      if (o !== own && gap < -0.35 && Math.abs(y + ROAD_Y - q[1]) < 1.5) hit = true;
+    });
+    return hit;
+  };
   const drop = (p: V3): V3 => [p[0], p[1] - 1.0, p[2]];
   const Ld = L.map(drop), Rd = R.map(drop);
   const z = L.map(() => [0, 0] as [number, number]);
@@ -786,13 +808,31 @@ function emitDeckUnderside(world: TileWorld, t: ReturnType<TileWorld['tileAt']>,
       world.face(t, [drop(a), drop(b), b, a], uv, { mat: MAT.concrete, normal: n });
       const up = (p: V3): V3 => [p[0], p[1] + 0.9, p[2]];
       const inw = (p: V3): V3 => [p[0] - n[0] * 0.25, p[1], p[2] - n[2] * 0.25];
-      world.face(t, [a, b, up(b), up(a)], uv, { mat: MAT.concrete, collide: SURF.kerb, normal: n });
-      world.face(t, [inw(a), inw(b), up(inw(b)), up(inw(a))], uv, { mat: MAT.concrete, collide: SURF.kerb, normal: [-n[0], 0, -n[2]] });
-      world.face(t, [up(a), up(b), up(inw(b)), up(inw(a))], uv, { mat: MAT.concrete, normal: [0, 1, 0] });
+      // The stretches of wall between the openings (all of it, as a rule).
+      const lerp = (f: number): V3 => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+      const cuts = Math.max(1, Math.ceil(l / 1.5)), runs: [number, number][] = [];
+      for (let k = 0; k < cuts; k++) {
+        if (joins(lerp(k / cuts)) || joins(lerp((k + 1) / cuts))) {
+          parapetGaps.m += l / cuts;
+          continue;
+        }
+        const last = runs[runs.length - 1];
+        if (last && last[1] === k) last[1] = k + 1;
+        else runs.push([k, k + 1]);
+      }
+      for (const [k0, k1] of runs) {
+        const p = lerp(k0 / cuts), q = lerp(k1 / cuts), w = ((k1 - k0) / cuts) * l;
+        const pv: [number, number][] = [[0, 0], [w / 4, 0], [w / 4, 0.3], [0, 0.3]];
+        world.face(t, [p, q, up(q), up(p)], pv, { mat: MAT.concrete, collide: SURF.kerb, normal: n });
+        world.face(t, [inw(p), inw(q), up(inw(q)), up(inw(p))], pv, { mat: MAT.concrete, collide: SURF.kerb, normal: [-n[0], 0, -n[2]] });
+        world.face(t, [up(p), up(q), up(inw(q)), up(inw(p))], pv, { mat: MAT.concrete, normal: [0, 1, 0] });
+      }
     }
   }
-  void hw;
 }
+
+/** Metres of deck wall left out where another road joins, for the build log. */
+export const parapetGaps = { m: 0 };
 
 /** Every pier the build placed (flyovers here, railways in areas.ts), for the checks (data/debug). */
 export const PIERS: { x: number; z: number; yaw: number; hx: number; hz: number; top: number; kind: string }[] = [];
@@ -811,7 +851,8 @@ export function pierClear(net: Pick<RoadNet, 'grid'>, c: P, yaw: number, hx: num
       const q = add(c, add(scale(ax, hx * u), scale(az, hz * v)));
       let ok = true;
       carriagewaysNear(net, q, margin, (_e, _gap, y) => {
-        if (y < top - 2.5) ok = false;
+        // (The deck it holds up is a metre over its top. A lower deck beside that one is in the way too.)
+        if (y < top - 0.1) ok = false;
       });
       if (!ok) return false;
     }

@@ -1,3 +1,4 @@
+import { fixed } from '../../render/fixed';
 import { mapJson } from '../mapJson';
 import { retire } from '../../render/retire';
 import * as THREE from 'three/webgpu';
@@ -7,6 +8,7 @@ import { createGroundMaterial, createMapMaterials, MAT, type MaterialHooks } fro
 import { createPropKit, type PropKit } from './props';
 import { Breakables, BREAKABLE_PROPS } from './Breakables';
 import { parseTile, type TileData } from './tileFormat';
+import { WORLD } from '../zones';
 import { uniform, positionWorld, cameraPosition, float, exp, mix, vec4 } from 'three/tsl';
 
 /**
@@ -45,10 +47,9 @@ class SkylineMaterial extends THREE.MeshStandardNodeMaterial {
 const proxyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true });
 
 interface TileInfo {
-  ix: number;
-  iz: number;
+  /** Path under /maps/, and the shift that takes the tile's own coordinates to the city's. */
   file: string;
-  bytes: number;
+  at: [number, number];
   min: [number, number, number];
   max: [number, number, number];
 }
@@ -59,21 +60,8 @@ export interface Spawn {
   y: number;
   z: number;
   yaw: number;
-}
-
-/** Where a neighbouring map joins this one across a seam (scripts/map/zones.ts SEAMS). */
-export interface ZoneLink {
-  zone: string;
-  /** This map's side the seam is on. */
-  side: 'north' | 'south';
-  /** The seam line: z in this map's coordinates. */
-  at: number;
-  /** Stretch of the line (x) where both maps reach. */
-  span: [number, number];
-  /** Neighbour's coordinates + offset = this map's. */
-  offset: [number, number];
-  /** Neighbour's bounds in this map's coordinates. */
-  bounds: [number, number, number, number];
+  /** The part of the city it is in (src/world/zones.ts AREAS). */
+  area: string;
 }
 
 /** Materials and prop meshes every map shares (made once: new materials mean shader compiles). */
@@ -86,23 +74,19 @@ export interface MapAssets {
 interface Manifest {
   version: number;
   zone: string;
-  /** Drive-across borders (older maps have none). */
-  links?: ZoneLink[];
   name: string;
   tileSize: number;
   bounds: [number, number, number, number];
+  /** The parts' own bounds: the city's outline. */
+  rects: [number, number, number, number][];
   groundSurface: number;
   attribution: string;
   spawns: Spawn[];
   tiles: TileInfo[];
   /** Monuments alone, always loaded (older maps have none). */
-  skyline?: { ix: number; iz: number; file: string }[];
-  /** PIN code points (older maps have none). */
-  pins?: (Spawn & { pin: string; area: string })[];
+  skyline?: { file: string; tile: string; at: [number, number] }[];
   /** Neighbourhood centres, for the area name on entering one. */
   areas?: { name: string; x: number; z: number; big: boolean }[];
-  /** Map origin (the tile grid's corner). */
-  origin?: [number, number];
   /** Green direction boards before the main junctions (older maps have none). */
   signs?: SignBoard[];
 }
@@ -113,6 +97,11 @@ interface SignBoard {
   y: number;
   z: number;
   yaw: number;
+  /** The tile its posts are in. */
+  tile: string;
+  /** Overhead gantries: the board's foot above y (else 2.6 m) and its size against 3 x 1.5 m. */
+  up?: number;
+  size?: number;
   /** [arrow, road name]: arrow 'U' ahead, 'L' left, 'R' right. */
   lines: [string, string][];
 }
@@ -142,6 +131,10 @@ const LOAD = 460;
 /** Prop id of shop awnings (scripts/map/mesh.ts PROP). */
 const AWNING = 5;
 const UNLOAD = 620;
+/** The list of tiles near the car is made again after this many metres. */
+const SCAN = 40;
+/** Monuments show on the skyline from this far (m). */
+const SKYLINE = 3200;
 const MAX_FETCHES = 4;
 
 export interface StreamStats {
@@ -174,19 +167,21 @@ export class DelhiWorld {
    */
   readonly proxyRoot = new THREE.Group();
   readonly spawns: Spawn[];
-  /** Where each PIN code of this map starts you. */
-  readonly pins: (Spawn & { pin: string; area: string })[];
   readonly areas: { name: string; x: number; z: number; big: boolean }[];
   readonly name: string;
   readonly zone: string;
   readonly bounds: [number, number, number, number];
-  readonly links: ZoneLink[];
+  readonly rects: [number, number, number, number][];
   readonly groundSurface: number;
   readonly attribution: string;
   /** Poles, street lights and young trees the car can knock down. */
   readonly breakables: Breakables;
   readonly stats: StreamStats = { loaded: 0, pending: 0, fetching: 0, colliders: 0, worstStepMs: 0 };
   private tiles: Tile[];
+  private byKey: Map<string, Tile>;
+  /** The tiles near enough to matter, picked again each time the car has gone SCAN metres. */
+  private around: Tile[] = [];
+  private scanAt: { x: number; z: number } | null = null;
   private worker: Worker;
   private mats: THREE.Material[];
   private kit: PropKit;
@@ -203,7 +198,7 @@ export class DelhiWorld {
    */
   private focus: { x: number; z: number } | null = null;
   /** Skyline monuments per tile, shown while that tile's own meshes are not. */
-  private skyline: { tile: Tile | undefined; group: THREE.Group }[] = [];
+  private skyline: { tile: Tile; group: THREE.Group; dist: number }[] = [];
   private skyMats: Map<number, THREE.Material>;
   readonly skylineRoot = new THREE.Group();
   private disposed = false;
@@ -227,7 +222,7 @@ export class DelhiWorld {
     return { mats, kit, skyMats: new Map() };
   }
 
-  /** The ground under every map: one plane, wide enough for a map and the one joined to it. */
+  /** The ground under the streets: one plane that goes along with the car (see Game.render). */
   static ground(renderer: THREE.WebGPURenderer) {
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), createGroundMaterial(renderer));
     ground.rotation.x = -Math.PI / 2;
@@ -237,28 +232,24 @@ export class DelhiWorld {
     return ground;
   }
 
-  private constructor(private sim: SimBridge, readonly base: string, m: Manifest, assets: MapAssets) {
+  private constructor(private sim: SimBridge, m: Manifest, assets: MapAssets) {
     this.spawns = m.spawns;
-    this.pins = m.pins ?? [];
     this.areas = m.areas ?? [];
     this.name = m.name;
     this.zone = m.zone;
     this.bounds = m.bounds;
-    this.links = m.links ?? [];
+    this.rects = m.rects;
     this.groundSurface = m.groundSurface;
     this.attribution = m.attribution;
     this.tiles = m.tiles.map((info) => ({ info, key: info.file, state: 'idle' as State, colliders: [], pending: [], dist: Infinity }));
-    if (m.signs?.length && m.origin) {
-      // Boards are drawn with the tile their posts are in (the tile grid of the map build).
-      this.signList = m.signs.slice(0, SIGN_SLOTS);
-      this.signList.forEach((sg, slot) => {
-        const ix = Math.floor((sg.x - m.origin![0]) / m.tileSize), iz = Math.floor((sg.z - m.origin![1]) / m.tileSize);
-        const t = this.tiles.find((tt) => tt.info.ix === ix && tt.info.iz === iz);
-        if (!t) return;
-        if (!this.signsByTile.has(t.key)) this.signsByTile.set(t.key, []);
-        this.signsByTile.get(t.key)!.push({ s: sg, slot });
-      });
-    }
+    this.byKey = new Map(this.tiles.map((t) => [t.key, t]));
+    // Boards are drawn with the tile their posts are in.
+    this.signList = (m.signs ?? []).slice(0, SIGN_SLOTS);
+    this.signList.forEach((sg, slot) => {
+      if (!this.byKey.has(sg.tile)) return;
+      if (!this.signsByTile.has(sg.tile)) this.signsByTile.set(sg.tile, []);
+      this.signsByTile.get(sg.tile)!.push({ s: sg, slot });
+    });
     this.mats = assets.mats;
     this.kit = assets.kit;
     this.skyMats = assets.skyMats;
@@ -277,24 +268,7 @@ export class DelhiWorld {
     this.root.add(this.tilesRoot, this.proxyRoot, this.skylineRoot);
     this.skylineRoot.matrixAutoUpdate = false;
     // Thousands of parts that never move: walked only when something was added or the whole map moved.
-    for (const g of [this.tilesRoot, this.proxyRoot, this.skylineRoot]) {
-      const walk = g.updateMatrixWorld, add = g.add;
-      let kids = 1, x = NaN, y = NaN, z = NaN;
-      // (`force` is no guide: the scene passes it down on every frame.)
-      g.updateMatrixWorld = function () {
-        const e = this.parent!.matrixWorld.elements;
-        if (kids === 0 && e[12] === x && e[13] === y && e[14] === z) return;
-        kids = 0;
-        x = e[12];
-        y = e[13];
-        z = e[14];
-        walk.call(this, true);
-      };
-      g.add = function (...o) {
-        kids++;
-        return add.apply(this, o);
-      };
-    }
+    for (const g of [this.tilesRoot, this.proxyRoot, this.skylineRoot]) fixed(g);
     this.proxyMat = proxyMat;
 
     this.worker = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' });
@@ -302,7 +276,7 @@ export class DelhiWorld {
       this.fetching--;
       if (this.disposed) return;
       const msg = e.data;
-      const tile = this.tiles.find((t) => t.key === (msg.ok ? msg.data.key : msg.key))!;
+      const tile = this.byKey.get(msg.ok ? msg.data.key : msg.key)!;
       if (!msg.ok) {
         console.warn(`tile ${msg.key}: ${msg.error}`);
         tile.state = 'idle';
@@ -315,16 +289,16 @@ export class DelhiWorld {
     };
   }
 
-  static async load(sim: SimBridge, assets: MapAssets, base = '/maps/starter/') {
-    const m = await mapJson<Manifest>(`${base}manifest.json`);
-    const w = new DelhiWorld(sim, base, m, assets);
-    if (m.skyline?.length) void w.loadSkyline(m.skyline);
+  static async load(sim: SimBridge, assets: MapAssets) {
+    const m = await mapJson<Manifest>(`/maps/${WORLD.id}/manifest.json`);
+    const w = new DelhiWorld(sim, m, assets);
+    w.skyList = (m.skyline ?? []).flatMap((e) => (w.byKey.has(e.tile) ? [{ ...e, on: w.byKey.get(e.tile)! }] : []));
     return w;
   }
 
   /** Is there a shop awning over this spot (a little margin included)? */
   awningOver(x: number, z: number) {
-    for (const t of this.tiles) {
+    for (const t of this.around) {
       if (!t.awnings || t.dist > 12) continue;
       const a = t.awnings;
       for (let o = 0; o < a.length; o += 8) {
@@ -361,12 +335,21 @@ export class DelhiWorld {
     this.root.removeFromParent();
   }
 
-  private async loadSkyline(list: NonNullable<Manifest['skyline']>) {
-    await Promise.all(list.map(async (e) => {
-      const res = await fetch(`${this.base}${e.file}`);
+  /** Monuments not on the skyline yet, and how near one has to be to go on it (far enough to be only haze). */
+  private skyList: { file: string; at: [number, number]; on: Tile }[] = [];
+  private loadSkyline(x: number, z: number) {
+    if (!this.skyList.length) return;
+    const near = this.skyList.filter((e) => this.distTo(e.on, x, z) < SKYLINE);
+    this.skyList = this.skyList.filter((e) => !near.includes(e));
+    for (const e of near) void this.addSkyline(e).catch((err) => console.warn(`skyline ${e.file}: ${err}`));
+  }
+
+  private async addSkyline(e: { file: string; at: [number, number]; on: Tile }) {
+    {
+      const res = await fetch(`/maps/${e.file}`);
       if (!res.ok) return console.warn(`skyline ${e.file}: ${res.status}`);
       if (this.disposed) return;
-      const { header, buffer, base } = parseTile(e.file, await res.arrayBuffer());
+      const { header, buffer, base } = parseTile(e.file, await res.arrayBuffer(), e.at);
       if (this.disposed) return;
       const group = new THREE.Group();
       group.matrixAutoUpdate = false;
@@ -386,8 +369,8 @@ export class DelhiWorld {
         group.add(mesh);
       }
       this.skylineRoot.add(group);
-      this.skyline.push({ tile: this.tiles.find((t) => t.info.ix === e.ix && t.info.iz === e.iz), group });
-    }));
+      this.skyline.push({ tile: e.on, group, dist: 0 });
+    }
   }
 
   /** Keeps the skyline haze in step with the weather's fog. */
@@ -423,24 +406,31 @@ export class DelhiWorld {
       if (!this.waiters.length && Math.hypot(x - this.focus.x, z - this.focus.z) < 60) this.focus = null;
       else ({ x, z } = this.focus);
     }
-    for (const t of this.tiles) t.dist = this.distTo(t, x, z);
+    if (!this.scanAt || Math.hypot(x - this.scanAt.x, z - this.scanAt.z) > SCAN) {
+      this.scanAt = { x, z };
+      this.around = this.tiles.filter((t) => t.state !== 'idle' || this.distTo(t, x, z) < UNLOAD + SCAN);
+      this.loadSkyline(x, z);
+      for (const sk of this.skyline) sk.dist = this.distTo(sk.tile, x, z);
+    }
+    const tiles = this.around;
+    for (const t of tiles) t.dist = this.distTo(t, x, z);
     // Unload.
-    for (const t of this.tiles) if (t.state !== 'idle' && t.dist > UNLOAD) this.unload(t);
+    for (const t of tiles) if (t.state !== 'idle' && t.dist > UNLOAD) this.unload(t);
     // Fetch, nearest first.
     if (this.fetching < MAX_FETCHES) {
-      const want = this.tiles.filter((t) => t.state === 'idle' && t.dist < LOAD).sort((a, b) => a.dist - b.dist);
+      const want = tiles.filter((t) => t.state === 'idle' && t.dist < LOAD).sort((a, b) => a.dist - b.dist);
       for (const t of want) {
         if (this.fetching >= MAX_FETCHES) break;
         t.state = 'fetching';
         this.fetching++;
-        this.worker.postMessage({ key: t.key, url: `${this.base}${t.info.file}` });
+        this.worker.postMessage({ key: t.key, url: `/maps/${t.info.file}`, at: t.info.at });
       }
     }
     this.build(budgetMs);
     // Far blocks (in the haze) draw their one-mesh stand-in instead of a mesh per material;
     // at night they keep their detail further out, for the lit windows on the skyline.
     const near = DelhiWorld.reach, lod = (this.night > 0.3 ? 340 : 230) * near;
-    for (const t of this.tiles) {
+    for (const t of tiles) {
       if (!t.group) continue;
       const far = t.dist > lod && !!t.proxies?.[1];
       t.group.visible = !far;
@@ -451,9 +441,9 @@ export class DelhiWorld {
       // (A negative cut is street clutter's own distance, scaled by the graphics detail.)
       if (!far && t.props) for (const p of t.props) p.im.visible = t.dist < (p.cut < 0 ? -p.cut * DelhiWorld.detail : p.cut * near);
     }
-    for (const sk of this.skyline) sk.group.visible = !(sk.tile?.group?.visible && sk.tile.state === 'loaded');
+    for (const sk of this.skyline) sk.group.visible = sk.dist < SKYLINE + 400 && !(sk.tile.group?.visible && sk.tile.state === 'loaded');
     let loaded = 0, pending = 0;
-    for (const t of this.tiles) {
+    for (const t of tiles) {
       if (t.state === 'loaded') loaded++;
       pending += t.pending.length;
     }
@@ -474,7 +464,7 @@ export class DelhiWorld {
     this.stats.worstStepMs = 0;
     for (;;) {
       let best: Tile | null = null;
-      for (const t of this.tiles) if (t.pending.length && (!best || t.dist < best.dist)) best = t;
+      for (const t of this.around) if (t.pending.length && (!best || t.dist < best.dist)) best = t;
       if (!best) break;
       const s0 = performance.now();
       best.pending.shift()!();
@@ -532,7 +522,7 @@ export class DelhiWorld {
 
   /** True when every tile within `r` of (x, z) is fully built. */
   ready(x: number, z: number, r = 120) {
-    return this.tiles.every((t) => this.distTo(t, x, z) > r || t.state === 'loaded');
+    return (this.scanAt && Math.hypot(x - this.scanAt.x, z - this.scanAt.z) < UNLOAD - r ? this.around : this.tiles).every((t) => this.distTo(t, x, z) > r || t.state === 'loaded');
   }
 
   /** Loads everything near (x, z) as fast as possible (blocking-ish, for spawns). */
@@ -645,9 +635,10 @@ export class DelhiWorld {
       const cx = s.x + f[0] * 0.061, cz = s.z + f[1] * 0.061;
       const u0 = (slot % SIGN_COLS) / SIGN_COLS, v1 = 1 - Math.floor(slot / SIGN_COLS) / SIGN_ROWS;
       const u1 = u0 + 1 / SIGN_COLS, v0 = v1 - 1 / SIGN_ROWS;
+      const hw = 1.5 * (s.size ?? 1), up = s.up ?? 2.6;
       // Seen from the front, -a is to the viewer's left (+X is west).
-      const corner = (k: number, y: number): [number, number, number] => [cx + a[0] * 1.5 * k, s.y + y, cz + a[1] * 1.5 * k];
-      const q = [corner(-1, 2.6), corner(1, 2.6), corner(1, 4.1), corner(-1, 4.1)];
+      const corner = (k: number, y: number): [number, number, number] => [cx + a[0] * hw * k, s.y + y, cz + a[1] * hw * k];
+      const q = [corner(-1, up), corner(1, up), corner(1, up + hw), corner(-1, up + hw)];
       const quv = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
       for (const k of [0, 1, 2, 0, 2, 3]) {
         pos.push(...q[k]);
@@ -793,8 +784,8 @@ export class DelhiWorld {
   }
 }
 
-/** Direction board atlas: 8 x 8 slots of 256 x 128 px (one board each). */
-const SIGN_COLS = 8, SIGN_ROWS = 8, SIGN_SLOTS = SIGN_COLS * SIGN_ROWS;
+/** Direction board atlas: 8 x 16 slots of 256 x 128 px (one board each). */
+const SIGN_COLS = 8, SIGN_ROWS = 16, SIGN_SLOTS = SIGN_COLS * SIGN_ROWS;
 
 /**
  * Green direction boards in the Delhi style: white border, an arrow and the road's name on each

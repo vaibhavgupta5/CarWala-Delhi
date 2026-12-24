@@ -2,7 +2,8 @@
 const early = new Map<string, Promise<unknown>>();
 
 async function get(url: string) {
-  const res = await fetch(url);
+  // (The built game has the roads as a .bin, which the build stores compressed; see vite.config.ts.)
+  const res = await fetch(import.meta.env.PROD ? url.replace('world.json', 'world.bin') : url);
   if (!res.ok) throw new Error(`${url}: ${res.status} (run \`npm run map\`)`);
   return (await res.json()) as unknown;
 }

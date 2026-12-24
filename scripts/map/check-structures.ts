@@ -15,10 +15,11 @@
  *   - rail-low: an elevated or ramping railway is over a road with less than 5 m under its deck.
  *   - metro-at-grade: a metro line runs at road level inside a carriageway.
  */
+import { parseTile } from '../../src/world/delhi/tileFormat.ts';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 
 const MAPS = 'public/maps';
-const zones = process.argv.slice(2).length ? process.argv.slice(2) : readdirSync(MAPS).filter((z: string) => existsSync(`${MAPS}/${z}/world.json`));
+const zones = process.argv.slice(2).length ? process.argv.slice(2) : readdirSync(MAPS).filter((z: string) => z !== 'delhi' && existsSync(`${MAPS}/${z}/world.json`));
 
 interface Road { pts: number[]; y: number[]; w: number; n: string; c: string; box: [number, number, number, number] }
 interface Pier { x: number; z: number; yaw: number; hx: number; hz: number; top: number; kind: string }
@@ -91,11 +92,7 @@ for (const zone of zones) {
   let props = 0, furniture = 0;
   for (const t of manifest.tiles as { file: string }[]) {
     const buf = readFileSync(`${dir}/${t.file}`);
-    const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
-    const dv = new DataView(ab);
-    const len = dv.getUint32(4, true);
-    const header = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 8, len)));
-    const base = 8 + len;
+    const { header, buffer: ab, base } = parseTile(t.file, buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer);
     for (const p of header.props as { kind: number; count: number; data: number }[]) {
       const fu = FURNITURE[p.kind];
       if (fu) {

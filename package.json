@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "wasm": "node scripts/build-wasm.mjs",
-    "dev": "npm run wasm && npm run map && vite",
-    "build": "npm run wasm && npm run map && tsc --noEmit && vite build",
+    "dev": "npm run wasm && node scripts/map/build-all.ts --missing && vite",
+    "build": "npm run wasm && node scripts/map/build-all.ts --missing && tsc --noEmit && vite build",
     "build:web": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "cargo test --release --manifest-path crates/carwala-sim/Cargo.toml && cargo test --release --manifest-path crates/carwala-server/Cargo.toml && node scripts/sim-smoke.mjs && node scripts/net-smooth.ts",
@@ -14,7 +14,8 @@
     "map": "node scripts/map/build-all.ts",
     "map:fetch": "node scripts/map/fetch-osm.ts",
     "server": "cargo run --release --manifest-path crates/carwala-server/Cargo.toml",
-    "map:zone": "node scripts/map/build-map.ts"
+    "map:zone": "node scripts/map/build-map.ts",
+    "map:merge": "node scripts/map/merge.ts"
   },
   "dependencies": {
     "lil-gui": "^0.21.0",

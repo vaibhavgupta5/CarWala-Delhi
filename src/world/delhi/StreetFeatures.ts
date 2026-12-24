@@ -87,7 +87,7 @@ export class SpeedBreakers {
       [cands[i], cands[j]] = [cands[j], cands[i]];
     }
     for (const e of cands) {
-      if (this.list.length >= 140) break;
+      if (this.list.length >= 600) break;
       // Junction approaches: about one road in three gets a breaker near one or both ends.
       if (rnd() < 0.35) place(e, 9 + rnd() * 4);
       if (rnd() < 0.35) place(e, e.len - 9 - rnd() * 4);

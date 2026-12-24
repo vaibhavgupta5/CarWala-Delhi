@@ -53,6 +53,10 @@ interface Train {
   lastStop: number;
   sim: number[];
   hornCd: number;
+  /** Where its middle is, and whether any of it is a solid body right now. */
+  x: number;
+  z: number;
+  solid: boolean;
 }
 
 interface Kind {
@@ -128,7 +132,7 @@ function metroCar(len: number, cab: boolean, glass: THREE.Material, steel: THREE
   for (const z of [-len * 0.28, len * 0.28]) steelParts.push(box(1.7, 0.32, 3.4, 0, floor + H + 0.15, z));
   if (!cab) {
     // Pantograph frame (every other car carries one; keeping it on all middle cars is close enough).
-    darkParts.push(box(1.4, 0.06, 0.06, 0, floor + H + 0.95, 0), box(0.05, 0.9, 0.05, 0.35, floor + H + 0.5, 0.25).rotateX(0.4), box(0.05, 0.9, 0.05, -0.35, floor + H + 0.5, 0.25).rotateX(0.4));
+    darkParts.push(box(1.4, 0.06, 0.06, 0, floor + H + 0.95, 0), box(0.05, 0.9, 0.05, 0, 0, 0).rotateX(0.4).translate(0.35, floor + H + 0.5, -0.17), box(0.05, 0.9, 0.05, 0, 0, 0).rotateX(0.4).translate(-0.35, floor + H + 0.5, -0.17));
   }
   darkParts.push(box(W - 0.3, 0.45, len - 2, 0, floor - 0.2, 0)); // underframe equipment
   if (cab) {
@@ -180,7 +184,7 @@ function railCar(len: number, loco: boolean, glass: THREE.Material, paint: THREE
       for (let z = -len / 2 + 3; z < len / 2 - 3; z += 1.4) darkParts.push(box(0.02, 0.9, 0.9, sx * (W / 2 - 0.04), floor + 1.95, z)); // louvres
     }
     // Roof: pantographs.
-    for (const z of [-len * 0.3, len * 0.3]) darkParts.push(box(1.5, 0.06, 0.06, 0, floor + H + 0.75, z), box(0.05, 0.85, 0.05, 0, floor + H + 0.35, z).rotateX(0.45));
+    for (const z of [-len * 0.3, len * 0.3]) darkParts.push(box(1.5, 0.06, 0.06, 0, floor + H + 0.75, z), box(0.05, 0.85, 0.05, 0, 0, 0).rotateX(0.45).translate(0, floor + H + 0.37, z - 0.18));
   } else {
     for (const sx of [-1, 1]) {
       stripeParts.push(box(0.02, 1.05, len - 0.4, sx * (W / 2 + 0.008), floor + 1.7, 0));
@@ -393,7 +397,7 @@ export class Rail {
         const parked = this.siding(l);
         this.trains.push({
           line: l, s: parked ? l.len / 2 : s, dir, v: 0, vmax: l.metro ? 22 : 24 + Math.random() * 6, dwell: parked ? Infinity : 2 + Math.random() * 10,
-          cars: l.metro ? METRO_CARS : RAIL_COACHES + 1, carLen: l.metro ? METRO_LEN : COACH_LEN, lastStop: -2, sim: [], hornCd: 0,
+          cars: l.metro ? METRO_CARS : RAIL_COACHES + 1, carLen: l.metro ? METRO_LEN : COACH_LEN, lastStop: -2, sim: [], hornCd: 0, x: 0, z: 0, solid: false,
         });
       }
     }
@@ -413,17 +417,6 @@ export class Rail {
 
   private tmp = { x: 0, y: 0, z: 0, dx: 0, dz: 0 };
   private tmp2 = { x: 0, y: 0, z: 0, dx: 0, dz: 0 };
-
-  /**
-   * A neighbouring map's trains (ZoneLinks): they keep running and drawn on their side of the seam,
-   * so nothing pops when the car crosses, but make no sound and have no bodies in the sim (that
-   * holds the map the car is in).
-   */
-  drive(dt: number) {
-    dt = Math.min(dt, 0.1);
-    for (const t of this.trains) this.move(t, dt);
-    this.render();
-  }
 
   /** Drive: accelerate, then brake to stop at the next station (or the line end), dwell, go on. */
   private move(t: Train, dt: number) {
@@ -457,6 +450,8 @@ export class Rail {
       this.move(t, dt);
       // Sound and physics near the player.
       this.sample(t.line, t.s, this.tmp);
+      t.x = this.tmp.x;
+      t.z = this.tmp.z;
       const d = Math.hypot(this.tmp.x - px, this.tmp.z - pz) - this.trainLen(t.line) / 2;
       if (!t.line.underground) rumble = Math.max(rumble, Math.min(1, t.v / 20) * Math.max(0, 1 - Math.max(0, d) / 260));
       t.hornCd -= dt;
@@ -464,7 +459,8 @@ export class Rail {
         t.hornCd = 9 + Math.random() * 8;
         this.onHorn?.(Math.max(0.15, 1 - Math.max(0, d) / 200));
       }
-      k = this.syncPhysics(t, px, py, pz, k);
+      // (Most of the city's trains are nowhere near.)
+      if (d < PHYS_R + 20 || t.solid) k = this.syncPhysics(t, px, py, pz, k);
     }
     this.sim.setNpcPoses(this.poseBuf, k);
     this.rumble = rumble;
@@ -505,6 +501,7 @@ export class Rail {
 
   private syncPhysics(t: Train, px: number, py: number, pz: number, k: number) {
     if (t.line.underground) return k;
+    t.solid = false;
     for (let i = 0; i < t.cars; i++) {
       const c = this.carPose(t, i);
       const near = Math.hypot(c.x - px, c.z - pz) < PHYS_R && Math.abs(c.y - py) < 6;
@@ -513,6 +510,7 @@ export class Rail {
         this.sim.removeNpc(t.sim[i]);
         t.sim[i] = 0;
       }
+      if (t.sim[i]) t.solid = true;
       if (t.sim[i] && k < 64) {
         const o = k * 5, pb = this.poseBuf;
         pb[o] = t.sim[i];
@@ -556,7 +554,7 @@ export class Rail {
       }
     };
     for (const t of this.trains) {
-      if (t.line.underground) continue;
+      if (t.line.underground || (this.view && Math.hypot(t.x - this.eye.x, t.z - this.eye.z) > FAR + this.trainLen(t.line) / 2 + 20)) continue;
       for (let i = 0; i < t.cars; i++) {
         const c = this.carPose(t, i);
         if (!this.shown(c.x, c.y, c.z)) continue;
@@ -607,6 +605,7 @@ export class Rail {
       t.sim.forEach((id, i) => {
         if (id) this.sim.removeNpc(id);
         t.sim[i] = 0;
+        t.solid = false;
       });
     this.rumble = 0;
   }

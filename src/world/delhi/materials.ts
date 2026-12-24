@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { materialColor, mix, positionWorld, sin, smoothstep, texture, vec3, vec4 } from 'three/tsl';
 
 /**
  * Materials for map tiles, indexed by the ids in scripts/map/mesh.ts (MAT).
@@ -1255,5 +1256,32 @@ export function createGroundMaterial(renderer: THREE.WebGPURenderer) {
     stains(g, w, h, rnd, 18, 'rgba(70,60,45,0.25)');
   }, 21);
   t.repeat.set(400, 400);
-  return new THREE.MeshStandardMaterial({ map: t, roughness: 1, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
+  // West of the Ridge road (the expressway and the airport) the city gives way to dry scrub: ochre
+  // dust with tufts of yellowed grass, greener in broad patches.
+  const scrub = tex(renderer, 512, 512, (g, w, h, rnd) => {
+    g.fillStyle = '#a08a62';
+    g.fillRect(0, 0, w, h);
+    noise(g, w, h, rnd, 26000, 150, 40, 2);
+    stains(g, w, h, rnd, 22, 'rgba(116,104,58,0.35)');
+    stains(g, w, h, rnd, 10, 'rgba(196,172,124,0.3)');
+    for (let i = 0; i < 2600; i++) {
+      const x = rnd() * w, y = rnd() * h, l = 3 + rnd() * 6;
+      g.strokeStyle = `hsla(${48 + rnd() * 34} ${28 + rnd() * 22}% ${26 + rnd() * 20}% / 0.7)`;
+      g.lineWidth = 0.8 + rnd() * 0.8;
+      g.beginPath();
+      for (let k = 0; k < 4; k++) {
+        const a = rnd() * 6.28;
+        g.moveTo(x, y);
+        g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+      }
+      g.stroke();
+    }
+  }, 57);
+  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 1, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
+  const p = positionWorld.xz;
+  const patch = sin(p.x.mul(0.011).add(sin(p.y.mul(0.017)).mul(1.7))).mul(sin(p.y.mul(0.013).add(p.x.mul(0.005)))).mul(0.5).add(0.5);
+  const wild = smoothstep(-900, -700, p.x.add(sin(p.y.mul(0.03)).mul(40)));
+  const dry = texture(scrub, p.div(9)).rgb.mul(mix(vec3(1), vec3(0.72, 0.86, 0.58), patch));
+  (m as unknown as { colorNode: unknown }).colorNode = vec4(mix(materialColor.rgb, dry, wild), 1);
+  return m;
 }

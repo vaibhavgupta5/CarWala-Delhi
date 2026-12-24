@@ -1,0 +1,779 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API via overpass-rust v.0.3.6",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-24T17:17:45Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 2872593486,
+  "lat": 28.5370344,
+  "lon": 77.1416356,
+  "tags": {
+    "name": "C-8",
+    "place": "locality"
+  }
+},
+{
+  "type": "node",
+  "id": 2872593428,
+  "lat": 28.5346411,
+  "lon": 77.1483278,
+  "tags": {
+    "name": "C-2",
+    "place": "locality"
+  }
+},
+{
+  "type": "node",
+  "id": 2872593483,
+  "lat": 28.5357424,
+  "lon": 77.1448435,
+  "tags": {
+    "name": "C-7",
+    "place": "locality"
+  }
+},
+{
+  "type": "node",
+  "id": 2872593485,
+  "lat": 28.5370778,
+  "lon": 77.1458059,
+  "tags": {
+    "name": "C-6",
+    "place": "locality"
+  }
+},
+{
+  "type": "node",
+  "id": 2872593429,
+  "lat": 28.5340081,
+  "lon": 77.1506770,
+  "tags": {
+    "name": "C-3",
+    "place": "locality"
+  }
+},
+{
+  "type": "node",
+  "id": 2872593484,
+  "lat": 28.5365835,
+  "lon": 77.1506177,
+  "tags": {
+    "name": "C-4",
+    "place": "locality"
+  }
+},
+{
+  "type": "node",
+  "id": 7788133644,
+  "lat": 28.5499844,
+  "lon": 77.1215185,
+  "tags": {
+    "name": "Delhi Aerocity",
+    "name:hi": "दिल्ली एरोसिटी",
+    "place": "locality"
+  }
+},
+{
+  "type": "node",
+  "id": 8572346025,
+  "lat": 28.5845458,
+  "lon": 77.1219448,
+  "tags": {
+    "name": "Shumran Lines",
+    "place": "neighbourhood",
+    "postal_code": "110010",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 313349116,
+  "lat": 28.5444849,
+  "lon": 77.1256912,
+  "tags": {
+    "name": "Mahipalpur",
+    "name:hi": "महिपालपुर",
+    "place": "neighbourhood",
+    "postal_code": "110037",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q15675605",
+    "wikipedia": "en:Mahipalpur"
+  }
+},
+{
+  "type": "node",
+  "id": 2872593487,
+  "lat": 28.5388727,
+  "lon": 77.1465314,
+  "tags": {
+    "name": "C-5",
+    "place": "locality"
+  }
+},
+{
+  "type": "node",
+  "id": 2872593488,
+  "lat": 28.5394017,
+  "lon": 77.1438959,
+  "tags": {
+    "name": "C-9",
+    "place": "locality"
+  }
+},
+{
+  "type": "node",
+  "id": 5766162763,
+  "lat": 28.5493148,
+  "lon": 77.1366443,
+  "tags": {
+    "addr:postcode": "110010",
+    "addr:suburb": "Shankar Vihar",
+    "name": "Bana Singh Enclave",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 5766164004,
+  "lat": 28.5585666,
+  "lon": 77.1417259,
+  "tags": {
+    "addr:postcode": "110010",
+    "addr:suburb": "Shankar Vihar",
+    "name": "Upper Shankar Vihar",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 5766164005,
+  "lat": 28.5637727,
+  "lon": 77.1400671,
+  "tags": {
+    "addr:postcode": "110010",
+    "addr:suburb": "Shankar Vihar",
+    "name": "Middle Shankar Vihar",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2707129357,
+  "lat": 28.5548860,
+  "lon": 77.1710841,
+  "tags": {
+    "addr:city": "New Delhi",
+    "addr:postcode": "110057",
+    "addr:street": "Hanuman Market",
+    "alt_name": "Munirka VIllage",
+    "name": "Munirka",
+    "place": "locality",
+    "wikidata": "Q6936672",
+    "wikipedia": "en:Munirka"
+  }
+},
+{
+  "type": "node",
+  "id": 312921220,
+  "lat": 28.5602932,
+  "lon": 77.1628475,
+  "tags": {
+    "name": "Vasant Vihar",
+    "name:hi": "वसंत विहार",
+    "name:ur": "وسنت وہار",
+    "place": "suburb",
+    "postal_code": "110057",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q7916342",
+    "wikipedia": "en:Vasant Vihar"
+  }
+},
+{
+  "type": "node",
+  "id": 2794272229,
+  "lat": 28.5620259,
+  "lon": 77.1741866,
+  "tags": {
+    "name": "Sector 5",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 5766164007,
+  "lat": 28.5685189,
+  "lon": 77.1413231,
+  "tags": {
+    "addr:postcode": "110010",
+    "addr:suburb": "Shankar Vihar",
+    "name": "Shankar Range Colony",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 5766164006,
+  "lat": 28.5645874,
+  "lon": 77.1429874,
+  "tags": {
+    "addr:postcode": "110010",
+    "addr:suburb": "Shankar Vihar",
+    "name": "Yogendar Vihar",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 8572346024,
+  "lat": 28.5887154,
+  "lon": 77.1249695,
+  "tags": {
+    "name": "Sannaiyat Lines",
+    "place": "neighbourhood",
+    "postal_code": "110010",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 325522712,
+  "lat": 28.5656918,
+  "lon": 77.1746460,
+  "tags": {
+    "name": "Ramakrishna Puram",
+    "name:hi": "रामकृष्ण पुरम",
+    "name:ur": "رام کرشن پورم",
+    "place": "suburb",
+    "short_name": "RK Puram",
+    "wikidata": "Q7288640",
+    "wikipedia": "en:Rama Krishna Puram"
+  }
+},
+{
+  "type": "node",
+  "id": 2794272230,
+  "lat": 28.5659228,
+  "lon": 77.1717278,
+  "tags": {
+    "name": "Sector 6",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2794272231,
+  "lat": 28.5689368,
+  "lon": 77.1690722,
+  "tags": {
+    "name": "Sector 7",
+    "place": "neighbourhood",
+    "postal_code": "110022",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2794272232,
+  "lat": 28.5722093,
+  "lon": 77.1661801,
+  "tags": {
+    "is_in": "RK Puram",
+    "name": "Sector 8",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2794351207,
+  "lat": 28.5747614,
+  "lon": 77.1630662,
+  "tags": {
+    "name": "West End",
+    "place": "neighbourhood",
+    "postal_code": "110021",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2794272224,
+  "lat": 28.5744372,
+  "lon": 77.1750969,
+  "tags": {
+    "name": "Sector 12",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2794272233,
+  "lat": 28.5738236,
+  "lon": 77.1712273,
+  "tags": {
+    "name": "Sector 9",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2794451236,
+  "lat": 28.5785457,
+  "lon": 77.1638649,
+  "tags": {
+    "name": "Anand Niketan",
+    "name:hi": "आनंद निकेतन",
+    "place": "neighbourhood",
+    "postal_code": "110021",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 316376860,
+  "lat": 28.5826805,
+  "lon": 77.1696479,
+  "tags": {
+    "name": "South Moti Bagh",
+    "place": "neighbourhood",
+    "postal_code": "110021",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2794451240,
+  "lat": 28.5770732,
+  "lon": 77.1696471,
+  "tags": {
+    "name": "Shantiniketan",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 10815144105,
+  "lat": 28.5819215,
+  "lon": 77.1727967,
+  "tags": {
+    "name": "Moti Bagh",
+    "name:hi": "मोती बाग",
+    "name:ur": "موتی باغ",
+    "place": "suburb",
+    "postal_code": "110021",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q6917638",
+    "wikimedia_commons": "Category:Moti Bagh",
+    "wikipedia": "en:Moti Bagh"
+  }
+},
+{
+  "type": "node",
+  "id": 1740893951,
+  "lat": 28.5874620,
+  "lon": 77.1689581,
+  "tags": {
+    "name": "Satya Niketan",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2809115218,
+  "lat": 28.5860468,
+  "lon": 77.1701151,
+  "tags": {
+    "alt_name": "Arakpur Bagh Mochi Village",
+    "name": "Arakpur Bagh",
+    "place": "neighbourhood",
+    "postal_code": "110021",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 13122882191,
+  "lat": 28.5947572,
+  "lon": 77.1223167,
+  "tags": {
+    "name": "Sadar Bazar",
+    "name:en": "Sadar Bazar",
+    "name:hi": "सदर बाज़ार",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 13122870776,
+  "lat": 28.5966612,
+  "lon": 77.1336850,
+  "tags": {
+    "alt_name": "Shastri Bazar",
+    "name": "Gopinath Bazar",
+    "place": "neighbourhood",
+    "postal_code": "110010",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 13660390645,
+  "lat": 28.6008097,
+  "lon": 77.1297718,
+  "tags": {
+    "alt_name": "Baird Place",
+    "name": "Anuj Nayyar Vihar",
+    "place": "neighbourhood",
+    "postal_code": "110010",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 5766164009,
+  "lat": 28.5920342,
+  "lon": 77.1550497,
+  "tags": {
+    "addr:postcode": "110010",
+    "name": "Arjun Vihar",
+    "name:hi": "अर्जुन विहार",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 10815230046,
+  "lat": 28.5948845,
+  "lon": 77.1622610,
+  "tags": {
+    "name": "Dhaula Kuan",
+    "name:hi": "धौला कुआँ",
+    "name:ur": "دھولہ کنواں",
+    "place": "suburb",
+    "postal_code": "110010",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q5269440",
+    "wikipedia": "en:Dhaula Kuan"
+  }
+},
+{
+  "type": "node",
+  "id": 325491415,
+  "lat": 28.5418938,
+  "lon": 77.1862772,
+  "tags": {
+    "alt_name": "Katwaria Sarai Village",
+    "name": "Katwaria Sarai",
+    "name:hi": "कटवारिया सराय",
+    "place": "neighbourhood",
+    "postal_code": "110016",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 325491466,
+  "lat": 28.5398146,
+  "lon": 77.1840572,
+  "tags": {
+    "name": "Qutab Institutional Area",
+    "place": "neighbourhood",
+    "postal_code": "110016",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 312921219,
+  "lat": 28.5484510,
+  "lon": 77.1814440,
+  "tags": {
+    "name": "Ber Sarai",
+    "name:hi": "बेर सराय",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 10030778515,
+  "lat": 28.5460060,
+  "lon": 77.1895389,
+  "tags": {
+    "alt_name": "Katwaria Sarai Village",
+    "name": "Jia Sarai",
+    "name:hi": "जीया सराय",
+    "place": "neighbourhood",
+    "postal_code": "110016",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2794272227,
+  "lat": 28.5553140,
+  "lon": 77.1816099,
+  "tags": {
+    "name": "Sector 3",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2794272228,
+  "lat": 28.5595338,
+  "lon": 77.1772694,
+  "tags": {
+    "name": "Sector 4",
+    "place": "locality"
+  }
+},
+{
+  "type": "node",
+  "id": 2794272222,
+  "lat": 28.5628004,
+  "lon": 77.1839124,
+  "tags": {
+    "name": "Sector 1",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2794272226,
+  "lat": 28.5591352,
+  "lon": 77.1848850,
+  "tags": {
+    "name": "Sector 2",
+    "place": "neighbourhood",
+    "postal_code": "110022",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2794272223,
+  "lat": 28.5701464,
+  "lon": 77.1760451,
+  "tags": {
+    "name": "Sector 10",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2794272234,
+  "lat": 28.5670710,
+  "lon": 77.1780515,
+  "tags": {
+    "name": "West Block",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 423735599,
+  "lat": 28.5685715,
+  "lon": 77.1876831,
+  "tags": {
+    "name": "Bhikaji Cama Place",
+    "place": "neighbourhood",
+    "postal_code": "110066",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2794272221,
+  "lat": 28.5663751,
+  "lon": 77.1830056,
+  "tags": {
+    "name": "East Block",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 13565025475,
+  "lat": 28.5663927,
+  "lon": 77.1881790,
+  "tags": {
+    "name": "Madhavpuram Village",
+    "name:en": "Madhavpuram Village",
+    "name:hi": "माधवपुरम गाँव",
+    "place": "neighbourhood",
+    "postal_code": "110066",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2822422558,
+  "lat": 28.5751302,
+  "lon": 77.1790820,
+  "tags": {
+    "name": "Aradhna Enclave",
+    "place": "neighbourhood",
+    "postal_code": "110022",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 1114905512,
+  "lat": 28.5752723,
+  "lon": 77.1878506,
+  "tags": {
+    "name": "Netaji Nagar Market",
+    "place": "neighbourhood",
+    "postal_code": "110023",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 1740890845,
+  "lat": 28.5740277,
+  "lon": 77.1848215,
+  "tags": {
+    "name": "Netaji Nagar",
+    "name:hi": "नेताजी नगर",
+    "name:ur": "نیتاجی نگر",
+    "place": "suburb",
+    "postal_code": "110023",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2794272225,
+  "lat": 28.5725627,
+  "lon": 77.1822044,
+  "tags": {
+    "name": "Sector 13",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 423735535,
+  "lat": 28.5650200,
+  "lon": 77.1925584,
+  "tags": {
+    "name": "Safdarjung Enclave",
+    "name:hi": "सफ़दरजंग एन्क्लेव",
+    "place": "suburb",
+    "postal_code": "110029",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 939284645,
+  "lat": 28.5818356,
+  "lon": 77.1769289,
+  "tags": {
+    "name": "North Moti Bagh",
+    "place": "neighbourhood",
+    "postal_code": "110021",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 563659578,
+  "lat": 28.5946775,
+  "lon": 77.1885212,
+  "tags": {
+    "name": "Chanakyapuri",
+    "name:hi": "चाणक्यपुरी",
+    "name:ur": "چانکیاپوری",
+    "place": "suburb",
+    "postal_code": "110021",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q12426223",
+    "wikimedia_commons": "Category:Chanakyapuri",
+    "wikipedia": "en:Chanakyapuri"
+  }
+},
+{
+  "type": "node",
+  "id": 7837031934,
+  "lat": 28.6039358,
+  "lon": 77.1834133,
+  "tags": {
+    "name": "Malcha",
+    "name:hi": "मालचा",
+    "name:ur": "مالچہ",
+    "place": "neighbourhood",
+    "postal_code": "110021",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "way",
+  "id": 608685269,
+  "center": {
+    "lat": 28.5569141,
+    "lon": 77.1445391
+  },
+  "tags": {
+    "addr:city": "New Delhi",
+    "addr:district": "Delhi Cantonment",
+    "addr:postcode": "110010",
+    "landuse": "military",
+    "name": "Shankar Vihar",
+    "name:hi": "शंकर विहार",
+    "place": "suburb",
+    "wikidata": "Q7488711",
+    "wikipedia": "en:Shankar Vihar"
+  }
+},
+{
+  "type": "way",
+  "id": 260083331,
+  "center": {
+    "lat": 28.5810849,
+    "lon": 77.1402988
+  },
+  "tags": {
+    "landuse": "residential",
+    "name": "Jharera",
+    "place": "locality"
+  }
+},
+{
+  "type": "way",
+  "id": 1393269776,
+  "center": {
+    "lat": 28.5653336,
+    "lon": 77.1869544
+  },
+  "tags": {
+    "name": "Mohammadpur",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "relation",
+  "id": 3656942,
+  "center": {
+    "lat": 28.5721745,
+    "lon": 77.1663106
+  },
+  "tags": {
+    "admin_level": "11",
+    "boundary": "administrative",
+    "is_in": "Ramakrishna Puram",
+    "landuse": "residential",
+    "name": "Sector 8",
+    "place": "quarter",
+    "type": "boundary"
+  }
+}
+
+  ]
+}

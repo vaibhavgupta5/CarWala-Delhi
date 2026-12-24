@@ -1,5 +1,6 @@
 import { ShapeUtils, Vector2 } from 'three';
 import { type P, signedArea } from './geo.ts';
+import { packTile } from './tilePack.ts';
 
 /**
  * Material ids shared with the runtime (src/world/delhi/materials.ts).
@@ -85,8 +86,9 @@ export function setSeamClip(on: boolean) {
   seamClip = on;
 }
 
-/** Keep the side of a line of constant z where (z - at) * keep >= 0. */
+/** Keep the side of a line of constant x (axis 0) or z (axis 2) where (coordinate - at) * keep >= 0. */
 export interface ClipPlane {
+  axis: 0 | 2;
   at: number;
   keep: 1 | -1;
 }
@@ -135,7 +137,7 @@ function clipSoup(src: { fix: number[]; idx: number[] }, read: (i: number) => nu
     if (j === undefined) reuse.set(i, (j = emit(read(i))));
     return j;
   };
-  const side = (v: number[], pl: ClipPlane) => (v[2] - pl.at) * pl.keep;
+  const side = (v: number[], pl: ClipPlane) => (v[pl.axis] - pl.at) * pl.keep;
   for (let t = 0; t < src.idx.length; t += 3) {
     const ids = [src.idx[t], src.idx[t + 1], src.idx[t + 2]];
     const verts = ids.map(read);
@@ -232,10 +234,10 @@ export class TileWorld {
   /** Seam lines: geometry past them is cut off when the tiles are written. */
   clip: ClipPlane[] = [];
   /**
-   * Extra tile rows written past the south (iz = -1) and north (iz = nz) edges: at a seam, pieces
-   * anchored just across the line can still reach back over it.
+   * Extra tile rows written past the south (iz = -1), north (iz = nz), east (ix = -1) and west
+   * (ix = nx) edges: at a seam, pieces anchored just across the line can still reach back over it.
    */
-  extraRows: [number, number] = [0, 0];
+  extraRows: [number, number, number, number] = [0, 0, 0, 0];
 
   /** Cuts a tile's geometry at the seam lines and recomputes its bounds. */
   private clipTile(t: Tile) {
@@ -262,7 +264,7 @@ export class TileWorld {
       const fix = t.propFix.get(kind) ?? [];
       const kept: number[] = [];
       for (let i = 0; i < list.length; i += 8) {
-        if (fix[i / 8] || this.clip.every((pl) => (list[i + 2] - pl.at) * pl.keep >= 0)) kept.push(...list.slice(i, i + 8));
+        if (fix[i / 8] || this.clip.every((pl) => (list[i + pl.axis] - pl.at) * pl.keep >= 0)) kept.push(...list.slice(i, i + 8));
       }
       if (kept.length) t.props.set(kind, kept);
       else t.props.delete(kind);
@@ -491,11 +493,12 @@ export class TileWorld {
     const stale = new Set((await readdir(dir)).filter((f) => f.endsWith('.bin') && f.startsWith(`${prefix}_`)));
     const entries = [];
     for (const t of this.tiles.values()) {
-      if (t.ix < 0 || t.iz < -this.extraRows[0] || t.ix >= this.nx || t.iz >= this.nz + this.extraRows[1]) continue;
+      const [es, en, ee, ew] = this.extraRows;
+      if (t.ix < -ee || t.iz < -es || t.ix >= this.nx + ew || t.iz >= this.nz + en) continue;
       if (this.clip.length) this.clipTile(t);
       if (!t.meshes.size && !t.colliders.size && !t.props.size) continue;
-      const buf = encodeTile(t);
       const file = `${prefix}_${t.ix}_${t.iz}.bin`;
+      const buf = packTile(file, encodeTile(t));
       await writeFile(`${dir}/${file}`, buf);
       stale.delete(file);
       let verts = 0, tris = 0;
