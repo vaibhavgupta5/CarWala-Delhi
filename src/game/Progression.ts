@@ -1,13 +1,15 @@
+import { beamMaterial, beamNight } from '../render/beam';
 import * as THREE from 'three/webgpu';
-import { positionView, smoothstep } from 'three/tsl';
 import type { Game } from './Game';
 import { S } from '../sim/SimBridge';
 import { buildEvents, EVENT_LABELS, gangBonus, RACEABLE, type EventDef } from './events';
 import type { Blip } from '../ui/Minimap';
 import { VisualCar } from '../net/VisualCar';
-import { RaceBots, RacePath, BOT_LEVELS, PLACE_PAY, gridSlots, startHeading, type BotLevel } from './RaceBots';
+import { RaceBots, RacePath, Tracker, BOT_LEVELS, PLACE_PAY, gridSlots, rivalCount, startHeading, type BotLevel, type PathPose } from './RaceBots';
+import { RaceFeel } from './RaceFeel';
 import { Stunts, type StuntPay } from './Stunts';
 import { carById } from '../cars/catalog';
+import { WORLD, areaAt } from '../world/zones';
 import { nitroSpec } from '../cars/upgrades';
 import '../ui/events.css';
 
@@ -23,6 +25,10 @@ const COIN_VALUE = 50;
 const COIN_SPACING = 140;
 const PICK_R = 3.2;
 
+const NO_COINS: Coin[] = [];
+const COIN_CELL = 160;
+const coinCell = (x: number, z: number) => (Math.floor(x / COIN_CELL) + 2048) * 4096 + (Math.floor(z / COIN_CELL) + 2048);
+
 interface Coin {
   id: string;
   x: number;
@@ -31,6 +37,11 @@ interface Coin {
 }
 
 type RunState = 'idle' | 'countdown' | 'running' | 'done';
+
+/** Seconds a reset to the road costs in an event. */
+const RESET_COST = 3;
+/** Seconds between the line and the results card. */
+const CARD_WAIT = 1.6;
 
 /** Best finishing place per event and rival tier (kept beside the save: it predates bot races). */
 const BOT_WINS_KEY = 'carwala.botWins';
@@ -52,7 +63,8 @@ const ORD = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10
 export class Progression {
   events: EventDef[];
   readonly root = new THREE.Group();
-  private coins: Coin[] = [];
+  /** By COIN_CELL square: only the ones round the car are looked at. */
+  private coins = new Map<number, Coin[]>();
   private coinMesh: THREE.InstancedMesh;
   private gate: THREE.Mesh;
   private gateNext: THREE.Mesh;
@@ -98,6 +110,20 @@ export class Progression {
   /** Rivals in the current race (null: against the clock or online). */
   bots: RaceBots | null = null;
   botLevel: BotLevel | null = null;
+  /** The route on the ground and where you are on it (null: a rush, whose stops go in any order). */
+  private path: RacePath | null = null;
+  private tracker: Tracker | null = null;
+  /** The show: slipstream, calls, arrow, boards, slow motion. */
+  readonly feel: RaceFeel;
+  /** A room race: it runs for everyone, so no rematch or slow motion. */
+  private online = false;
+  /** Time at each checkpoint now, and in the best run. */
+  private splits: number[] = [];
+  private bestSplits: number[] | null = null;
+  /** Seconds until the results card shows, and what its buttons do. */
+  private cardIn = 0;
+  private gateW = 1;
+  private pose: PathPose = { x: 0, y: 0, z: 0, tx: 0, tz: 1, lo: 0, hi: 0, i: 0 };
   /** Launch: when the throttle went down during the countdown (s before GO), boost and hold left after it. */
   private throttleAt = -1;
   private throttleWas = false;
@@ -110,7 +136,6 @@ export class Progression {
     document.body.classList.remove('near-event');
   }
 
-  /** The button that closes the results, by what is being played with. */
   private nextKey() {
     const key = this.game.input.hint('interact');
     return key === null ? 'Tap' : `Press <b>${key}</b>`;
@@ -129,7 +154,7 @@ export class Progression {
 
   constructor(private game: Game) {
     const hub = game.world.spawns.find((s) => /chandni/i.test(s.name)) ?? game.world.spawns[0];
-    this.events = buildEvents(game.graph, hub, game.zone);
+    this.events = buildEvents(game.graph, hub, WORLD.id);
     this.placeCoins();
 
     // A gold rupee coin: a thick disc with an embossed rim.
@@ -151,12 +176,7 @@ export class Progression {
     // Event start beacons: tall light columns visible from afar.
     const beamGeo = new THREE.CylinderGeometry(2.2, 2.2, 60, 24, 1, true);
     beamGeo.translate(0, 30, 0);
-    const beamMat = new THREE.MeshBasicNodeMaterial({
-      color: 0xff9a1f, transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
-    });
-    // It clears close to the camera: from inside it would tint the whole street.
-    beamMat.opacityNode = smoothstep(4, 14, positionView.length()).mul(0.22);
-    this.beacons = new THREE.InstancedMesh(beamGeo, beamMat, this.events.length);
+    this.beacons = new THREE.InstancedMesh(beamGeo, beamMaterial(0xff9a1f, 0.3, 60), this.events.length);
     this.beacons.frustumCulled = false;
     this.events.forEach((e, i) => {
       this.m4.makeTranslation(e.start.x, this.groundY(e.start.x, e.start.z), e.start.z);
@@ -178,13 +198,30 @@ export class Progression {
     this.promptEl.addEventListener('click', () => game.input.press('interact'));
     this.fresh = game.save.data.stats.distance < 200;
     this.resultEl = el('event-result hidden');
-    this.resultEl.onclick = () => this.state === 'done' && this.dismissResult();
+    this.resultEl.addEventListener('click', (ev) => {
+      const act = (ev.target as HTMLElement).closest('button')?.dataset.act;
+      if (act) this.cardAct(act);
+    });
     this.stuntEl = el('stunt-pop');
     this.countEl = el('race-count hidden');
     this.boardEl = el('race-board hidden');
     this.stunts = new Stunts(game, (p) => this.stuntPop(p));
+    this.feel = new RaceFeel(game);
+    this.feel.pay = (n) => {
+      this.addCoins(n);
+      game.city.chime('coin');
+    };
+    this.root.add(this.feel.root);
     // Perfect launch: a push forward for a moment after GO.
     game.hooks.step.push(() => {
+      // Over the line: the car slows by itself behind the results.
+      if (this.state === 'done' && !this.online && !game.paused && game.input.throttle < 0.1) {
+        const v = game.sim.curr[S.speed], at = game.car.position;
+        if (v > 1.5) {
+          const f = -4 * game.sim.dt * (game.sim.getParam(game.sim.paramIndex('mass')) || 1200);
+          game.sim.applyCarImpulse(Math.sin(game.carYaw) * f, 0, Math.cos(game.carYaw) * f, at.x, at.y, at.z);
+        }
+      }
       if (this.launchBoost <= 0 || game.paused) return;
       this.launchBoost -= game.sim.dt;
       const m = game.sim.getParam(game.sim.paramIndex('mass')) || 1200;
@@ -196,6 +233,7 @@ export class Progression {
     game.onNearMiss = () => {
       this.bonus('Near miss', 25, true);
       this.stunts.nearMiss();
+      if (this.state === 'running') this.feel.nitro(0.4);
     };
     // Hitting someone on foot costs nothing (the crowd's shouts are the price); it still counts as a crash.
     game.onPedHit = () => {
@@ -242,7 +280,11 @@ export class Progression {
         const s = (k + 0.5) * (e.len / n);
         g.sample(e, s, tmp);
         const lat = (h - 0.65) * e.halfW * 1.2;
-        this.coins.push({ id: `${this.game.zone === 'starter' ? '' : `${this.game.zone}:`}${i}_${k}`, x: tmp.x + tmp.dz * lat, y: tmp.y + 1.1, z: tmp.z - tmp.dx * lat });
+        const x = tmp.x + tmp.dz * lat, z = tmp.z - tmp.dx * lat, area = areaAt(x, z).id, cell = coinCell(x, z);
+        const c = { id: `${area === 'starter' ? '' : `${area}:`}${i}_${k}`, x, y: tmp.y + 1.1, z };
+        const at = this.coins.get(cell);
+        if (at) at.push(c);
+        else this.coins.set(cell, [c]);
       }
     });
   }
@@ -270,6 +312,8 @@ export class Progression {
       if (label === 'Near miss') this.game.save.data.stats.nearMisses++;
     }
     this.addCoins(coins);
+    // Shown again with the results.
+    if (chain && this.active && this.state === 'running') this.feel.earn(label.startsWith('Drift') ? 'Drifts' : `${label}es`, coins);
     const sign = coins >= 0 ? '+' : '−';
     this.popEl.innerHTML = `${label}${chain && this.combo > 1 ? ` ×${Math.min(5, this.combo)}` : ''} <b>${sign}₹${Math.abs(coins)}</b>`;
     this.popEl.classList.remove('show', 'bad');
@@ -312,7 +356,8 @@ export class Progression {
     const today = this.day;
     const col = game.save.data.collected;
     let n = 0;
-    for (const c of this.coins) {
+    // (The car's square and the eight round it.)
+    for (let k = 0; k < 9; k++) for (const c of this.coins.get(coinCell(p.x + ((k % 3) - 1) * COIN_CELL, p.z + (Math.floor(k / 3) - 1) * COIN_CELL)) ?? NO_COINS) {
       if (Math.abs(c.x - p.x) > 140 || Math.abs(c.z - p.z) > 140) continue;
       if (col[c.id] === today) continue;
       const d = Math.hypot(c.x - p.x, c.y - 1 - p.y, c.z - p.z);
@@ -341,6 +386,7 @@ export class Progression {
         this.driftTime += dt;
       } else if (this.driftTime > 0) {
         if (slip < 0.15 || speed < 5) {
+          if (this.driftTime > 1.2 && this.state === 'running') this.feel.nitro(Math.min(2, this.driftTime * 0.35));
           if (this.driftTime > 1.2) this.bonus(`Drift ${this.driftTime.toFixed(1)}s`, Math.round(this.drift * 1.5), true);
           this.drift = this.driftTime = 0;
         }
@@ -364,6 +410,7 @@ export class Progression {
     // (Not behind the menus either: the camera circles the car, right through a beacon it's parked in.)
     const on = !!this.active && this.state !== 'done';
     if (on !== this.inEvent) document.body.classList.toggle('in-event', (this.inEvent = on));
+    beamNight.value = game.env.night;
     this.beacons.visible = !game.paused && (!this.active || this.state === 'done');
 
     if (game.save.data.coins !== this.shownCoins) {
@@ -393,6 +440,21 @@ export class Progression {
     this.done.clear();
     this.t = 0;
     this.state = 'countdown';
+    this.online = slot !== undefined;
+    this.cardIn = 0;
+    g.closePanel = null;
+    this.splits = [];
+    this.bestSplits = null;
+    try {
+      this.bestSplits = JSON.parse(localStorage.getItem(`carwala.splits.${e.id}`) ?? 'null');
+      // (A route that has changed since has other marks.)
+      if (this.bestSplits?.length !== e.checkpoints.length * e.laps) this.bestSplits = null;
+    } catch {
+      /* none */
+    }
+    this.path = e.kind === 'rush' ? null : new RacePath(g.graph, e, 46);
+    this.tracker = this.path && new Tracker(this.path);
+    if (this.tracker) this.tracker.s = this.tracker.at = this.path!.startS;
     this.countdown = 3.5;
     this.arrived = false;
     this.hurt = 0;
@@ -408,8 +470,8 @@ export class Progression {
     void this.loadGhost(e);
     let x = e.start.x, z = e.start.z, yaw = startHeading(g.graph, e), y: number | null = null;
     if (slot !== undefined || level) {
-      const path = new RacePath(g.graph, e, 46);
-      const n = level ? BOT_LEVELS[level].count + 1 : (slot ?? 0) + 1;
+      const path = this.path ?? new RacePath(g.graph, e, 46);
+      const n = level ? rivalCount(e, level) + 1 : (slot ?? 0) + 1;
       const slots = gridSlots(path, n);
       const mine = level ? Math.min(2, n - 1) : slot!;
       const pose = path.at(slots[mine].s, { x: 0, y: 0, z: 0, tx: 0, tz: 1, lo: 0, hi: 0, i: 0 });
@@ -418,12 +480,13 @@ export class Progression {
       yaw = Math.atan2(pose.tx, pose.tz);
       y = pose.y;
       if (level) {
-        this.bots = new RaceBots(g, e, level, slots, path, mine);
+        this.bots = new RaceBots(g, e, level, slots, path, mine, this.tracker!);
         this.bots.playerS = slots[mine].s;
         this.botLevel = level;
         this.botClock = 0;
       }
     }
+    this.feel.begin(e, this.path, this.tracker, this.bots);
     await g.teleport(x, (y ?? this.groundY(x, z)) + 0.6, z, yaw);
     if (id !== this.runId) return;
     // The count starts once the car is on the line (streaming the start in can take a moment).
@@ -528,39 +591,90 @@ export class Progression {
   dismissResult() {
     if (this.state !== 'done') return;
     this.resultEl.classList.add('hidden');
+    this.game.closePanel = null;
+    this.cardIn = 0;
     this.state = 'idle';
     this.active = null;
+    this.feel.end();
     this.clearBots();
   }
 
-  /**
-   * The car drove across into the next map (Game.enterZone): that map's events, beacons and
-   * coins. Events never cross (the seam is closed during one), so only a finished one is left.
-   */
-  setZone() {
-    const g = this.game;
-    const hub = g.world.spawns.find((s) => /chandni/i.test(s.name)) ?? g.world.spawns[0];
-    this.events = buildEvents(g.graph, hub, g.zone);
-    this.coins = [];
-    this.placeCoins();
-    if (this.beacons.instanceMatrix.count < this.events.length) {
-      const old = this.beacons;
-      this.beacons = new THREE.InstancedMesh(old.geometry, old.material, this.events.length);
-      this.beacons.frustumCulled = false;
-      this.root.remove(old);
-      old.dispose();
-      this.root.add(this.beacons);
+  /** A button on the results card. */
+  private cardAct(act: string) {
+    const e = this.active, lv = this.botLevel;
+    if (this.state !== 'done' || !e) return;
+    const next = act === 'next' ? this.nextEvent(e, lv) : act === 'again' ? e : null;
+    this.dismissResult();
+    if (next) void this.startEvent(next, undefined, lv);
+  }
+
+  /** What to run after this one: the nearest of its kind (against rivals or alone) that isn't won yet. */
+  private nextEvent(e: EventDef, level: BotLevel | null) {
+    const p = this.game.car.position, wins = level ? botWins() : null, best = this.game.save.data.best;
+    let near: EventDef | null = null, nd = Infinity, any: EventDef | null = null, ad = Infinity;
+    for (const x of this.events) {
+      if (x === e || (level && !RACEABLE[x.kind])) continue;
+      const d = Math.hypot(x.start.x - p.x, x.start.z - p.z);
+      if (d < ad) {
+        ad = d;
+        any = x;
+      }
+      if ((wins ? wins[x.id]?.[level!] === 1 : best[x.id] <= x.medals[0]) || d >= nd) continue;
+      nd = d;
+      near = x;
     }
-    this.beacons.count = this.events.length;
-    this.events.forEach((e, i) => {
-      this.m4.makeTranslation(e.start.x, this.groundY(e.start.x, e.start.z), e.start.z);
-      this.beacons.setMatrixAt(i, this.m4);
-    });
-    this.beacons.instanceMatrix.needsUpdate = true;
-    this.nearEvent = null;
-    this.hidePrompt();
-    if (this.state === 'done') this.dismissResult();
-    this.refreshBlips();
+    return near ?? any;
+  }
+
+  /** The buttons under the results: the next race and this one again, one press each. */
+  private cardButtons(e: EventDef, good: boolean) {
+    const k = (a: 'interact' | 'reset') => {
+      const key = this.game.input.hint(a);
+      return key ? `<kbd>${key}</kbd>` : '';
+    };
+    const x = '<button class="ui-close er-x" data-act="close" aria-label="Close"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><path d="M5 5l10 10M15 5L5 15"/></svg></button>';
+    if (this.online) return `${x}<div class="er-acts"><button class="ui-btn primary" data-act="close">Continue ${k('interact')}</button></div>`;
+    const n = this.nextEvent(e, this.botLevel);
+    const next = n ? `<button class="ui-btn${good ? ' primary' : ''}" data-act="next"><span>Next: ${n.name}</span>${k('interact')}</button>` : '';
+    return `${x}<div class="er-acts">${next}<button class="ui-btn${good ? '' : ' primary'}" data-act="again"><span>${good ? 'Rematch' : 'Try again'}</span>${k('reset')}</button></div>`;
+  }
+
+  /** What was earned on the way (paid as it happened). */
+  private earnedRows() {
+    let out = '';
+    const nitro = this.feel.bottle ? 'nitro' : '';
+    for (const x of this.feel.tally.values()) out += `<li><span>${x.label} <small>×${x.n}</small></span><b>${x.coins ? `+₹${x.coins.toLocaleString('en-IN')}` : nitro}</b></li>`;
+    return out;
+  }
+
+  /** Shows the results (a moment after the line, so the finish is seen). */
+  private showCard() {
+    this.cardIn = 0;
+    this.resultEl.classList.remove('hidden');
+    this.game.closePanel = () => this.dismissResult();
+  }
+
+  /** Back onto the route, facing along it and rolling, clear of other cars. */
+  private backOnRoute() {
+    const g = this.game, P = this.path, T = this.tracker;
+    if (!P || !T) return;
+    const q = this.pose;
+    let x = 0, z = 0;
+    for (let back = 0; back < 80; back += 7) {
+      P.at(Math.max(2, Math.min(T.s, P.finishS - 5) - back), q);
+      const lat = Math.max(q.lo, Math.min(q.hi, 1));
+      x = q.x + q.tz * lat;
+      z = q.z - q.tx * lat;
+      const near = (o: { x: number; z: number }) => Math.abs(o.x - x) < 6 && Math.abs(o.z - z) < 6;
+      if (!g.traffic.agents.some((a) => !a.gone && near(a)) && !this.bots?.bots.some(near) && !g.postNear(x, z, 1.4)) break;
+    }
+    g.sim.setSpawn(x, q.y + 0.8, z, Math.atan2(q.tx, q.tz));
+    g.sim.resetCar();
+    const push = (g.sim.getParam(g.sim.paramIndex('mass')) || 1200) * 9;
+    g.sim.applyCarImpulse(q.tx * push, 0, q.tz * push, x, q.y + 0.8, z);
+    g.rig.snap();
+    this.t += RESET_COST;
+    this.feel.show(`+${RESET_COST} s`, 'Back on the road', 'down', true);
   }
 
   abandon() {
@@ -570,6 +684,9 @@ export class Progression {
     this.clearBots();
     this.active = null;
     this.state = 'idle';
+    this.feel.end();
+    this.game.closePanel = null;
+    this.cardIn = 0;
     this.game.holdCar = false;
     this.launchBoost = 0;
     this.countEl.classList.add('hidden');
@@ -599,8 +716,22 @@ export class Progression {
       this.cp = best;
     }
     const c = e.checkpoints[this.cp];
-    this.game.routeTo(c ?? null);
+    this.game.routeTo(c ?? null, c ? this.lineAhead() : null);
     this.placeGates();
+  }
+
+  /** The race line from the car (or from where it was last on it) to the next checkpoint: what the ribbon and the radar show. */
+  private lineAhead() {
+    const P = this.path, T = this.tracker;
+    if (!P || !T) return null;
+    const to = P.cpS[this.lap * this.active!.checkpoints.length + this.cp] ?? P.finishS, q = this.pose, out: number[] = [];
+    for (let s = Math.max(2, Math.min(T.at, to - 12)); s < to; s += 6) {
+      P.at(s, q);
+      out.push(q.x, q.z);
+    }
+    P.at(to, q);
+    out.push(q.x, q.z);
+    return out;
   }
 
   private placeGates() {
@@ -610,19 +741,26 @@ export class Progression {
       this.gate.visible = this.gateNext.visible = false;
       return;
     }
-    const prev = this.cp > 0 ? e.checkpoints[this.cp - 1] : e.start;
-    const yaw = Math.atan2(c.x - prev.x, c.z - prev.z);
-    const y = this.groundY(c.x, c.z);
-    this.gate.position.set(c.x, y + 3.2, c.z);
-    this.gate.rotation.set(0, yaw, 0);
+    this.gateW = this.setGate(this.gate, c, this.cp > 0 ? e.checkpoints[this.cp - 1] : e.start, this.lap * e.checkpoints.length + this.cp);
     this.gate.visible = true;
     const nextIdx = e.kind === 'rush' ? -1 : this.cp + 1 < e.checkpoints.length ? this.cp + 1 : this.lap + 1 < e.laps ? 0 : -1;
     const n = nextIdx >= 0 ? e.checkpoints[nextIdx] : null;
     this.gateNext.visible = !!n;
-    if (n) {
-      this.gateNext.position.set(n.x, this.groundY(n.x, n.z) + 3.2, n.z);
-      this.gateNext.rotation.set(0, Math.atan2(n.x - c.x, n.z - c.z), 0);
+    if (n) this.gateNext.scale.set(this.setGate(this.gateNext, n, c, this.lap * e.checkpoints.length + this.cp + 1), 1, 1);
+  }
+
+  /** Stands a ring across the road the route takes there, as wide as that road; returns its width scale. */
+  private setGate(ring: THREE.Mesh, c: { x: number; z: number }, from: { x: number; z: number }, k: number) {
+    const P = this.path;
+    if (P && k < P.cpS.length) {
+      const q = P.at(P.cpS[k], this.pose), mid = (q.lo + q.hi) / 2;
+      ring.position.set(q.x + q.tz * mid, q.y + 3.2, q.z - q.tx * mid);
+      ring.rotation.set(0, Math.atan2(q.tx, q.tz), 0);
+      return Math.max(1, Math.min(2.6, (q.hi - q.lo + 2.6) / 8.4));
     }
+    ring.position.set(c.x, this.groundY(c.x, c.z) + 3.2, c.z);
+    ring.rotation.set(0, Math.atan2(c.x - from.x, c.z - from.z), 0);
+    return 1;
   }
 
   private updateEvent(dt: number) {
@@ -662,9 +800,18 @@ export class Progression {
         if (RACEABLE[near.kind] && this.openEvent) this.openEvent(near.id);
         else void this.startEvent(near);
       }
-      if (this.state === 'done' && g.input.actions.interact) {
-        g.input.actions.interact = false;
-        this.dismissResult();
+      if (this.state === 'done') {
+        const a = g.input.actions;
+        if (this.cardIn > 0) {
+          // (In real time: the world is in slow motion. A press doesn't wait for it.)
+          if (performance.now() > this.cardIn || a.interact) this.showCard();
+        } else if (!g.paused && !g.minimap.bigOpen) {
+          if (a.interact) this.cardAct(this.online ? 'close' : 'next');
+          else if (a.reset && !this.online) this.cardAct('again');
+        }
+        a.interact = a.reset = false;
+        this.feel.update(dt, 'done', 0);
+        if ((this.state as RunState) !== 'done') return;
       }
       // Rivals drive on to the line behind the results.
       if (this.bots) {
@@ -683,9 +830,14 @@ export class Progression {
     const damage = g.save.data.owned[g.save.data.current].damage;
     this.hurt += Math.max(0, damage - this.lastDamage);
     this.lastDamage = damage;
-    if (g.input.actions.reset && this.state === 'running' && !g.paused && !g.minimap.bigOpen) {
+    if (this.state === 'running' && ((g.input.actions.reset && !g.paused && !g.minimap.bigOpen) || this.feel.stranded)) {
       // Resetting during an event costs time.
-      this.t += 3;
+      if (this.path) this.backOnRoute();
+      else {
+        if (!g.input.actions.reset) g.resetCar();
+        this.t += RESET_COST;
+      }
+      this.feel.rested();
     }
     if (this.state === 'countdown') {
       this.countdown -= dt;
@@ -702,6 +854,7 @@ export class Progression {
         this.bots.update(dt, null);
         this.syncBotDots();
       }
+      this.feel.update(dt, 'countdown', 0);
       const L = this.botLevel ? BOT_LEVELS[this.botLevel] : null;
       this.setHtml(this.hudEl, `<div class="eh-name">${e.name}</div><div class="eh-meta">${EVENT_LABELS[e.kind]}${e.laps > 1 ? ` · ${e.laps} laps` : ''} · ${(e.length / 1000).toFixed(1)} km` +
         `${L ? ` · vs ${this.bots!.bots.length} ${L.label.toLowerCase()} rivals${this.bots!.bots.some((b) => b.thug) ? ', <i class="gang-mark"></i> gang in the field' : ''}` : ''}</div>`);
@@ -712,8 +865,9 @@ export class Progression {
     this.t += dt;
     if (this.goFlash > 0 && (this.goFlash -= dt) <= 0) this.countEl.classList.add('hidden');
     if (this.holdAfterGo > 0 && (this.holdAfterGo -= dt) <= 0) g.holdCar = false;
+    this.tracker?.update(p.x, p.z, this.lap * e.checkpoints.length + this.cp);
+    this.feel.update(dt, 'running', this.lap * e.checkpoints.length + this.cp);
     if (this.bots) {
-      this.bots.trackPlayer(p.x, p.z, this.lap * e.checkpoints.length + this.cp);
       this.bots.update(dt, this.t);
       this.botClock = this.t;
       this.syncBotDots();
@@ -747,7 +901,7 @@ export class Progression {
     }
     // Pulse the gate.
     const pulse = 1 + Math.sin(this.t * 6) * 0.04;
-    this.gate.scale.setScalar(pulse);
+    this.gate.scale.set(pulse * this.gateW, pulse, pulse);
 
     // A rush's stops count in any order: whichever one you drive into, not just the one the GPS picked.
     if (e.kind === 'rush') {
@@ -755,8 +909,15 @@ export class Progression {
       if (hit >= 0) this.cp = hit;
     }
     const c = e.checkpoints[this.cp];
-    if (c && Math.hypot(c.x - p.x, c.z - p.z) < 9) {
+    // Past it anywhere across the road counts, not only through the ring; the finish is the line itself.
+    const T = this.tracker, k = this.lap * e.checkpoints.length + this.cp, at = this.path?.cpS[k] ?? Infinity;
+    if (c && ((Math.hypot(c.x - p.x, c.z - p.z) < 9 && (!T || k + 1 < total)) || (T && T.miss < 14 && T.at >= at && T.at < at + 40))) {
       g.city.chime('checkpoint');
+      if (e.kind !== 'rush') {
+        this.splits.push(Math.round(this.t * 100) / 100);
+        const was = this.bestSplits?.[k];
+        if (was !== undefined && !this.bots && k + 1 < total) this.feel.show(`${this.t <= was ? '−' : '+'}${Math.abs(this.t - was).toFixed(2)}`, 'against your best', this.t <= was ? 'up' : 'down');
+      }
       if (e.kind === 'rush') {
         this.done.add(this.cp);
         if (this.done.size >= e.checkpoints.length) return this.finish(true);
@@ -766,7 +927,7 @@ export class Progression {
           this.lap++;
           if (this.lap >= e.laps) return this.finish(true);
           this.cp = 0;
-          g.hud.toast(`Lap ${this.lap + 1}/${e.laps}`);
+          this.feel.show(this.lap + 1 === e.laps ? 'Last lap' : `Lap ${this.lap + 1} of ${e.laps}`, '', 'gold', true);
         }
       }
       this.routeToNext();
@@ -782,6 +943,7 @@ export class Progression {
     this.samples.push([Math.round(this.t * 100) / 100, Math.round(g.car.position.x * 100) / 100, Math.round(g.car.position.z * 100) / 100, g.carYaw]);
     this.gate.visible = this.gateNext.visible = false;
     this.hudEl.classList.add('hidden');
+    this.feel.over();
     g.routeTo(null);
     const d = g.save.data;
     let medal = -1;
@@ -804,6 +966,7 @@ export class Progression {
           localStorage.setItem(`carwala.ghost.${e.id}`, JSON.stringify({
             name: 'You', time: this.t, car: d.current, color: d.owned[d.current].look.color, samples: this.samples,
           } satisfies GhostRun));
+          if (this.path) localStorage.setItem(`carwala.splits.${e.id}`, JSON.stringify(this.splits));
         } catch {
           /* storage full: skip the ghost */
         }
@@ -816,15 +979,26 @@ export class Progression {
     this.game.holdCar = false;
     this.launchBoost = 0;
     if (this.bots) return this.finishRace(e, ok, extra);
-    const names = ['Gold', 'Silver', 'Bronze', 'Finished'];
-    this.resultEl.className = `event-result medal-${ok ? medal : 'fail'}`;
+    const names = ['Gold', 'Silver', 'Bronze', 'Finished'], rows = this.earnedRows();
+    const total = pay + [...this.feel.tally.values()].reduce((a, x) => a + x.coins, 0);
+    this.resultEl.className = `event-result medal-${ok ? medal : 'fail'} hidden`;
     this.resultEl.innerHTML = ok
       ? `<div class="er-medal">${names[medal]}</div><div class="er-name">${e.name}</div><div class="er-time">${fmt(this.t)}</div>${extra}` +
-        `<div class="er-pay">+₹${pay.toLocaleString('en-IN')}</div><div class="er-key">${this.nextKey()} to continue</div>`
-      : `<div class="er-medal">Time up</div><div class="er-name">${e.name}</div><div class="er-key">${this.nextKey()} to continue</div>`;
+        `${rows ? `<ul class="er-earned"><li><span>Prize</span><b>+₹${pay.toLocaleString('en-IN')}</b></li>${rows}</ul>` : ''}` +
+        `<div class="er-pay">+₹${total.toLocaleString('en-IN')}</div>${this.cardButtons(e, medal < 3)}`
+      : `<div class="er-medal">Time up</div><div class="er-name">${e.name}</div>${this.cardButtons(e, false)}`;
+    this.reveal(ok);
     g.city.chime(ok ? 'medal' : 'fail');
     g.save.touch();
     this.refreshBlips();
+  }
+
+  /** Slow motion over the line, then the card. */
+  private reveal(ok: boolean) {
+    if (ok && !this.online) {
+      this.feel.slowMotion();
+      this.cardIn = performance.now() + CARD_WAIT * 1000;
+    } else this.showCard();
   }
 
   /** GO: the car is let go; a launch judged on when the throttle went down. */
@@ -838,6 +1012,7 @@ export class Progression {
     if (at >= 0 && at <= 1.05) {
       this.launchBoost = 1.1;
       note = 'Perfect launch';
+      this.feel.nitro(1);
     } else if (at > 2.05) {
       // Floored it on 3: held for a moment while the clock runs.
       this.holdAfterGo = 0.8;
@@ -880,14 +1055,16 @@ export class Progression {
     const b = this.bots;
     if (!b) return;
     const y = this.you();
-    const list = b.standings(y.name, y.car, y.color, null);
+    const v = Math.max(8, Math.abs(this.game.sim.curr[S.speed]));
+    const list = b.standings(y.name, y.car, y.color, null, v);
     const me = list.findIndex((r) => r.you);
     const mine = list[me];
     const rows = list.map((r, i) => {
-      const gap = r.you ? '' : r.finished !== null ? 'Finished' : `${r.s > mine.s ? '▲' : '▼'} ${Math.round(Math.abs(r.s - mine.s))} m`;
+      const gap = r.you ? '' : r.finished !== null ? 'Finished' : `${r.s > mine.s ? '+' : '−'}${(Math.abs(r.s - mine.s) / (r.s > mine.s ? v : Math.max(8, r.v))).toFixed(1)} s`;
       return `<li class="${r.you ? 'you' : ''}"><i>${i + 1}</i>${r.gang ? '<i class="gang-mark"></i>' : `<s style="background:#${r.color.toString(16).padStart(6, '0')}"></s>`}<span>${r.you ? 'You' : r.name}</span><em>${gap}</em></li>`;
     }).join('');
     const p = me + 1;
+    this.feel.placeNow(p, list);
     this.boardEl.classList.remove('hidden');
     this.setHtml(this.boardEl, `<div class="rb-pos"><b>${p}</b><sup>${ORD(p).slice(-2)}</sup><span>/ ${list.length}</span></div><ol>${rows}</ol>`);
   }
@@ -909,8 +1086,12 @@ export class Progression {
     const pay = ok ? Math.round((e.reward[0] * L.pay * (PLACE_PAY[place - 1] ?? 0.04)) / 10) * 10 : 0;
     // Winning against a gang pays a bit on top.
     const bonus = ok && place === 1 && b.bots.some((x) => x.thug) ? gangBonus(e, this.botLevel!, L.pay) : 0;
-    if (pay) this.addCoins(pay + bonus);
-    if (bonus) extra += `<div class="er-line er-gang"><i class="gang-mark"></i> Gang beaten <b>+₹${bonus.toLocaleString('en-IN')}</b></div>`;
+    // Nobody's bumper but your own: a tenth on top.
+    const clean = ok && pay && this.hurt < 0.004 ? Math.round(pay / 100) * 10 : 0;
+    if (pay) this.addCoins(pay + bonus + clean);
+    const gap = ok && list.length > 1 ? Math.abs((list[place === 1 ? 1 : place - 2].time ?? 1e9) - this.t) : 1e9;
+    if (gap < 0.3) this.feel.show('Photo finish', `${gap.toFixed(2)} s ${place === 1 ? 'ahead of' : 'behind'} ${list[place === 1 ? 1 : place - 2].name}`, 'gold', true);
+    else if (ok) this.feel.show(place === 1 ? 'You win' : ORD(place), fmt(this.t), place === 1 ? 'gold' : 'plain', true);
     if (ok) {
       const wins = botWins();
       const w = (wins[e.id] ??= {});
@@ -925,15 +1106,18 @@ export class Progression {
     const winner = list[0].time ?? 0;
     const rows = list.map((r, i) => {
       const t = r.time === null ? 'DNF' : i === 0 ? fmt(r.time) : `+${r.time - winner < 60 ? (r.time - winner).toFixed(2) : fmt(r.time - winner)}`;
-      const prize = r.you && pay ? `+₹${pay.toLocaleString('en-IN')}` : '';
-      return `<tr class="${r.you ? 'you' : ''}"><td>${i + 1}</td><td>${r.gang ? '<i class="gang-mark"></i>' : `<s style="background:#${r.color.toString(16).padStart(6, '0')}"></s>`}${r.you ? 'You' : r.name}<small>${r.gang ? 'Gang · ' : ''}${r.car}</small></td><td>${t}</td><td>${prize}</td></tr>`;
+      return `<tr class="${r.you ? 'you' : ''}"><td>${i + 1}</td><td>${r.gang ? '<i class="gang-mark"></i>' : `<s style="background:#${r.color.toString(16).padStart(6, '0')}"></s>`}${r.you ? 'You' : r.name}<small>${r.gang ? 'Gang · ' : ''}${r.car}</small></td><td>${t}</td></tr>`;
     }).join('');
     const tier = place <= 3 && ok ? place - 1 : 'fail';
-    this.resultEl.className = `event-result race-result medal-${tier}`;
+    const earned = this.earnedRows(), extras = [...this.feel.tally.values()].reduce((a, x) => a + x.coins, 0);
+    const money = pay + bonus + clean + extras, li = (l: string, n: number) => (n ? `<li><span>${l}</span><b>+₹${n.toLocaleString('en-IN')}</b></li>` : '');
+    this.resultEl.className = `event-result race-result medal-${tier} hidden`;
     this.resultEl.innerHTML =
       `<div class="er-medal">${ok ? ORD(place) : 'DNF'}</div><div class="er-name">${e.name} · ${L.label} rivals</div>` +
       `${ok ? `<div class="er-time">${fmt(this.t)}</div>` : ''}${extra}<table class="er-table">${rows}</table>` +
-      `${pay ? `<div class="er-pay">+₹${(pay + bonus).toLocaleString('en-IN')}</div>` : '<div class="er-line">No prize</div>'}<div class="er-key">${this.nextKey()} to continue</div>`;
+      `<ul class="er-earned">${li(`${ORD(place)} place`, pay)}${li('Gang beaten', bonus)}${li('Not a scratch', clean)}${earned}</ul>` +
+      `${money ? `<div class="er-pay">+₹${money.toLocaleString('en-IN')}</div>` : '<div class="er-line">No prize</div>'}${this.cardButtons(e, ok && place === 1)}`;
+    this.reveal(ok);
     this.boardEl.classList.add('hidden');
     g.city.chime(ok && place <= 3 ? 'medal' : 'fail');
     g.save.touch();

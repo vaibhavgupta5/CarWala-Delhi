@@ -64,7 +64,7 @@ const TURN_G: Record<string, number> = { bus: 1.6, tempo: 2.0, erick: 1.8, cycle
 /** Which kinds use which roads, with weights. */
 const MIX_CACHE = new Map<string, [string, number][]>();
 function mixFor(e: Edge): [string, number][] {
-  const key = e.pedestrian ? 'p' : `r${Math.min(3, e.rank)}`;
+  const key = e.pedestrian ? 'p' : e.cls === 'motorway' ? 'm' : `r${Math.min(3, e.rank)}`;
   let m = MIX_CACHE.get(key);
   if (!m) MIX_CACHE.set(key, (m = splitCars(baseMix(e))));
   return m;
@@ -78,6 +78,8 @@ function splitCars(mix: [string, number][]): [string, number][] {
 
 function baseMix(e: Edge): [string, number][] {
   if (e.pedestrian) return [['cyclerick', 4], ['thela', 3], ['erick', 2], ['cow', 0.6], ['dog', 1], ['chaat', 0.8]];
+  // Expressways: motor traffic only, no carts and no cattle.
+  if (e.cls === 'motorway') return [['car', 8], ['bike', 2], ['taxi', 1.6], ['bus', 1.1], ['tempo', 1.6], ['auto', 0.5]];
   if (e.rank <= 1) return [['bike', 4], ['erick', 3], ['cyclerick', 2.5], ['thela', 1.6], ['auto', 1.5], ['car', 1.5], ['cow', 0.7], ['tempo', 0.5], ['dog', 0.8], ['chaat', 0.6]];
   if (e.rank === 2) return [['car', 4], ['bike', 4], ['auto', 3], ['erick', 1.5], ['cyclerick', 1], ['tempo', 1], ['cow', 0.4], ['thela', 0.5], ['taxi', 0.5], ['dog', 0.4], ['chaat', 0.3]];
   return [['car', 6], ['bike', 4], ['auto', 3], ['bus', 0.8], ['tempo', 1], ['taxi', 0.6], ['erick', 0.6], ['cow', 0.25], ['dog', 0.15]];
@@ -1896,7 +1898,7 @@ export class Traffic implements HitTaker {
       if (a.ut < 0) gap = Math.min(gap, this.junctionGap(a, toEnd));
 
       // Speed: the road's, slower into turns and U-turns, nothing while stopped for a reason.
-      let want = a.vmax * (a.edge.rank <= 1 ? 0.6 : 1);
+      let want = a.vmax * (a.edge.rank <= 1 ? 0.6 : a.edge.cls === 'motorway' ? 1.7 : 1);
       const bc = a.idm.b;
       let cap = Infinity;
       if (a.ut >= 0) cap = a.kind === 'bike' ? 3.5 : 2.5;

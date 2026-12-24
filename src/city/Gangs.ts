@@ -5,7 +5,7 @@ import { buildCar, defaultLook, type BuiltCar } from '../cars/CarModel';
 import { bakedCar, loadCar } from '../cars/baked';
 import { Distant } from '../cars/distant';
 import { carById } from '../cars/catalog';
-import { FOLDED, J, LEG, lineBlocked, moveAmount, NJ, phaseRate, runBlend, walkPose } from './crowdLogic';
+import { fitToFight, FOLDED, J, LEG, lineBlocked, moveAmount, NJ, phaseRate, runBlend, walkPose } from './crowdLogic';
 import { buildSuvExtras } from './gangMeshes';
 import { FEATURE, GANG_TYPES, makeLook, People, peopleLod, peopleShadow, type Look } from './people';
 import { NpcBoxes, inertiaOf, satBoxes, shareHit, type Body2, type HitTaker, type Share } from './contacts';
@@ -127,6 +127,8 @@ interface Man extends GunTarget {
   rewarded: boolean;
   /** Seconds to the next look at the ground under him. */
   groundT: number;
+  /** >0: someone who mustn't be hit was in his line of fire: he steps sideways. */
+  held: number;
   foe: Man | null;
 }
 
@@ -326,6 +328,9 @@ export class Gangs implements HitTaker {
   /** Whose shot is in the air (his own side doesn't stop it). */
   private shooter: Group | null = null;
   private local = new THREE.Vector3();
+  /** Someone running from it all shouts, a moment after the one who was hit: seconds to go (0 none), and where. */
+  private cry = { t: 0, x: 0, z: 0 };
+  private nearest = { x: 0, z: 0 };
 
   /** A skull over the boss of each group and the car (amber: about, red: after you), so they stand out in a crowd. */
   private marks: THREE.Sprite[] = [];
@@ -368,6 +373,29 @@ export class Gangs implements HitTaker {
     document.body.append(this.edgeEl);
 
     game.hitTakers.push(this);
+    game.crowd.gangNear = (x, z) => this.nearTo(x, z);
+  }
+
+  /** The gangster on his feet, or gang car, nearest (x, z) (shared object), or null. */
+  private nearTo(x: number, z: number) {
+    const n = this.nearest;
+    let bd = Infinity;
+    for (const g of this.groups)
+      for (const m of g.men) {
+        const d = Math.hypot(m.x - x, m.z - z);
+        if (d >= bd || m.down > 0 || m.out) continue;
+        bd = d;
+        n.x = m.x;
+        n.z = m.z;
+      }
+    for (const s of this.suvs) {
+      const d = Math.hypot(s.x - x, s.z - z);
+      if (d >= bd || !s.on || s.mode === 'dead') continue;
+      bd = d;
+      n.x = s.x;
+      n.z = s.z;
+    }
+    return bd < 60 ? n : null;
   }
 
   /** The car's parts still to be drawn for the first time (see readySuv). */
@@ -494,7 +522,8 @@ export class Gangs implements HitTaker {
   /** No trouble in events, or on the start line. */
   private get quiet() {
     const g = this.game;
-    return g.holdCar || g.hitTakers.some((h) => h !== this) || g.minimap.checkpoints.length > 0;
+    // (A race's rivals; the airport's planes are always there.)
+    return g.holdCar || g.hitTakers.some((h) => h !== this && 'bots' in h) || g.minimap.checkpoints.length > 0;
   }
 
   // ---------------------------------------------------------------------------
@@ -594,7 +623,7 @@ export class Gangs implements HitTaker {
       size: (i === 0 ? 1.06 : 0.99) + Math.random() * 0.05, build: posh ? 1 + Math.random() * 0.12 : i === 1 ? 1.2 : 0.96 + Math.random() * 0.16,
       look: dressed(posh, i === 0, !posh && (i === 0 || Math.random() < 0.3)),
       j: new Float32Array(NJ), sprawl: new Float32Array(NJ), pole: new THREE.Vector3(0, 1, 0), alpha: 0, drawn: 0, fire: 0.4 + Math.random(), recoil: 0, atk: 0, atkLen: 0.6, atkHit: false,
-      down: 0, stagger: 0, out: false, lie: 0, landed: false, vx: 0, vy: 0, vz: 0, hipY: 0, ori: new THREE.Quaternion(), w: new THREE.Vector3(), rewarded: false, groundT: Math.random() * 0.2, foe: null,
+      down: 0, stagger: 0, out: false, lie: 0, landed: false, vx: 0, vy: 0, vz: 0, hipY: 0, ori: new THREE.Quaternion(), w: new THREE.Vector3(), rewarded: false, groundT: Math.random() * 0.2, held: 0, foe: null,
     };
     m.ox = m.x;
     m.oz = m.z;
@@ -727,6 +756,7 @@ export class Gangs implements HitTaker {
     this.hurtAge += dt;
     if (this.hurtAge > 35) this.hurt = 0;
     this.unprovoked -= dt;
+    if (this.cry.t > 0 && (this.cry.t -= dt) <= 0 && Math.hypot(this.cry.x - this.P.x, this.cry.z - this.P.z) < 45) this.game.barks.say('fightScatter', 'ped', false, this.cry.x, this.cry.z);
     const density = this.game.settings.crowdDensity;
     const quiet = this.quiet;
     this.nextGroup -= dt;
@@ -869,7 +899,7 @@ export class Gangs implements HitTaker {
     }
     let best: Ped | null = null, bd = 11 * 11;
     for (const p of this.game.crowd.peds) {
-      if (p.removed || p.role !== 0 || p.down > 0 || p.stagger > 0 || p.home || p.chase > 0 || p.flee > 0 || p.fadeDir !== 0 || p.age !== 'adult' || p.fem) continue;
+      if (p.removed || p.role !== 0 || p.down > 0 || p.stagger > 0 || p.home || p.chase > 0 || p.flee > 0 || p.fadeDir !== 0 || p.age !== 'adult' || p.fem || !fitToFight(p.hurt)) continue;
       const d2 = (p.x - b.x) ** 2 + (p.z - b.z) ** 2;
       if (d2 < bd && d2 > 1) {
         bd = d2;
@@ -1136,7 +1166,12 @@ export class Gangs implements HitTaker {
     }
     const dx = tx - m.x, dz = tz - m.z, d = Math.hypot(dx, dz) || 0.01;
     m.want = Math.atan2(dx, dz);
-    if (g.after === 2 && g.ped && g.ped.role === 0 && g.ped.flee <= 0) g.ped.idle = Math.max(g.ped.idle, 0.4);
+    if (g.after === 2 && g.ped) {
+      // Once he's on the ground they leave off, and stand over him.
+      if (g.ped.down > 0 && m.atk <= 0) return;
+      // Cornered, until the first blow; then he limps off as best he can.
+      if (g.ped.role === 0 && g.ped.flee <= 0 && fitToFight(g.ped.hurt)) g.ped.idle = Math.max(g.ped.idle, 0.4);
+    }
     if (isGun(m.weapon)) {
       // Guns keep their distance: close in when far or blocked, else stand and fire.
       const blocked = lineBlocked(m.x, m.z, tx, tz, this.solid, 1.5, 0.5, 0.8);
@@ -1146,6 +1181,11 @@ export class Gangs implements HitTaker {
         m.want = NaN;
       }
       m.fire -= dt;
+      if (m.held > 0) {
+        m.held -= dt;
+        const v = m.fx < 0 ? -1.6 : 1.6;
+        this.step(m, (dz / d) * v * dt, (-dx / d) * v * dt);
+      }
       if (m.fire <= 0 && m.drawn > 0.9 && !blocked && d < 60) {
         m.fire = (m.weapon === 3 ? 2.2 : g.after === 1 ? 0.75 : 1.1) + Math.random() * 0.8;
         this.pending.push(m);
@@ -1192,10 +1232,11 @@ export class Gangs implements HitTaker {
       this.hurtCar(m.weapon === 1 ? LATHI_DAMAGE : LATHI_DAMAGE * 0.6, n.x, n.z, m.weapon === 1 ? 2.2 : 1.2, m.weapon === 1);
       this.game.audio.crash(m.weapon === 1 ? 2.6 : 1.4);
     } else if (g.after === 2 && g.ped) {
+      // The first blow sends him reeling, the next one drops him.
+      if (!this.game.crowd.injure(g.ped, nx, nz, 'blow')) return;
       this.stats.pedHits++;
-      this.game.crowd.shot(g.ped, nx, nz, g.ped.stagger > 0 || Math.random() < 0.45);
       this.game.audio.bodyThud(3);
-      this.scare(m.x, m.z, 14, g.ped);
+      this.scare(m.x, m.z, 14, g.ped, true);
     } else if (m.foe) {
       this.stats.gangHits++;
       this.game.audio.bodyThud(3);
@@ -1433,8 +1474,8 @@ export class Gangs implements HitTaker {
     if (Math.hypot(u.x, u.z) > 0.2) m.yaw = faceUp ? Math.atan2(-u.x, -u.z) : Math.atan2(u.x, u.z);
   }
 
-  /** Passers-by within r of trouble at (x, z) run from it. */
-  private scare(x: number, z: number, r: number, not: Ped | null = null) {
+  /** Passers-by within r of trouble at (x, z) run from it; if someone was `hurt`, one of them shouts. */
+  private scare(x: number, z: number, r: number, not: Ped | null = null, hurt = false) {
     for (const p of this.game.crowd.peds) {
       const dx = p.x - x, dz = p.z - z;
       if (p === not || dx * dx + dz * dz > r * r || p.removed || p.role !== 0 || p.down > 0 || p.stagger > 0 || p.home || p.chase > 0 || p.fadeDir !== 0 || p.flee > 0.5) continue;
@@ -1447,6 +1488,12 @@ export class Gangs implements HitTaker {
       p.fleeZ = Math.cos(a);
       p.flee = 2.2 + Math.random() * 2.5;
       p.speed = p.age === 'old' ? 2.2 : p.age === 'child' ? 3.8 : 3.6 + Math.random() * 1.6;
+      if (hurt && fitToFight(p.hurt)) {
+        // (Once the one who was hit has had his say.)
+        this.cry.t = 2.8;
+        this.cry.x = p.x;
+        this.cry.z = p.z;
+      }
     }
     this.game.crowd.honk(x, z);
   }
@@ -1455,14 +1502,33 @@ export class Gangs implements HitTaker {
   // Shooting.
 
   /**
+   * Whether a shot from `o` towards `t` may be fired: never with a child near the line, all the way out,
+   * nor with one of his own men in it; and at a passer-by (`ped`), with nobody else in front of him.
+   */
+  private clearShot(o: THREE.Vector3, t: THREE.Vector3, ped: Ped | null, g: Group | null, own: GunTarget) {
+    const dx = t.x - o.x, dz = t.z - o.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
+    for (const p of this.game.crowd.peds) {
+      if (p === ped || p.removed) continue;
+      const x = p.x - o.x, z = p.z - o.z, f = x * ux + z * uz, child = p.age === 'child';
+      if (f < 0 || f > (child ? 60 : ped ? l : 0)) continue;
+      if (Math.abs(x * uz - z * ux) < (child ? 0.6 + f * 0.012 : 0.42) && (child || p.down <= 0)) return false;
+    }
+    if (g)
+      for (const m of g.men) {
+        const x = m.x - o.x, z = m.z - o.z, f = x * ux + z * uz;
+        if (m !== own && m.down <= 0 && f > 0 && f < l && Math.abs(x * uz - z * ux) < 0.4) return false;
+      }
+    return true;
+  }
+
+  /**
    * One shot from `o` at the player (1), a passer-by (2) or a rival (3): a real round (see
    * Weapons.shotAt), so whatever is in the way takes it. Aim is poor, worse at range and at speed:
-   * against the player about half miss and pass close by.
+   * against the player about half miss and pass close by. False if he held his fire (see clearShot).
    */
   private shoot(o: THREE.Vector3, after: 1 | 2 | 3, ped: Ped | null, foe: Man | null, moving: boolean, from: Man | Suv) {
     const P = this.P, guns = this.game.weapons, t = this.v;
-    if (!guns) return;
-    this.stats.shots++;
+    if (!guns) return false;
     if (after === 1) {
       const n = this.hull(o.x, o.z);
       const on = Math.random() < clamp(0.6 - n.d / 80 - P.sp / 100 - (moving ? 0.06 : 0), 0.12, 0.55);
@@ -1471,14 +1537,19 @@ export class Gangs implements HitTaker {
       t.set(n.x + n.nz * along, P.y + 0.5 + Math.random() * (on ? 0.5 : 1.6), n.z - n.nx * along);
     } else {
       const m = after === 2 ? ped : foe;
-      if (!m) return;
+      if (!m) return false;
       const off = Math.random() < 0.55 ? 0 : (Math.random() < 0.5 ? 1 : -1) * (0.6 + Math.random() * 0.6), dx = m.x - o.x, dz = m.z - o.z, l = Math.hypot(dx, dz) || 1;
       t.set(m.x + (dz / l) * off, m.y + 1.05 + (Math.random() - 0.5) * 0.4, m.z - (dx / l) * off);
     }
-    const own = 'target' in from ? from.target : from;
-    this.shooter = 'target' in from ? null : from.g;
+    const own = 'target' in from ? from.target : from, side = 'target' in from ? null : from.g;
+    if (!this.clearShot(o, t, after === 2 ? ped : null, side, own)) return false;
+    this.stats.shots++;
+    this.shooter = side;
+    const crowd = this.game.crowd;
+    crowd.gangFire = true;
     const h = guns.shotAt(o.x, o.y, o.z, t.x, t.y, t.z, 0.006, own, 0.5);
     this.shooter = null;
+    crowd.gangFire = false;
     if (h.kind === 'player') {
       this.stats.shotsOnPlayer++;
       this.hurtCar(BULLET_DAMAGE, h.x, h.z, 0.9, false);
@@ -1486,7 +1557,8 @@ export class Gangs implements HitTaker {
       else this.redEdge(h.nx, h.nz);
       this.game.audio.furnitureHit('lamp', 2.5, false);
     } else if (h.kind === 'ped') this.stats.pedHits++;
-    this.scare(o.x, o.z, 16, ped);
+    this.scare(o.x, o.z, 16, ped, h.kind === 'ped');
+    return true;
   }
 
   /** Damage to the player's car at (x, z), up to the cap for one row. Armour takes none: bullets and sticks bounce off. */
@@ -1980,21 +2052,33 @@ export class Gangs implements HitTaker {
     }
     if (Math.abs(s.v) > 3 && dist < 90) {
       const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
-      for (const p of this.game.crowd.peds) {
+      const way = s.v < 0 ? -1 : 1, crowd = this.game.crowd, ahead = Math.max(13, Math.abs(s.v) * 1.3);
+      for (const p of crowd.peds) {
         const dx = p.x - s.x, dz = p.z - s.z;
-        if (dx * dx + dz * dz > 14 * 14 || p.removed || p.down > 0) continue;
-        const f = dx * fx + dz * fz, sd = dx * fz - dz * fx;
-        if (Math.abs(f) < b.hl + 0.25 && Math.abs(sd) < b.hw + 0.25) {
+        if (dx * dx + dz * dz > 30 * 30 || p.removed || p.down > 0) continue;
+        const f = (dx * fx + dz * fz) * way, sd = dx * fz - dz * fx, side = sd >= 0 ? 1 : -1, child = p.age === 'child';
+        if (Math.abs(f) < b.hl + 0.25 && Math.abs(sd) < b.hw + (child ? 0.5 : 0.25)) {
+          if (child) {
+            // Never a child: it is clear of the car in time.
+            const out = Math.min(b.hw + 0.5 - Math.abs(sd), 9 * dt) * side;
+            if (!this.solid(p.x + fz * out, p.z - fx * out)) {
+              p.x += fz * out;
+              p.z -= fx * out;
+            }
+            continue;
+          }
+          // Thrown ahead of the car and off to the side they were on, out from under it.
+          const a = 0.35 + 0.4 * (Math.abs(sd) / b.hw), l = Math.hypot(1, a);
+          if (!crowd.injure(p, (fx * way + fz * side * a) / l, (fz * way - fx * side * a) / l, 'car', Math.abs(s.v))) continue;
           this.stats.pedHits++;
-          this.game.crowd.shot(p, fx, fz, true);
           this.game.audio.bodyThud(4);
-        } else if (f > 0 && f < 13 && Math.abs(sd) < 2 && p.role === 0 && p.flee <= 0 && !p.home) {
+          this.scare(p.x, p.z, 12, p, true);
+        } else if (f > 0 && f < (child ? ahead : 13) && Math.abs(sd) < 2 && p.role === 0 && !p.home && (child || p.flee <= 0)) {
           // Out of its way.
-          const side = sd >= 0 ? 1 : -1;
           p.fleeX = fz * side;
           p.fleeZ = -fx * side;
           p.flee = 0.9;
-          p.speed = p.age === 'adult' ? 4.2 : 2.6;
+          p.speed = p.age === 'adult' ? 4.2 : child ? 5 : 2.6;
         }
       }
     }
@@ -2221,8 +2305,13 @@ export class Gangs implements HitTaker {
         if (m.weapon === 1) this.lathi(m);
         if (fires) {
           this.muzzle.set(0, m.weapon === 3 ? -0.62 : -0.55, 0.06).applyMatrix4(this.mB);
-          if (g.mode === 'attack' && m.down <= 0 && g.after) this.shoot(this.muzzle, g.after, g.ped, m.foe, m.gs > 1, m);
-          m.recoil = 1;
+          if (g.mode === 'attack' && m.down <= 0 && g.after) {
+            if (this.shoot(this.muzzle, g.after, g.ped, m.foe, m.gs > 1, m)) m.recoil = 1;
+            else {
+              m.fire = 0.3;
+              m.held = 0.35;
+            }
+          }
         }
       }
     this.pending.length = 0;

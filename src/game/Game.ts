@@ -8,7 +8,7 @@ import type { MetroEntrances } from '../world/delhi/StreetFeatures';
 import type { Boundary } from '../world/delhi/Boundary';
 import { DelhiWorld } from '../world/delhi/DelhiWorld';
 import type { RoadGraph } from '../world/delhi/RoadGraph';
-import { ZoneLinks, openZone, shiftZone, type ZoneBundle, type ZoneContext } from '../world/ZoneLinks';
+import { openCity, type City } from '../world/City';
 import { CarView } from '../car/CarView';
 import { CameraRig, CAMERA_LABELS } from '../camera/CameraRig';
 import { CarAudio } from '../audio/CarAudio';
@@ -16,8 +16,7 @@ import { CityAudio } from '../audio/CityAudio';
 import { Hud } from '../ui/Hud';
 import { PerfOverlay } from '../ui/PerfOverlay';
 import type { TuningPanel } from '../ui/TuningPanel';
-import { ZONES } from '../world/zones';
-import { PINCODES, normalPin, pinProblem } from '../world/pincodes';
+import { areaAt } from '../world/zones';
 import { AreaTitle } from '../ui/AreaTitle';
 import { Minimap } from '../ui/Minimap';
 import { wetU } from '../env/Wet';
@@ -43,6 +42,8 @@ import { SkidMarks } from '../render/SkidMarks';
 import type { Weapons } from './Weapons';
 
 export const SIM_HZ = 120;
+/** The ground slab moves in steps of this many metres: 20 repeats of its texture (createGroundMaterial). */
+const GROUND_STEP = 450;
 
 export interface GameHooks {
   /** Runs every rendered frame after the core update (events, progression, UI). */
@@ -111,6 +112,10 @@ export class Game {
   holdCar = false;
   spawnIndex = 0;
   nitro = { amount: 0, active: false };
+  /** Slow motion: 1 is real time (a race's finish). Never with others in the world. */
+  set timeRate(k: number) {
+    if (this.loop) this.loop.rate = this.shared() ? 1 : k;
+  }
   /** Collision Δv accumulated over the last frame's steps. */
   private impact = 0;
   private loop!: FixedLoop;
@@ -163,74 +168,39 @@ export class Game {
     return this.save.data.settings;
   }
 
-  zone = 'starter';
+  /** The part of the city the car is in (src/world/zones.ts AREAS). */
+  area = 'starter';
+  /** The streets, roads, railways and walls. */
+  bundle!: City;
+  private ground!: THREE.Mesh;
 
-  /** The map being driven, with its city pieces (see ZoneLinks). */
-  bundle!: ZoneBundle;
-  /** Seamless borders: the neighbour being approached, and the handover to it. */
-  links!: ZoneLinks;
-  /** Run after the car drives across into another map (events, coins, online room). */
-  readonly zoneHooks: (() => void)[] = [];
-  /** Why the car can't drive into the next map right now (set in setup.ts), or null. */
-  seamLock: () => string | null = () => null;
-
-  async load(zone = 'starter', progress: (t: string) => void = () => {}) {
-    this.zone = zone;
-    progress(`Loading ${ZONES.find((z) => z.id === zone)?.name ?? 'Old Delhi'}…`);
+  async load(progress: (t: string) => void = () => {}) {
+    progress('Loading Delhi…');
     const hooks = {
       wet: (m: THREE.MeshStandardMaterial) => this.env.registerWet(m),
       night: (m: THREE.MeshStandardMaterial, max: number) => this.env.registerNight(m, max),
     };
-    const ctx: ZoneContext = { sim: this.sim, assets: DelhiWorld.assets(this.r.renderer, hooks), hooks };
-    this.scene.add(DelhiWorld.ground(this.r.renderer));
-    const b = await openZone(ctx, zone, { x: 0, z: 0 });
+    this.ground = DelhiWorld.ground(this.r.renderer);
+    this.scene.add(this.ground);
+    const b = await openCity({ sim: this.sim, assets: DelhiWorld.assets(this.r.renderer, hooks), hooks });
     this.scene.add(b.root);
-    this.useBundle(b);
+    this.useCity(b);
     b.boundary.attach();
     b.world.applyGround();
     const world = b.world, graph = b.graph;
-    this.links = new ZoneLinks(ctx, {
-      scene: this.scene,
-      camera: this.camera,
-      renderer: this.r.renderer,
-      seamLock: () => this.seamLock(),
-      toast: (t, sec) => this.hud.toast(t, sec),
-      cross: (next) => this.enterZone(next),
-    });
     this.minimap = new Minimap(b.map);
     this.minimap.stations = this.rail.metroStations;
     this.minimap.ramps = b.ramps.list;
     // Fast travel lives on the big map only.
-    this.minimap.travel = () => ({
-      here: ZONES.find((z) => z.id === this.zone)?.name ?? '',
-      spots: this.world.spawns,
-      zones: ZONES.filter((z) => z.id !== this.zone),
-      pins: this.world.pins,
-    });
+    this.minimap.travel = () => ({ here: areaAt(this.car.position.x, this.car.position.z).name, spots: this.world.spawns });
     this.minimap.device = () => ({ pad: this.input.usingGamepad, touch: this.input.usingTouch, key: keyName(this.input.bindings.map[0]) });
-    this.minimap.onPin = (pin) => void (this.canTravel() && this.travelPin(pin));
     this.areaTitle = new AreaTitle(this.areasOf(b));
     this.minimap.header = () => ({
-      title: ZONES.find((z) => z.id === this.zone)?.name ?? 'Delhi',
+      title: areaAt(this.car.position.x, this.car.position.z).name,
       sub: `${this.env.timeString} · ${WEATHER_LABELS[this.env.state.weather]}`,
       coins: `₹${this.save.data.coins.toLocaleString('en-IN')}`,
     });
     this.minimap.onTravel = (i) => void (this.canTravel() && this.spawnAt(i));
-    this.minimap.onZone = async (id) => {
-      if (!this.canTravel()) return;
-      this.save.data.zone = id;
-      await this.save.flush();
-      location.reload();
-    };
-    // A fast-travel spot of another map, clicked on the big map: load that map at that spot.
-    this.minimap.onZoneSpot = async (id, spot) => {
-      if (!this.canTravel()) return;
-      localStorage.setItem(`carwala.spawn.${id}`, String(spot));
-      localStorage.removeItem('carwala.pendingPin');
-      this.save.data.zone = id;
-      await this.save.flush();
-      location.reload();
-    };
     this.routePath = new RoutePath(graph);
     this.scene.add(this.routePath.mesh, this.routePath.beacon);
     this.minimap.onWaypoint = (p) => this.setWaypoint(p);
@@ -246,8 +216,7 @@ export class Game {
         if (d < 90) this.audio.crash(dv * (1 - d / 90));
       },
     });
-    // Traffic drives on across a seam into the neighbouring map, and hits posts when it spins out.
-    this.traffic.neighbour = () => this.links.secondary;
+    // Traffic hits posts when it spins out.
     this.traffic.posts = (x, z, pad) => this.postNear(x, z, pad);
     this.crowd = new Crowd(graph, {
       bark: (ev, x, z, who) => this.near(x, z, 35) && this.barks.say(ev, who ?? (ev === 'thelaHit' ? 'thela' : 'ped'), false, x, z),
@@ -270,32 +239,7 @@ export class Game {
     progress('Building your car…');
     this.applyCurrentCar();
     progress('Streaming the city…');
-    // Arrived from another map by PIN code: start there (else at the last fast-travel spot).
-    const pending = localStorage.getItem('carwala.pendingPin');
-    localStorage.removeItem('carwala.pendingPin');
-    if (pending && this.world.pins.some((p) => p.pin === normalPin(pending))) await this.travelPin(pending);
-    else await this.spawnAt(Number(localStorage.getItem(`carwala.spawn.${zone}`)) || 0);
-  }
-
-  /** Fast travel to a PIN code: here if it is on this map, else load the map it is on. */
-  async travelPin(input: string) {
-    const pin = normalPin(input);
-    const here = this.world.pins.find((p) => p.pin === pin);
-    if (here) {
-      if (this.minimap.bigOpen) this.minimap.toggleBig();
-      await this.teleport(here.x, here.y, here.z, here.yaw, here.area);
-      this.hud.toast(`${here.pin} · ${here.area}`);
-      return;
-    }
-    const other = PINCODES.find((p) => p.pin === pin);
-    if (other && other.zone !== this.zone) {
-      localStorage.setItem('carwala.pendingPin', pin);
-      this.save.data.zone = other.zone;
-      await this.save.flush();
-      location.reload();
-      return;
-    }
-    this.hud.toast(pinProblem(pin) ?? `${pin} isn't on this map`, 3.5);
+    await this.spawnAt(Number(localStorage.getItem('carwala.spawn.delhi')) || 0);
   }
 
   /** Optional callbacks set by progression/event systems. */
@@ -325,15 +269,14 @@ export class Game {
   }
 
   /** Neighbourhoods and landmarks of a map, for the area title. */
-  private areasOf(b: ZoneBundle) {
+  private areasOf(b: City) {
     return [
       ...b.world.areas,
       ...b.graph.places.filter((p) => p.kind === 'landmark').map((p) => ({ name: p.name, x: p.x, z: p.z, landmark: true })),
     ];
   }
 
-  /** Makes a loaded map the one the game drives in (the fields below point into it). */
-  private useBundle(b: ZoneBundle) {
+  private useCity(b: City) {
     this.bundle = b;
     this.world = b.world;
     this.graph = b.graph;
@@ -343,58 +286,6 @@ export class Game {
     b.world.breakables.onEvent = (e) => this.furnitureHit(e);
     b.world.breakables.onLand = (kind, _x, _z, v) => this.audio.furnitureLand(kind, v);
     b.rail.onHorn = (v) => this.audio.trainHorn(v);
-    b.rail.root.visible = true;
-    b.boundary.root.visible = true;
-  }
-
-  /**
-   * The car drove over a seam into the next map (ZoneLinks.update): the sim's origin moves to it,
-   * the two maps swap roles and everything that lives on a map follows. No loading: the next map
-   * has been streaming in, already in place, since the car came near.
-   */
-  private enterZone(next: ZoneBundle) {
-    const t0 = performance.now();
-    const old = this.bundle;
-    const dx = -next.frame.x, dz = -next.frame.z;
-    this.sim.shiftOrigin(dx, dz);
-    shiftZone(next, dx, dz);
-    shiftZone(old, dx, dz);
-    this.car.shift(dx, dz);
-    this.skid.shift(dx, dz);
-    this.rig.shift(dx, dz);
-    this.weapons?.shift(dx, dz);
-    // Each map's wall takes in the maps it joins: swap one for the other.
-    old.boundary.detach();
-    old.boundary.root.visible = false;
-    old.rail.park();
-    old.rail.root.visible = false;
-    this.useBundle(next);
-    next.boundary.attach();
-    next.world.applyGround();
-    const px = this.sim.curr[S.pos], pz = this.sim.curr[S.pos + 2];
-    this.traffic.setGraph(next.graph, { x: dx, z: dz }, px, pz);
-    this.traffic.setObstacles(next.ramps.obstacles());
-    this.crowd.setGraph(next.graph, { x: dx, z: dz }, px, pz);
-    this.gangs.setGraph(next.graph);
-    this.routePath.setGraph(next.graph);
-    this.minimap.setGraph(next.map);
-    this.minimap.stations = next.rail.metroStations;
-    this.minimap.ramps = next.ramps.list;
-    this.areaTitle.setAreas(this.areasOf(next), dx, dz);
-    if (this.waypoint) {
-      this.waypoint = this.onRoad({ x: this.waypoint.x + dx, z: this.waypoint.z + dz });
-      this.routeTimer = 0;
-      if (!this.silentRoute) this.routePath.setTarget(this.waypoint);
-    }
-    this.zone = next.zone;
-    this.save.data.zone = next.zone;
-    this.save.touch();
-    document.body.dataset.zone = next.zone;
-    this.hud.setAttribution(`Map data ${next.world.attribution}`);
-    this.reflectHide = [];
-    this.links.keep(old);
-    for (const h of this.zoneHooks) h();
-    if (import.meta.env.DEV) console.info(`zone ${old.zone} → ${next.zone}: handover ${(performance.now() - t0).toFixed(1)} ms`);
   }
 
   /** Counts changes to the bindings, so prompts know to redraw their key names. */
@@ -501,7 +392,7 @@ export class Game {
     const spawns = this.world.spawns;
     if (!spawns.length) return;
     this.spawnIndex = ((i % spawns.length) + spawns.length) % spawns.length;
-    localStorage.setItem(`carwala.spawn.${this.zone}`, String(this.spawnIndex));
+    localStorage.setItem('carwala.spawn.delhi', String(this.spawnIndex));
     const s = spawns[this.spawnIndex];
     await this.teleport(s.x, s.y, s.z, s.yaw, s.name);
     // A spot named after its neighbourhood gets the big area title instead.
@@ -546,8 +437,7 @@ export class Game {
 
   setWaypoint(p: { x: number; z: number } | null) {
     // On the road nearest the click (a click on a block would leave it among the buildings,
-    // where the route can't reach and "arrived" never comes). One on a map joined to this one
-    // stays put until the car crosses into it (see enterZone); the GPS routes to the seam.
+    // where the route can't reach and "arrived" never comes).
     p = p && this.onRoad(p);
     this.waypoint = p;
     this.silentRoute = false;
@@ -571,13 +461,20 @@ export class Game {
   }
 
   /** A GPS route to follow without the arrival message (events use this). */
-  routeTo(p: { x: number; z: number } | null) {
+  /** `pts`: the line to follow, when the caller has its own (an event's). */
+  routeTo(p: { x: number; z: number } | null, pts: number[] | null = null) {
     this.setWaypoint(p);
     this.silentRoute = true;
     this.routePath?.setStyle(true);
     // Events have their own start beacon and blip.
     this.routePath?.setTarget(null);
     this.minimap.setRoute(null);
+    // (Followed as it is, and searched afresh only if the car strays from it.)
+    if (this.waypoint && pts) {
+      this.gps = { to: this.waypoint, pts };
+      this.routePath?.setRoute(pts);
+      this.minimap.setRoute(pts, null);
+    }
   }
 
   private silentRoute = false;
@@ -627,7 +524,7 @@ export class Game {
           `tiles  ${st.loaded} loaded, ${st.fetching} fetching, ${st.pending} queued\n` +
           `build  worst ${st.worstStepMs.toFixed(1)} ms, ${st.colliders} colliders\n` +
           `city   ${this.traffic.agents.length} vehicles, ${this.crowd.peds.length} people\n` +
-          `zone   ${this.zone}${this.links.secondary ? ` + ${this.links.secondary.zone}` : ''}\n` +
+          `area   ${this.area}\n` +
           `scale  ${(this.post.scale * 100).toFixed(0)}%  ${this.env.timeString} ${WEATHER_LABELS[this.env.state.weather]}`;
         this.perf.record(t, perfInfo);
       },
@@ -767,8 +664,6 @@ export class Game {
   }
 
   private render(alpha: number, dt: number) {
-    // Seams first: a handover moves the sim's origin before anything reads this frame's state.
-    this.links.update(this.bundle, this.sim.curr[S.pos], this.sim.curr[S.pos + 2], dt);
     const s = this.sim.curr;
     const car = this.car;
     const night = this.env.lampsOn;
@@ -837,12 +732,26 @@ export class Game {
     this.env.carGround = this.car.car?.groundY ?? -0.45;
     this.env.update(dt, p, this.camera);
     this.world.setNight(this.env.night);
-    this.links.secondary?.world.setNight(this.env.night);
     this.world.setHaze(this.env.fog);
     this.world.update(p.x, p.z, 3);
+    // The ground slab under the streets goes along with the car, in whole texture repeats.
+    const gx = Math.round(p.x / GROUND_STEP) * GROUND_STEP, gz = Math.round(p.z / GROUND_STEP) * GROUND_STEP;
+    if (gx !== this.ground.position.x || gz !== this.ground.position.z) {
+      this.ground.position.set(gx, 0, gz);
+      this.ground.updateMatrix();
+    }
+    if ((this.areaTimer -= dt) <= 0) {
+      this.areaTimer = 0.5;
+      const area = areaAt(p.x, p.z).id;
+      if (area !== this.area) {
+        // (The splash and menus open in the colours of the part you were last in.)
+        this.area = this.save.data.zone = area;
+        this.save.touch();
+      }
+    }
     this.boundary.cull(this.camera.position);
-    this.links.secondary?.boundary.cull(this.camera.position);
     this.metroEntrances?.update(p.x, p.z);
+    this.bundle.ramps.update(p.x, p.z);
     // The first drive out of the title menu announces where you are.
     if (this.wasPaused && !this.paused && !this.announced) {
       this.announced = true;
@@ -926,7 +835,7 @@ export class Game {
     this.controls.update(dt, !this.paused, this.input.usingGamepad, this.paused ? 0 : Math.abs(speed) * dt, this.input.padName);
     this.hud.setNitro(this.nitro.amount, nitroSpec(this.save.data.owned[this.save.data.current].upgrades.nitro).capacity, this.nitro.active);
     this.hud.setClock(this.env.timeString, WEATHER_LABELS[this.env.state.weather],
-      this.areaTitle.place ?? ZONES.find((z) => z.id === this.zone)?.name ?? 'Delhi');
+      this.areaTitle.place ?? areaAt(p.x, p.z).name);
     this.tuning?.update(s);
     // In the garage the engine is off: no idle drone under the menus.
     this.audio.hush = this.indoors || frozen;
@@ -937,10 +846,8 @@ export class Game {
     if (!this.paused) this.save.data.stats.playTime += dt;
     if (!this.paused && !frozen) this.save.data.stats.distance += Math.abs(speed) * dt;
     this.save.tick(dt);
-    const sec = this.links.secondary;
-    if (!this.reflectHide.length || this.reflectHide[7] !== sec?.world.tilesRoot) {
+    if (!this.reflectHide.length) {
       this.reflectHide = [this.car.body, this.crowd.root, this.traffic.root, this.world.breakables.root, this.boundary.detail, this.world.tilesRoot, this.gangs.root];
-      if (sec) this.reflectHide.push(sec.world.tilesRoot);
     }
     // The big map covers the whole street: nothing to draw under it.
     if (this.minimap.bigOpen) return;
@@ -949,6 +856,7 @@ export class Game {
     this.post.render();
   }
 
+  private areaTimer = 0;
   private carVel = { x: 0, y: 0, z: 0 };
   private breakBody = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, hw: 1, hl: 2 };
 
@@ -1013,13 +921,16 @@ export class Game {
     this.onImpact?.(dv);
   }
 
+  /** The route being followed, and the waypoint it goes to. */
+  private gps: { to: { x: number; z: number }; pts: number[] } | null = null;
+
   private updateGps(dt: number) {
     this.streetTimer -= dt;
     const p = this.car.position;
     if (this.streetTimer <= 0) {
       this.streetTimer = 0.4;
       const near = this.graph.nearest(p.x, p.z, 25);
-      this.minimap.setStreet(near?.edge.name || (near && this.zone === 'starter' ? 'Gali' : ''));
+      this.minimap.setStreet(near?.edge.name || (near && this.area === 'starter' ? 'Gali' : ''));
     }
     if (!this.waypoint) return;
     // (An event moves its own route on: a gate just missed keeps its line.)
@@ -1031,11 +942,36 @@ export class Game {
     this.routeTimer -= dt;
     if (this.routeTimer <= 0) {
       this.routeTimer = 1.5;
-      // Beyond a seam: the route runs to the crossing into the next map on the way.
-      const goal = this.minimap.routeGoal(p.x, p.z, this.waypoint);
-      const r = goal && this.graph.route(p.x, p.z, goal.x, goal.z);
-      this.minimap.setRoute(r, this.silentRoute ? null : this.waypoint);
+      // Still on it: the same route, without the stretch behind the car.
+      const w = this.waypoint, left = this.gps && this.gps.to === w ? routeAhead(this.gps.pts, p.x, p.z, 22) : null;
+      if (left) {
+        this.gps!.pts = left;
+        this.minimap.setRoute(left, this.silentRoute ? null : w);
+        return;
+      }
+      const r = this.graph.route(p.x, p.z, w.x, w.z, true);
+      this.gps = r && { to: w, pts: r };
+      this.minimap.setRoute(r, this.silentRoute ? null : w);
       this.routePath.setRoute(r);
     }
   }
+}
+
+/** What is left of a route (x, z pairs) from the point on it nearest the car, or null if the car is more than `off` metres away from it. */
+function routeAhead(r: number[], x: number, z: number, off: number): number[] | null {
+  let best = off * off, at = -1, bx = 0, bz = 0, gone = 0;
+  // (Only the next kilometre: a route that comes back past here later is not where the car is.)
+  for (let i = 0; i + 3 < r.length && gone < 1000; i += 2) {
+    const dx = r[i + 2] - r[i], dz = r[i + 3] - r[i + 1], l2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - r[i]) * dx + (z - r[i + 1]) * dz) / l2));
+    const px = r[i] + dx * t, pz = r[i + 1] + dz * t, d = (x - px) ** 2 + (z - pz) ** 2;
+    if (d < best) {
+      best = d;
+      at = i;
+      bx = px;
+      bz = pz;
+    }
+    gone += Math.sqrt(l2);
+  }
+  return at < 0 ? null : [bx, bz, ...r.slice(at + 2)];
 }

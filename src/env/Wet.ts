@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, uniform, vec2, vec3, vec4, float, mix, min, max, smoothstep, normalize, fract, floor, sin, dot, length, abs,
-  positionWorld, normalWorldGeometry, materialColor, materialRoughness, materialNormal, cameraViewMatrix, time, mx_noise_float,
+  Fn, If, uniform, vec2, vec3, vec4, float, mix, min, max, smoothstep, normalize, fract, floor, sin, dot, length, abs, pow,
+  positionWorld, cameraPosition, normalWorldGeometry, materialColor, materialRoughness, materialNormal, cameraViewMatrix, time, mx_noise_float,
 } from 'three/tsl';
 
 /**
@@ -19,6 +19,8 @@ export const wetU = {
   lens: uniform(0),
   /** 1 while the camera is in a closed cabin: no rain falls within arm's reach (set by the game). */
   inside: uniform(0),
+  /** Strength of the light patterns under standing water. */
+  caustics: uniform(6),
   /** Lightning flash 0..1. */
   flash: uniform(0),
 };
@@ -65,6 +67,24 @@ const ripples = Fn(([p]: [any]) => {
 });
 
 /**
+ * Caustics: the net of bright lines that sun (or a headlamp) focuses through rippling shallow water.
+ * Two sheets of warped sine ridges drift across each other; where their ridges cross, it is brightest.
+ * 0..1 at a world XZ position.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const caustics = Fn(([p]: [any]) => {
+  const c = float(0).toVar();
+  for (const [scale, turn, sp] of [[4.6, 0.5, 1.2], [6.7, -1.1, -1.0]] as const) {
+    const cs = Math.cos(turn), sn = Math.sin(turn), t = time.mul(sp);
+    const q = vec2(p.x.mul(cs).sub(p.y.mul(sn)), p.x.mul(sn).add(p.y.mul(cs))).mul(scale);
+    const w = vec2(q.x.add(sin(q.y.mul(1.3).add(t)).mul(1.1)), q.y.add(sin(q.x.mul(1.1).sub(t.mul(1.2))).mul(1.1)));
+    const ridge = float(1).sub(abs(sin(w.x).add(sin(w.y.mul(0.9).add(t.mul(0.6))))).mul(0.5));
+    c.addAssign(pow(ridge, 7));
+  }
+  return min(c.mul(0.75), 1);
+});
+
+/**
  * Turns a map material into one that gets wet in the rain: darker (water soaks into the
  * asphalt and stone), glossier, and with puddles on flat ground that mirror the sky and
  * ripple under the rain. Works by attaching TSL nodes to the plain material, which the
@@ -84,7 +104,20 @@ export function applyWetNodes(m: THREE.MeshStandardMaterial) {
   })().toVar();
   // Porous asphalt darkens a lot when soaked; standing water darkens it a bit more.
   const dark = float(1).sub(wet.mul(0.45)).sub(pud.mul(0.2));
-  n.colorNode = m.map ? vec4(materialColor.rgb.mul(dark), (materialColor as unknown as ReturnType<typeof vec4>).a) : materialColor.mul(dark);
+  // Light through the water dances on the road under it: strong in puddles, faint in the film of a
+  // soaked road. It brightens the road's own colour, so it
+  // shows only where the sun or a lamp reaches, and not in shadow. (Too fine to see far off.)
+  const lit = Fn(() => {
+    const c = float(1).toVar();
+    const near = smoothstep(45, 18, positionWorld.distance(cameraPosition));
+    const water = max(pud, wet.mul(flat).mul(0.16)).mul(near);
+    If(water.greaterThan(0.02), () => {
+      c.addAssign(caustics(positionWorld.xz).mul(water).mul(wetU.caustics));
+    });
+    return c;
+  })();
+  const shade = dark.mul(lit);
+  n.colorNode = m.map ? vec4(materialColor.rgb.mul(shade), (materialColor as unknown as ReturnType<typeof vec4>).a) : materialColor.mul(shade);
   // Wet: a glossy film over the texture (its relief still breaks up reflections); puddles: near mirror.
   n.roughnessNode = mix(mix(materialRoughness, min(materialRoughness, 0.3), wet), 0.04, pud);
   const slope = Fn(() => {

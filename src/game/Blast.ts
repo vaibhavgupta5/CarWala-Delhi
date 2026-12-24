@@ -309,14 +309,14 @@ class Sprites {
       mat.blending = THREE.AdditiveBlending;
       const p = uv().sub(0.5).length().mul(2);
       const soft = float(1).sub(smoothstep(0, 1, p)).pow(2.2);
-      mat.colorNode = vec4(c.rgb.mul(soft).mul(c.a), 1);
+      mat.colorNode = vec4(c.rgb.mul(soft).mul(c.a).mul(1.8), 1);
     } else {
       const x = instancedDynamicBufferAttribute(this.aux, 'vec4') as unknown as THREE.Node<'vec4'>;
       const t = texture(smokeAtlas(), uv().mul(0.5).add(x.xy));
       const lum = t.r, heat = x.z;
       // Fire shows first where the puff is densest and dies back into the smoke as it cools.
       const f = smoothstep(0, 0.45, heat.sub(float(1).sub(lum).mul(1.1)));
-      const flame = mix(vec3(1.5, 0.2, 0.02), mix(vec3(3.2, 1.05, 0.14), vec3(4.6, 3.1, 1.2), smoothstep(0.75, 1.35, heat.mul(lum))), smoothstep(0.15, 0.75, heat.mul(lum)));
+      const flame = mix(vec3(2.2, 0.26, 0.02), mix(vec3(6.4, 1.9, 0.2), vec3(12, 7.4, 2.4), smoothstep(0.75, 1.35, heat.mul(lum))), smoothstep(0.15, 0.75, heat.mul(lum)));
       mat.colorNode = vec4(mix(c.rgb.mul(lum.mul(0.75).add(0.4)).mul(this.light), flame, f), t.a.mul(c.a));
     }
     const geo = new THREE.PlaneGeometry(1, 1);

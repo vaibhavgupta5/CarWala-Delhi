@@ -1,5 +1,5 @@
 import { defineConfig, type Connect, type Plugin } from 'vite';
-import { readFile, readdir, stat, unlink, writeFile } from 'node:fs/promises';
+import { rename, readFile, readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { brotliCompress, constants, gzip } from 'node:zlib';
 import { promisify } from 'node:util';
 import { join, normalize, resolve } from 'node:path';
@@ -22,7 +22,7 @@ const COMPRESSIBLE = /\.(js|mjs|css|html|json|bin|wasm|svg)$/;
  * The voice pack stays as it is: its chunks are compressed audio, fetched by byte range.
  */
 const INPLACE = process.env.CARWALA_PACK === 'inplace';
-const PACKED = /^\/(?:maps\/[\w-]+\/[\w.-]+|cars\/[\w.-]+|people|traffic)\.bin$/;
+const PACKED = /^\/(?:maps\/[\w-]+\/[\w.-]+|cars\/[\w.-]+|people|traffic|planes)\.bin$/;
 const TYPES: Record<string, string> = { json: 'application/json', bin: 'application/octet-stream', wasm: 'application/wasm' };
 
 /**
@@ -115,7 +115,14 @@ function precompress(): Plugin {
           const p = join(dir, e.name);
           if (e.isDirectory()) await walk(p);
           else if (/\/maps\/[\w-]+\/debug[\w-]*\.svg$/.test(p)) await unlink(p);
-          else if (COMPRESSIBLE.test(p)) files.push(p);
+          // The game loads the city put together from the parts (maps/delhi), never a part's own lists.
+          else if (/\/maps\/(?!delhi\/)[\w-]+\/(?:manifest|world)\.json$/.test(p)) await unlink(p);
+          else if (/\/maps\/delhi\/world\.json$/.test(p)) {
+            // 10.9 MB of JSON: as a .bin it is packed like the tiles, also on hosts that take files as they are.
+            const q = p.replace(/json$/, 'bin');
+            await rename(p, q);
+            files.push(q);
+          } else if (COMPRESSIBLE.test(p)) files.push(p);
         }
       };
       // A failed build leaves no dist: stay quiet so its own error is the one shown.
@@ -128,7 +135,7 @@ function precompress(): Plugin {
           const b = await readFile(p);
           if (INPLACE) {
             if (!PACKED.test(p.slice(outDir.length).replaceAll('\\', '/'))) continue;
-            const packed = await br(b, 9);
+            const packed = await br(b, p.endsWith('world.bin') ? 11 : 9);
             raw += b.length;
             brBytes += packed.length;
             await writeFile(p, packed);

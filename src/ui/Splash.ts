@@ -1,7 +1,8 @@
-import { ZONES } from '../world/zones';
+import { areaById } from '../world/zones';
+import { setTheme } from './AreaTitle';
 
 const TIPS = [
-  'Press Tab for the map: fast travel, PIN codes and race flags.',
+  'Press Tab for the map: every part of Delhi, fast travel and race flags.',
   'Near misses, drifts and pickups all pay out.',
   'Cows do not move for you. Plan accordingly.',
   'Hold Shift for nitro.',
@@ -22,7 +23,7 @@ const STEPS: [RegExp, number][] = [
 ];
 
 /**
- * The loading splash in index.html: themes it for the map being loaded, rotates tips, and moves
+ * The loading splash in index.html: themes it for the part of the city you were last in, rotates tips, and moves
  * the progress bar on each loading step. `finish()` fills the bar before the screen fades.
  */
 export class Splash {
@@ -37,18 +38,13 @@ export class Splash {
 
   setZone(id: string) {
     this.el.dataset.zone = id;
-    // The splash colours key off <html data-zone>; index.html sets it from this mirror before the
+    // The splash colours key off <html data-zone>; index.html sets it from localStorage before the
     // first paint, so the next load opens straight on the right poster.
     document.documentElement.dataset.zone = id;
-    try {
-      localStorage.setItem('carwala.zone', id);
-    } catch {
-      /* private mode: the poster just starts on Old Delhi */
-    }
-    // The menus and garage take the same colours as the poster (--t-* in style.css).
-    document.body.dataset.zone = id;
+    // The menus and garage take the same colours as the poster.
+    setTheme(id);
     const z = this.el.querySelector('.sp-zone');
-    const name = ZONES.find((x) => x.id === id)?.name;
+    const name = areaById(id)?.name;
     if (z && name) z.textContent = name;
   }
 

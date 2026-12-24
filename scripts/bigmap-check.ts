@@ -1,18 +1,20 @@
 /**
- * Checks the big map's pure logic against the built maps: PIN code typing and lookup, the PINs
- * in each manifest, where each map sits on the stitched map of Delhi (against the seams' own
- * offsets), the screen ↔ map maths and hit-testing.
+ * Checks the map screen's logic on the built city: the screen ↔ map maths and hit-testing, the
+ * tile levels and their memory, the list of places by area, the search box, and which names fit.
  *
  * Run: node scripts/bigmap-check.ts
  */
-import { readFileSync } from 'node:fs';
-import { PINCODES, findPin, nearestPins, normalPin, pinProblem, pinSuggestions } from '../src/world/pincodes.ts';
-import {
-  apply, boundsIn, fit, gaps, geoOf, invert, pickHit, screenToWorld, toLatLon, worldToScreen, zoneAt, zoneToZone, zoomAbout,
-  fmtDist, crossingsOf, nearestEdge, zonePath, viaCrossing, routeLeft, arrowOf, fromLatLon,
-  type ManifestGeo, type View, type SeamLine, type Crossing,
-} from '../src/ui/delhiMap.ts';
-import { UNJOINED } from '../src/world/zones.ts';
+import { existsSync, readFileSync } from 'node:fs';
+import type { Spot, View } from '../src/ui/delhiMap.ts';
+// (The game's own files leave the .ts out of their imports; this lets node find them.)
+await import('./traffic-sim-hooks.mjs');
+const {
+  AREA_COLOUR, Declutter, findPlaces, fit, fmtDist, pickHit, placeGroups, routeLeft, screenToWorld, spotArea, streetLabels, STREET_K, toRect, worldToScreen, zoomAbout,
+} = await import('../src/ui/delhiMap.ts');
+const { MapTiles, RADAR_LEVEL, SCALE, sourceOf } = await import('../src/ui/MapTiles.ts');
+const { indexed, paint } = await import('../src/ui/mapPaint.ts');
+const { RoadGraph } = await import('../src/world/delhi/RoadGraph.ts');
+const { AREAS, areaAt, areaRect, toWorld } = await import('../src/world/zones.ts');
 
 let failed = 0, passed = 0;
 const check = (ok: boolean, what: string) => {
@@ -24,242 +26,147 @@ const check = (ok: boolean, what: string) => {
 };
 const near = (a: number, b: number, tol: number) => Math.abs(a - b) <= tol;
 
-// --- PIN codes ------------------------------------------------------------------------------
-check(normalPin('110006') === '110006', 'plain pin');
-check(normalPin('110 006') === '110006', 'spaced pin');
-check(normalPin('110-0061') === '110006', 'dashed, too long');
-check(normalPin(' abc ') === '', 'no digits');
-check(findPin('110 001')?.area === 'Connaught Place', 'find 110001');
-check(findPin('11000') === null, 'five digits is not a pin');
-check(findPin('110005') === null, 'unknown pin');
-check(pinSuggestions('').length === PINCODES.length, 'empty → all');
-const s1 = pinSuggestions('11001', 'lodhi');
-check(s1.length > 0 && s1.every((p) => p.pin.startsWith('11001')), 'prefix filter');
-check(s1[0]?.zone === 'lodhi', "this map's PINs first");
-check(pinSuggestions('1100', 'south').findIndex((p) => p.zone !== 'south') === PINCODES.filter((p) => p.zone === 'south').length, 'all of this map before others');
-check(pinSuggestions('1105').length === 0, 'no match');
-check(pinProblem('110001') === null, 'known pin is fine');
-check(/6-digit/.test(pinProblem('') ?? ''), 'empty input message');
-check(/all 6 digits/.test(pinProblem('1100') ?? ''), 'short input message');
-check(/starts 1109/.test(pinProblem('1109') ?? ''), 'impossible prefix message');
-check(/110005 isn't in the game yet\. Try 110006 Chandni Chowk/.test(pinProblem('110005') ?? ''), `unknown pin message: ${pinProblem('110005')}`);
-check(nearestPins('110012')[0].pin === '110011' || nearestPins('110012')[0].pin === '110013', 'nearest pin');
-check(new Set(PINCODES.map((p) => p.pin)).size === PINCODES.length, 'pins unique');
-
-// --- The built maps ---------------------------------------------------------------------------
-interface Manifest extends ManifestGeo {
-  pins?: { pin: string; area: string; x: number; z: number }[];
-  spawns?: { name: string; x: number; z: number }[];
-  links?: { zone: string; side: string; at: number; offset: [number, number] }[];
+// --- Screen and map ---------------------------------------------------------------------------
+const v: View = { cx: 1200, cz: -800, k: 0.4, w: 1366, h: 768 };
+for (const [x, z] of [[0, 0], [-7000, 6900], [11700, -7200]]) {
+  const [sx, sy] = worldToScreen(v, x, z), [bx, bz] = screenToWorld(v, sx, sy);
+  check(near(bx, x, 1e-6) && near(bz, z, 1e-6), `there and back: ${x}, ${z}`);
 }
-const ids = ['starter', 'central', 'lodhi', 'south'];
-const man: Record<string, Manifest> = {};
-for (const id of ids) man[id] = JSON.parse(readFileSync(new URL(`../public/maps/${id}/manifest.json`, import.meta.url), 'utf8'));
-const geo = Object.fromEntries(ids.map((id) => [id, geoOf(id, man[id])]));
-const inside = (b: number[], x: number, z: number) => x >= b[0] - 1 && x <= b[2] + 1 && z >= b[1] - 1 && z <= b[3] + 1;
+check(worldToScreen(v, 1300, -800)[0] < 683, 'west is left');
+check(worldToScreen(v, 1200, -700)[1] < 384, 'north is up');
+{
+  const [x, z] = screenToWorld(v, 200, 600), c = zoomAbout(v, 200, 600, 1.7);
+  const [sx, sy] = worldToScreen({ ...v, ...c, k: 1.7 }, x, z);
+  check(near(sx, 200, 1e-6) && near(sy, 600, 1e-6), 'zooming keeps the place under the pointer');
+}
+check(pickHit([{ x: 10, y: 10, r: 8 }, { x: 20, y: 10, r: 8 }], 17, 10)?.x === 20, 'the nearest marker wins');
+check(pickHit([{ x: 10, y: 10, r: 8 }], 40, 10) === null, 'nothing near');
+check(fmtDist(43) === '40 m' && fmtDist(1240) === '1.2 km' && fmtDist(12400) === '12 km', `distances: ${fmtDist(43)}, ${fmtDist(1240)}, ${fmtDist(12400)}`);
+check(near(routeLeft([0, 0, 100, 0, 100, 100], 50, 0), 150, 1), 'route left');
 
-for (const id of ids) {
-  const m = man[id];
-  check(!!m.pins?.length, `${id}: manifest has pins`);
-  for (const p of m.pins ?? []) {
-    const def = PINCODES.find((q) => q.pin === p.pin);
-    check(def?.zone === id, `${id}: pin ${p.pin} is listed for this map (${def?.zone})`);
-    check(inside(m.bounds, p.x, p.z), `${id}: pin ${p.pin} inside the map`);
-    if (def) {
-      // Placed by the build near the area's post office; same projection as the game's.
-      const [lat, lon] = toLatLon(geo[id], p.x, p.z);
-      const d = Math.hypot((lat - def.lat) * geo[id].mLat, (lon - def.lon) * geo[id].mLon);
-      check(d < 1500, `${id}: pin ${p.pin} is ${d.toFixed(0)} m from its post office`);
+// --- The city -----------------------------------------------------------------------------------
+const dir = new URL('../public/maps/delhi/', import.meta.url);
+if (!existsSync(dir)) {
+  console.log('public/maps/delhi is not built: run scripts/map/merge.ts first.');
+  process.exit(1);
+}
+const manifest = JSON.parse(readFileSync(new URL('manifest.json', dir), 'utf8')) as { bounds: [number, number, number, number]; spawns: Spot[] };
+const graph = new RoadGraph(JSON.parse(readFileSync(new URL('world.json', dir), 'utf8')));
+const spots = manifest.spawns;
+const built = AREAS.filter((a) => spots.some((s) => spotArea(s) === a.id));
+console.log(`${graph.edges.length} roads, ${graph.buildingCounts.length} buildings, ${spots.length} places in ${built.length} of ${AREAS.length} areas`);
+if (built.length < AREAS.length) console.log(`Not built yet: ${AREAS.filter((a) => !built.includes(a)).map((a) => a.name).join(', ')}`);
+
+for (const a of AREAS) check(/^#[0-9a-f]{6}$/.test(AREA_COLOUR[a.id] ?? ''), `${a.id} has a colour`);
+for (const s of spots) {
+  const area = areaAt(s.x, s.z).id;
+  check(!s.area || s.area === area, `${s.name} is filed under ${s.area} but stands in ${area}`);
+}
+// Whole city on screen, at every size it must work at.
+for (const [w, h, panel] of [[1366, 768, 284], [1920, 1080, 284], [1100, 620, 284], [844, 390, 236]]) {
+  const f = fit(graph.bounds, w - panel, h, Math.min(40, h * 0.06)), view: View = { ...f, w: w - panel, h };
+  const [x0, y0] = worldToScreen(view, graph.bounds[2], graph.bounds[3]), [x1, y1] = worldToScreen(view, graph.bounds[0], graph.bounds[1]);
+  check(x0 >= 0 && y0 >= 0 && x1 <= view.w && y1 <= h, `the whole city fits ${w}×${h}`);
+}
+
+// --- Picture tiles --------------------------------------------------------------------------------
+// (No worker or canvas here: a stand-in that only counts the pictures asked for.)
+const jobs: { key: string; w: number; h: number; scale: number }[] = [];
+let answer: ((e: { data: unknown }) => void) | null = null;
+Object.assign(globalThis, {
+  OffscreenCanvas: class { transferToImageBitmap() {} },
+  Worker: class {
+    onmessage: ((e: { data: unknown }) => void) | null = null;
+    postMessage(m: { key?: string; w: number; h: number; scale: number }) {
+      answer = this.onmessage;
+      if (m.key) jobs.push(m as (typeof jobs)[number]);
     }
-  }
-  for (const def of PINCODES.filter((q) => q.zone === id)) check(!!m.pins?.some((p) => p.pin === def.pin), `${id}: manifest has ${def.pin}`);
-  for (const s of m.spawns ?? []) check(inside(m.bounds, s.x, s.z), `${id}: spot ${s.name} inside`);
-}
-
-// Seams: our transform must match each link's own offset (neighbour + offset = this map).
-for (const id of ids)
-  for (const l of man[id].links ?? []) {
-    const T = zoneToZone(geo[l.zone], geo[id]);
-    check(near(T.bx, l.offset[0], 0.5) && near(T.bz, l.offset[1], 0.5), `${l.zone} → ${id}: offset ${T.bx.toFixed(2)},${T.bz.toFixed(2)} vs link ${l.offset}`);
-    check(near(T.ax, 1, 1e-9) && near(T.az, 1, 1e-9), `${l.zone} → ${id}: joined maps share a scale`);
-    // The two maps meet exactly on the seam line.
-    const nb = boundsIn(T, man[l.zone].bounds);
-    const edge = l.side === 'north' ? nb[1] : nb[3];
-    check(near(edge, l.at, 0.5), `${l.zone} meets ${id} at z=${l.at} (got ${edge.toFixed(2)})`);
-  }
-
-// Every map placed round each map in turn: no overlaps, Hauz Khas in its own place to the south.
-for (const cur of ids) {
-  const placed = ids.map((id) => ({ id, bounds: boundsIn(zoneToZone(geo[id], geo[cur]), man[id].bounds) }));
-  for (const a of placed)
-    for (const b of placed) {
-      if (a === b) continue;
-      const ox = Math.min(a.bounds[2], b.bounds[2]) - Math.max(a.bounds[0], b.bounds[0]);
-      const oz = Math.min(a.bounds[3], b.bounds[3]) - Math.max(a.bounds[1], b.bounds[1]);
-      check(!(ox > 1 && oz > 1), `from ${cur}: ${a.id} and ${b.id} overlap`);
+  },
+});
+const tiles = new MapTiles(graph, [graph.bounds]);
+const g = { drawImage() {} } as unknown as CanvasRenderingContext2D;
+let most = 0, painted = 0, asleep = 0;
+const settle = (draw: () => void) => {
+  for (let i = 0; i < 400; i++) {
+    tiles.begin();
+    draw();
+    const waiting = jobs.splice(0);
+    check(waiting.length <= 3, 'at most three pictures are painted at once');
+    for (const j of waiting) {
+      painted++;
+      answer!({ data: { key: j.key, picture: { width: j.w, height: j.h, close() {} } } });
     }
-  const gs = gaps(placed);
-  const g = gs.find((x) => x.south === 'south');
-  check(!!g && g.north === 'lodhi' && g.width > 1500 && g.width < 2100, `from ${cur}: gap south↔lodhi ${g?.width.toFixed(0)} m`);
-  check(gs.length === 1, `from ${cur}: one unmapped gap (${gs.length})`);
-  // Round trip through another map and back.
-  for (const other of ids) {
-    const T = zoneToZone(geo[other], geo[cur]), U = zoneToZone(geo[cur], geo[other]);
-    const [x, z] = apply(U, ...apply(T, 123.4, -567.8));
-    check(near(x, 123.4, 1e-6) && near(z, -567.8, 1e-6), `${other} ↔ ${cur} round trip`);
-    const I = invert(T);
-    check(near(I.bx, U.bx, 1e-6) && near(I.bz, U.bz, 1e-6), `${other} ↔ ${cur} inverse`);
+    most = Math.max(most, tiles.bytes);
+    asleep = waiting.length ? 0 : asleep + 1;
+    if (asleep > 4) return true;
   }
-  // Each map's PIN points land inside that map's placed bounds (and nowhere else).
-  for (const id of ids)
-    for (const p of man[id].pins ?? []) {
-      const [x, z] = apply(zoneToZone(geo[id], geo[cur]), p.x, p.z);
-      check(zoneAt(placed, x, z)?.id === id, `from ${cur}: pin ${p.pin} is in ${id}`);
-    }
-}
-// True places: Hauz Khas is south-west of Lodhi Road, Old Delhi north of Central.
+  return false;
+};
+settle(() => {});
+check(tiles.ready, 'the whole-city picture comes first');
+const span = [graph.bounds[2] - graph.bounds[0], graph.bounds[3] - graph.bounds[1]];
+// The radar, driving across the city, then the big map zooming in over several places.
+for (let t = 0; t <= 1; t += 0.05) check(settle(() => tiles.draw(g, RADAR_LEVEL, t * span[0] * SCALE, t * span[1] * SCALE, 400, 400, 1)), 'radar tiles settle');
+for (const [W, H, dpr] of [[1366, 768, 1], [1920, 1080, 1], [844, 390, 2], [1920, 1080, 2]])
+  for (const k of [0.05, 0.1, 0.2, 0.4, 0.8, 1.6, 3.8]) for (const t of [0.2, 0.5, 0.8]) {
+    const level = tiles.levelFor(k * dpr, W * dpr, H * dpr);
+    const w = (W / k) * SCALE, h = (H / k) * SCALE;
+    check(settle(() => tiles.draw(g, level, t * span[0] * SCALE - w / 2, t * span[1] * SCALE - h / 2, w, h)), `the view at ${k} px/m on ${W}×${H}@${dpr} settles (no tile is dropped while it shows)`);
+  }
+check(most < 60e6, `map pictures stay under 60 MB (${(most / 1e6).toFixed(1)})`);
+console.log(`${painted} pictures painted, at most ${(most / 1e6).toFixed(1)} MB held`);
+
+// Every tile is painted without a fault, and shows roads where there are some.
 {
-  const T = zoneToZone(geo.south, geo.lodhi), U = zoneToZone(geo.starter, geo.central);
-  check(T.bz < -3000, `south is south of lodhi (${T.bz.toFixed(0)})`);
-  check(T.bx > 0, `south is west of lodhi (x grows west: ${T.bx.toFixed(0)})`);
-  check(U.bz > 2500, `starter is north of central (${U.bz.toFixed(0)})`);
+  let strokes = 0;
+  const ctx = new Proxy({}, { get: (_, p) => (p === 'stroke' ? () => void strokes++ : () => {}), set: () => true }) as CanvasRenderingContext2D;
+  const src = indexed(sourceOf(graph, AREAS.map((a) => areaRect(a.id))));
+  const cp = toWorld(28.6315, 77.2167);
+  for (const scale of [0.1, 0.625, 1.25]) {
+    strokes = 0;
+    for (const _ of paint(ctx, src, cp.x + 200 / scale, cp.z + 200 / scale, scale, 400, 400));
+    check(strokes > 20, `Connaught Place has streets at ${scale} px/m (${strokes} strokes)`);
+  }
 }
 
-// --- Screen maths and hit-testing ---------------------------------------------------------------
+// --- The list ---------------------------------------------------------------------------------------
 {
-  const v: View = { cx: 100, cz: -200, k: 0.5, w: 1600, h: 900 };
-  const [sx, sy] = worldToScreen(v, 100, -200);
-  check(sx === 800 && sy === 450, 'centre maps to the middle');
-  const [ex] = worldToScreen(v, 0, -200);
-  check(ex > 800, 'east (smaller x) is to the right');
-  const [, ny] = worldToScreen(v, 100, 0);
-  check(ny < 450, 'north (larger z) is up');
-  const [wx, wz] = screenToWorld(v, 321, 654);
-  const [bx, by] = worldToScreen(v, wx, wz);
-  check(near(bx, 321, 1e-9) && near(by, 654, 1e-9), 'screen round trip');
-  const c = zoomAbout(v, 300, 200, 2);
-  const [px0, pz0] = screenToWorld(v, 300, 200);
-  const [qx, qy] = worldToScreen({ ...v, ...c, k: 2 }, px0, pz0);
-  check(near(qx, 300, 1e-9) && near(qy, 200, 1e-9), 'zoom keeps the point under the pointer');
-  const all = boundsIn(zoneToZone(geo.south, geo.starter), man.south.bounds);
-  const f = fit([all[0], all[1], man.starter.bounds[2], man.starter.bounds[3]], 1600, 900, 40);
-  const fv: View = { cx: f.cx, cz: f.cz, k: f.k, w: 1600, h: 900 };
-  const [l, t] = worldToScreen(fv, man.starter.bounds[2], man.starter.bounds[3]);
-  const [r, b] = worldToScreen(fv, all[0], all[1]);
-  check(l >= 39 && t >= 39 && r <= 1561 && b <= 861, `fit keeps all of Delhi on screen (${l.toFixed(0)},${t.toFixed(0)} – ${r.toFixed(0)},${b.toFixed(0)}) at ${f.k.toFixed(3)} px/m`);
-  const hits = [{ x: 10, y: 10, r: 8, id: 'a' }, { x: 22, y: 10, r: 8, id: 'b' }];
-  check(pickHit(hits, 15, 10)?.id === 'a', 'nearest of two overlapping targets');
-  check(pickHit(hits, 18, 10)?.id === 'b', 'nearest of two (other side)');
-  check(pickHit(hits, 10, 23) === null, 'outside radius + slop');
-  check(pickHit(hits, 10, 21)?.id === 'a', 'inside slop');
-  check(pickHit([], 0, 0) === null, 'no targets');
+  const me = spots[0], groups = placeGroups(spots, me.x, me.z);
+  check(groups[0].area.id === areaAt(me.x, me.z).id && groups[0].dist === 0, 'the area you are in comes first');
+  check(groups.every((q, i) => !i || q.dist >= groups[i - 1].dist), 'areas by distance');
+  check(groups.reduce((n, q) => n + q.main.length + q.more.length, 0) === spots.length, 'every place is listed once');
+  check(groups.every((q) => q.main.length && q.main.length <= 6), 'an open area shows at most six places before "more"');
+  check(groups.every((q) => q.main.every((r, i) => !i || r.dist >= q.main[i - 1].dist)), 'places by distance');
+  for (const q of groups) {
+    const first = spots.findIndex((s) => spotArea(s) === q.area.id);
+    check(q.main.some((r) => r.i === first), `${q.area.name}: its best-known place is not behind "more"`);
+  }
+  check(toRect([0, 0, 10, 10], 13, 14) === 5 && toRect([0, 0, 10, 10], 5, 5) === 0, 'distance to an area');
 }
+for (const s of spots) check(findPlaces(spots, s.name, 0, 0).some((r) => r.name === s.name), `searching "${s.name}" finds it`);
+check(findPlaces(spots, 'red', 0, 0)[0]?.name.startsWith('Red Fort'), 'a name that starts with the word comes first');
+check(findPlaces(spots, '  ', 0, 0).length === 0 && findPlaces(spots, 'zzzz', 0, 0).length === 0, 'nothing typed, nothing found');
+check(findPlaces(spots, 'a', 0, 0).length <= 8, 'a short list');
 
-// --- Distances ------------------------------------------------------------------------------------
-for (const [m, want] of [[4, '10 m'], [44, '40 m'], [850, '850 m'], [994, '990 m'], [995, '1.0 km'], [1234, '1.2 km'], [9949, '9.9 km'], [12345, '12 km'], [NaN, '–'], [-1, '–']] as const)
-  check(fmtDist(m) === want, `fmtDist(${m}) = ${fmtDist(m)}, want ${want}`);
+// --- Names that fit ---------------------------------------------------------------------------------
 {
-  const r = [0, 0, 0, 100, 50, 100];
-  check(near(routeLeft(r, 0, 0), 150, 1e-9), 'route left from its start');
-  check(near(routeLeft(r, 0, 60), 90, 1e-9), 'route left from halfway up the first leg');
-  check(near(routeLeft(r, 3, 60), 93, 1e-9), 'route left from beside it (plus the gap)');
-  check(near(routeLeft(r, 50, 100), 0, 1e-9), 'route left at its end');
-}
-check(arrowOf(0, 10) === '↑' && arrowOf(0, -10) === '↓' && arrowOf(-10, 0) === '→' && arrowOf(10, 0) === '←' && arrowOf(-10, 10) === '↗', 'compass arrows (x grows west)');
-
-// --- Seams: the roads that carry on across them, edge guidance, the road between maps -----------
-interface World { nodes: [number, number, number][]; edges: { a: number; b: number; r: number; n: string; p: number; c: string; o: number }[] }
-const crossings: Record<string, Crossing[]> = {};
-for (const id of ids) {
-  const w = JSON.parse(readFileSync(new URL(`../public/maps/${id}/world.json`, import.meta.url), 'utf8')) as World;
-  const deg = new Uint16Array(w.nodes.length);
-  for (const e of w.edges) {
-    deg[e.a]++;
-    deg[e.b]++;
+  const d = new Declutter();
+  check(d.take(0, 0, 40, 16) && !d.take(30, 0, 40, 16) && d.take(41, 0, 40, 16), 'boxes that touch are fine, overlapping ones are not');
+  check(d.take(159, 100, 20, 16) && !d.take(165, 100, 20, 16), 'across the edge of a cell');
+  d.reset();
+  check(d.take(30, 0, 40, 16), 'empty again');
+  const labels = streetLabels(graph.edges);
+  check(labels.length > 200, `street names (${labels.length})`);
+  check(labels.every((l) => l.angle > -Math.PI / 2 - 1e-6 && l.angle <= Math.PI / 2 + 1e-6), 'no street name is upside down');
+  check(labels.every((l, i) => !i || l.rank <= labels[i - 1].rank), 'main roads are named first');
+  for (const k of [0.25, 0.8, 3]) {
+    const t0 = performance.now();
+    d.reset();
+    const n = labels.filter((l) => k >= STREET_K[Math.min(5, Math.max(0, l.rank))] && d.take(-l.x * k, -l.z * k, l.name.length * 6, 14)).length;
+    check(performance.now() - t0 < 60, `placing names takes ${(performance.now() - t0).toFixed(0)} ms at ${k} px/m`);
+    check(n > 0, `some street names show at ${k} px/m`);
   }
-  const ends = w.edges.filter((e) => !e.p && e.c !== 'footway').flatMap((e) => [e.a, e.b].filter((n) => deg[n] === 1).map((n) => ({ x: w.nodes[n][0], z: w.nodes[n][1], rank: e.r, name: e.n ?? '', out: !e.o || e.b === n })));
-  crossings[id] = crossingsOf((man[id].links ?? []) as SeamLine[], ends);
-}
-const linksOf = (id: string) => (man[id].links ?? []).map((l) => l.zone);
-for (const id of ids)
-  for (const l of (man[id].links ?? []) as (SeamLine & { offset: [number, number] })[]) {
-    const mine = crossings[id].filter((c) => c.zone === l.zone);
-    const theirs = crossings[l.zone].filter((c) => c.zone === id);
-    check(mine.length >= 4, `${id} → ${l.zone}: ${mine.length} road crossings`);
-    check(mine.some((c) => c.rank >= 3), `${id} → ${l.zone}: a main road crosses`);
-    check(mine.filter((c) => c.goal).length >= mine.length * 0.7, `${id} → ${l.zone}: routes can end on ${mine.filter((c) => c.goal).length}/${mine.length} crossings`);
-    check(mine.every((c) => !c.goal || Math.hypot(c.goal.x - c.x, c.goal.z - c.z) < 45), `${id} → ${l.zone}: route ends at their crossings`);
-    check(mine.every((c) => Math.abs(c.z - l.at) < 0.01 && c.x >= l.span[0] - 2 && c.x <= l.span[1] + 2), `${id} → ${l.zone}: crossings on the open seam`);
-    // The same crossings seen from both maps (the build cuts the roads at the same line).
-    const T = zoneToZone(geo[l.zone], geo[id]);
-    const matched = theirs.filter((c) => {
-      const [x, z] = apply(T, c.x, c.z);
-      return mine.some((m) => Math.hypot(m.x - x, m.z - z) < 25);
-    }).length;
-    check(matched >= Math.min(mine.length, theirs.length) * 0.8, `${id} ↔ ${l.zone}: ${matched}/${theirs.length} crossings match`);
-    check(new Set(mine.map((c) => Math.round(c.x / 40))).size >= mine.length * 0.6, `${id} → ${l.zone}: dual carriageways merged`);
-  }
-check(zonePath('starter', 'lodhi', linksOf).join() === 'starter,central,lodhi', `road starter → lodhi: ${zonePath('starter', 'lodhi', linksOf)}`);
-check(zonePath('lodhi', 'starter', linksOf).join() === 'lodhi,central,starter', 'road lodhi → starter');
-check(zonePath('central', 'central', linksOf).join() === 'central', 'road to itself');
-check(zonePath('lodhi', 'south', linksOf).length === 0 && zonePath('south', 'starter', linksOf).length === 0, 'Hauz Khas is not joined by road');
-{
-  // A waypoint in Lodhi Road from Old Delhi: head for a crossing into Central Delhi, on the side
-  // towards it; from Central Delhi, into Lodhi Road.
-  const tgt = apply(zoneToZone(geo.lodhi, geo.starter), 0, 0);
-  const c = viaCrossing(crossings.starter, 'central', 0, 0, ...tgt);
-  check(c?.zone === 'central' && c.z < 0, `via from starter: ${c?.zone} at ${c?.x.toFixed(0)},${c?.z.toFixed(0)}`);
-  const t2 = apply(zoneToZone(geo.lodhi, geo.central), 0, 0);
-  const c2 = viaCrossing(crossings.central, 'lodhi', 0, 1500, ...t2);
-  check(c2?.zone === 'lodhi', `via from central: ${c2?.zone}`);
-  check(viaCrossing(crossings.central, 'south', 0, 0, 0, -5000) === null, 'no crossing into an unjoined map');
-  // Big roads win over a gali the same distance away.
-  const pick = viaCrossing([{ zone: 'a', x: 0, z: 0, rank: 0, name: '' }, { zone: 'a', x: 10, z: 0, rank: 4, name: 'Big' }], null, 5, 100, 5, -100);
-  check(pick?.name === 'Big', 'main road preferred');
-}
-{
-  const b = man.central.bounds, ls = (man.central.links ?? []) as SeamLine[];
-  const south = ls.find((l) => l.side === 'south')!;
-  const e1 = nearestEdge(b, ls, (south.span[0] + south.span[1]) / 2, b[1] + 50);
-  check(e1.side === 'south' && near(e1.dist, 50, 1e-6) && e1.open?.zone === 'lodhi', 'near the open seam to lodhi');
-  const e2 = nearestEdge(b, ls, south.span[1] + 200, b[1] + 30);
-  check(e2.side === 'south' && !e2.open, 'beside the seam: wall');
-  const e3 = nearestEdge(b, ls, b[0] + 20, 0);
-  check(e3.side === 'east' && near(e3.dist, 20, 1e-6) && !e3.open, 'east wall (smaller x)');
-  const e4 = nearestEdge(b, ls, b[2] - 5, 0);
-  check(e4.side === 'west' && near(e4.dist, 5, 1e-6), 'west wall');
-}
-// Unjoined maps the wall boards name: really on that side, and really not joined by road.
-for (const [id, sides] of Object.entries(UNJOINED))
-  for (const [side, other] of Object.entries(sides)) {
-    const ob = boundsIn(zoneToZone(geo[other!], geo[id]), man[other!].bounds), b = man[id].bounds;
-    const ok = side === 'south' ? ob[3] <= b[1] + 1 : side === 'north' ? ob[1] >= b[3] - 1 : side === 'east' ? ob[2] <= b[0] + 1 : ob[0] >= b[2] - 1;
-    check(ok, `${other} lies ${side} of ${id}`);
-    check(zonePath(id, other!, linksOf).length === 0, `${other} is not joined to ${id}`);
-  }
-// The roads between the maps: present, in Delhi, and filling the gap from Lodhi Road to Hauz Khas.
-{
-  const j = JSON.parse(readFileSync(new URL('../public/maps/delhi-roads.json', import.meta.url), 'utf8')) as { ways: [number, string, number[]][] };
-  check(j.ways.length > 300, `${j.ways.length} roads between the maps`);
-  const pts: [number, number][] = [];
-  for (const [, , d] of j.ways) {
-    let a = 0, o = 0;
-    for (let i = 0; i < d.length; i += 2) {
-      a += d[i];
-      o += d[i + 1];
-      pts.push([a / 1e5, o / 1e5]);
-    }
-  }
-  check(pts.every(([la, lo]) => la > 28.5 && la < 28.7 && lo > 77.15 && lo < 77.3), 'roads inside Delhi');
-  const placed = ids.map((id) => ({ id, bounds: boundsIn(zoneToZone(geo[id], geo.lodhi), man[id].bounds) }));
-  const g = gaps(placed).find((x) => x.south === 'south')!;
-  const inGap = pts.filter(([la, lo]) => {
-    const [, z] = fromLatLon(geo.lodhi, la, lo);
-    return z > g.z0 && z < g.z1;
-  }).length;
-  check(inGap > 200, `${inGap} road points in the gap south of Lodhi Road`);
-  check(j.ways.some(([r, n]) => r >= 3 && /Aurobindo/i.test(n)), 'Aurobindo Marg is among them');
 }
 
 console.log(`${passed} passed, ${failed} failed`);
-if (failed) process.exit(1);
+process.exit(failed ? 1 : 0);

@@ -1,0 +1,43 @@
+/* Speed runs on the airport's runway: the prompt, the live panel, and the result card's extras
+   (the card itself is .event-result, the start lights .race-count, both from the events). */
+.strip-live {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  translate: -50% 0;
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 0 22px;
+  padding: 9px 18px 10px;
+  color: #fff;
+  background: rgba(8, 8, 12, 0.72);
+  border-bottom: 3px solid #d4f25a;
+  pointer-events: none;
+}
+.strip-live div { display: grid; gap: 3px; min-width: 62px; }
+.strip-live i { font: 800 11px/1 var(--ui-font); letter-spacing: 0.06em; font-style: normal; color: rgba(255, 255, 255, 0.7); }
+.strip-live b { font: 800 21px/1 var(--ui-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.strip-live b small { font-size: 12px; font-weight: 700; opacity: 0.8; }
+.strip-live .on b { color: #d4f25a; }
+.strip-live .off b { opacity: 0.4; }
+.strip-live p { grid-column: 1 / -1; margin: 8px 0 0; font: 700 13px/1.2 var(--ui-font); text-align: center; }
+.strip-live p:empty { display: none; }
+
+.event-result.strip-result { min-width: 420px; padding: 24px 30px 20px; border-color: #d4f25a; cursor: default; }
+.strip-result .er-medal { color: #d4f25a; font-variant-numeric: tabular-nums; }
+.strip-result .er-medal small { font-size: 20px; }
+.strip-result .er-table th { padding: 2px 8px 6px; font: 800 11px/1 var(--ui-font); letter-spacing: 0.04em; text-align: right; opacity: 0.65; }
+.strip-result .er-table td:first-child { width: auto; font: 700 14px/1.2 var(--ui-font); opacity: 1; }
+.strip-result .er-table td:nth-child(2) { font-weight: 800; text-align: right; white-space: nowrap; }
+.strip-result .er-table td:nth-child(3) { opacity: 0.75; }
+.strip-result .er-table tr.new td:nth-child(2) { color: #d4f25a; }
+.strip-result .ui-close { position: absolute; top: 10px; right: 10px; }
+body.in-menu :is(.strip-live, .strip-result, .strip-count) { display: none; }
+@media (max-width: 720px) {
+  .strip-live { gap: 0 12px; padding: 7px 10px 8px; }
+  .strip-live div { min-width: 50px; }
+  .strip-live b { font-size: 16px; }
+  .event-result.strip-result { min-width: 0; width: calc(100vw - 32px); padding: 18px 14px; box-sizing: border-box; }
+}
+/* A timed run has the top of the screen to itself. */
+body.in-strip :is(.speed-run, .stunt-pop) { display: none; }

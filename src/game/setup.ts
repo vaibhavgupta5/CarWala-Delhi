@@ -1,3 +1,5 @@
+import { Airport } from '../world/Airport';
+import { SpeedRun } from './SpeedRun';
 import type { Game } from './Game';
 import { Progression } from './Progression';
 import { MetroRide } from '../ui/MetroRide';
@@ -25,6 +27,13 @@ export async function setupGame(game: Game, loading: HTMLElement) {
   new Alerts(game, prog);
   new Weapons(game, prog);
   new Coach(game, prog);
+  // The airport's planes and its runway speed run (before game.start, so they are ready on the loading screen).
+  const airport = new Airport({
+    sim: game.sim, scene: game.scene, camera: game.camera, renderer: game.r.renderer, env: game.env, hitTakers: game.hitTakers, hooks: game.hooks, audio: game.audio,
+    get paused() { return game.paused; }, get frozen() { return game.frozen; },
+  });
+  game.hooks.frame.push((dt) => airport.update(dt, game.car.position.x, game.car.position.z));
+  new SpeedRun(game, prog, airport);
   const menu = new Menu(game, prog, garage);
   devCheats(game, prog);
   const net = new Net(game, prog, import.meta.env.VITE_SERVER ?? '');
@@ -51,14 +60,6 @@ export async function setupGame(game: Game, loading: HTMLElement) {
   });
   addEventListener('pagehide', () => void game.save.flush());
   game.travelLock = () => (prog.active && prog.state !== 'done' ? 'Finish or quit the event first' : null);
-  // Seams: no driving into the next map mid-event, or out of a private room or race session's map.
-  game.seamLock = () => {
-    if (prog.active && prog.state !== 'done') return 'Finish or quit the event to drive on';
-    if (net.status !== 'offline' && net.code) return `Room ${net.code} stays on this map`;
-    if (net.status !== 'offline' && net.mode === 'race') return 'Race sessions stay on this map';
-    return null;
-  };
-  game.zoneHooks.push(() => prog.setZone(), () => net.zoneChanged());
   menu.onlinePanel = () => onlinePanel(net, menu, prog);
   // Online shows on the title and pause menus once a game server answers (asked again on each visit).
   const online = { label: 'Online', run: () => menu.show('online') };
@@ -102,7 +103,6 @@ export async function setupGame(game: Game, loading: HTMLElement) {
     menu.show(null);
   };
   await game.start();
-  game.minimap.loadRestSoon();
   garage.prebuildSoon();
   game.gangs.suvSoon();
   menu.show('title');

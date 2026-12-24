@@ -30,7 +30,7 @@ Why the server can't go on Vercel: Vercel Functions do accept WebSockets now, on
 | Requests | 1,000,000 a month | About 105 for a first visit with a short drive |
 | Build time | 45 minutes | 47 seconds on this laptop. Allow a few minutes: Vercel gives 2 processors |
 | Build machine | 2 processors, 8 GB memory, 64 GB disk | Fine |
-| Output files | No upper limit | 1,240 files, 89 MB |
+| Output files | No upper limit | 2,566 files, 88 MB |
 | Upload with the Vercel command line | **100 MB** | The project is about 300 MB, **so deploy from GitHub, or build first and upload only the result** (see A2b) |
 | Deployments | 100 a day, one build at a time | Fine |
 
@@ -40,30 +40,27 @@ The 100 MB limit is written only for command-line uploads. The docs give no size
 
 ### What one player downloads
 
-Vercel compresses JSON, JavaScript and WASM by itself, but its list does not include `application/octet-stream`, which is what our `.bin` maps are. Left alone, maps would go out at full size. So on Vercel the build stores the `.bin` files already compressed (brotli), and `vercel.json` tells browsers so.
+Vercel compresses JavaScript, WASM and small JSON by itself, but its list does not include `application/octet-stream`, which is what our `.bin` maps are. Left alone, maps would go out at full size. So on Vercel the build stores the `.bin` files already compressed (brotli), and `vercel.json` tells browsers so.
 
-| Download | As set up here | If `.bin` went out uncompressed |
-| --- | --- | --- |
-| First visit, up to the start screen (measured) | 8.8 MB | about 18 MB |
-| All of Old Delhi | 12.8 MB | 54 MB |
-| All of Central Delhi | 7.9 MB | 36 MB |
-| All of Lodhi Road and Nizamuddin | 15.9 MB | 67 MB |
-| All of Hauz Khas and Green Park | 12.8 MB | 53 MB |
-| Each car seen up close | 0.3 to 0.4 MB | 0.5 to 0.8 MB |
-| HD voices (optional) | 15.5 MB | 15.5 MB |
+| Download | Size as set up here |
+| --- | --- |
+| First visit, up to the start screen (measured) | 9.8 MB |
+| The same, plus a short drive (measured) | 10.9 MB |
+| Every street of the whole city | about 51 MB (about 290 MB if `.bin` went out uncompressed) |
+| Each car seen up close | 0.3 to 0.4 MB |
+| HD voices (optional) | 15.5 MB |
 
-Maps load block by block, within 460 m of the car, so most people download only part of each map.
+Maps load block by block, within 460 m of the car, so most people download only a small part of the city.
 
 ### New players that fit in 100 GB a month
 
 | What they do | Each | Players a month |
 | --- | --- | --- |
-| Open the game and drive a little (measured) | 10.6 MB | about 9,400 |
-| See all of Old Delhi | about 19 MB | about 5,200 |
-| See all four maps and every car | about 62 MB | about 1,600 |
-| The same, plus HD voices | about 78 MB | about 1,300 |
+| Open the game and drive a little (measured) | 10.9 MB | about 9,200 |
+| Drive every street and see every car | about 68 MB | about 1,500 |
+| The same, plus HD voices | about 84 MB | about 1,200 |
 
-The last three are estimates from file sizes, and all of this shifts a little whenever maps or cars are rebuilt. People coming back mostly reuse what their browser saved. Your own test visits count too.
+The last two are estimates from file sizes, and all of this shifts a little whenever maps or cars are rebuilt. People coming back mostly reuse what their browser saved. Your own test visits count too.
 
 ## Part A: the game on Vercel
 
@@ -280,8 +277,8 @@ In the order I would do them:
 1. **Move the maps to Cloudflare R2.** Downloads from R2 are free, with 10 GB of storage and 10 million reads a month included. The maps are most of what a player downloads. It needs:
    - your own domain on Cloudflare (R2's free test address is rate-limited);
    - the packed files from `dist/maps`, uploaded with `Content-Encoding: br`, and the bucket set to allow your site's address;
-   - a small code change: a `VITE_MAPS` address put in front of `/maps/` in `src/world/ZoneLinks.ts` (`openZone`), `src/world/delhi/DelhiWorld.ts` (`load`) and `src/ui/Minimap.ts` (three fetches). Don't use a Vercel rewrite for this: the data would still pass through Vercel and count.
-2. **Or move the whole game to Cloudflare Pages.** Static requests there are free and unlimited, up to 20,000 files of 25 MB each, and we have 1,240 files with the largest at 2.6 MB. Test the compressed `.bin` headers there first.
+   - a small code change: a `VITE_MAPS` address put in front of `/maps/` in `src/world/mapJson.ts`, `src/world/delhi/DelhiWorld.ts` (the two tile addresses) and `src/world/Airport.ts`. Don't use a Vercel rewrite for this: the data would still pass through Vercel and count.
+2. **Or move the whole game to Cloudflare Pages.** Static requests there are free and unlimited, up to 20,000 files of 25 MB each, and we have 2,566 files with the largest at 2.6 MB. Test the compressed `.bin` headers there first.
 3. **Vercel Pro** is $20 a month. You need it anyway if the game ever makes money, but see the voices below.
 4. **Server:** paying Fly or Railway about $5 a month comes first. After that, cut the traffic (send positions less often, or in a compact format) before buying anything bigger.
 
@@ -299,7 +296,7 @@ In the order I would do them:
 
 A clean copy of the last commit, plus the deploy files and the `.wasm` from step A1, was built with `npm ci` and the exact build command above, with Rust blocked.
 
-- **Build:** passed in 47 seconds; 1,240 files, 89 MB. Without the `.wasm` it fails.
+- **Build:** passed; 2,566 files, 88 MB. Without the `.wasm` it fails.
 - **Files:** `npx vite preview` served the page, and a map tile, a car, the people and the traffic unpacked to exactly the original bytes.
 - **Headers:** a small local server that applies the rules in `vercel.json` gave the right header for every `.bin` file.
 - **Playing alone:** that build, served with those rules and no server, loaded and drove in a real browser with no failed map tiles.

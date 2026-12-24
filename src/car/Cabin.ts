@@ -1,5 +1,8 @@
 import * as THREE from 'three/webgpu';
 import {
+  highpModelNormalViewMatrix,
+  highpModelViewMatrix,
+  context,
   Fn, If, Loop, abs, acos, atan, attribute, cos, dot, exp, float, floor, fract, fwidth, length, max, min, mix, mod, normalLocal, normalize, positionLocal, positionWorld, reflect,
   sin, smoothstep, step, texture, uniform, uniformArray, uv, vec2, vec3, vec4, int,
 } from 'three/tsl';
@@ -219,7 +222,11 @@ export class Cabin {
     };
     this.plain = this.plainMaterial();
     this.lining = this.liningMaterial();
-    const add = (g: THREE.BufferGeometry, m: THREE.Material, to: THREE.Object3D = this.root) => {
+    const near = context({ modelViewMatrix: highpModelViewMatrix, modelNormalViewMatrix: highpModelNormalViewMatrix } as never) as unknown as THREE.NodeMaterial['contextNode'];
+    const add = (g: THREE.BufferGeometry, m: THREE.NodeMaterial, to: THREE.Object3D = this.root) => {
+      // At the airport, 11 km from the middle of the map, a graphics chip can only place things to the
+      // nearest millimetre: enough to make a dashboard half a metre away tremble. Worked out here instead.
+      m.contextNode ??= near;
       const o = new THREE.Mesh(g, m);
       o.castShadow = false;
       o.receiveShadow = true;

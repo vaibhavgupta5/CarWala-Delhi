@@ -27,9 +27,12 @@ interface Preset {
   msaa: 0 | 2 | 4;
 }
 
+/** The cheap ambient occlusion: a third of the resolution and few samples. Kept on for as long as the machine copes. */
+const LIGHT_AO = 0.35;
+
 const PRESETS: Record<Quality, Preset> = {
   low: { pr: 0.75, shadow: 1024, bloom: false, aa: 'fxaa', ao: 0, msaa: 0 },
-  medium: { pr: 1, shadow: 2048, bloom: true, aa: 'smaa', ao: 0, msaa: 4 },
+  medium: { pr: 1, shadow: 2048, bloom: true, aa: 'smaa', ao: LIGHT_AO, msaa: 4 },
   high: { pr: 1.5, shadow: 2048, bloom: true, aa: 'smaa', ao: 0.5, msaa: 4 },
   ultra: { pr: 2, shadow: 4096, bloom: true, aa: 'smaa', ao: 0.75, msaa: 4 },
 };
@@ -69,9 +72,9 @@ export class Post {
   constructor(private renderer: THREE.WebGPURenderer, private scene: THREE.Scene, private camera: THREE.PerspectiveCamera, private sun: THREE.DirectionalLight) {}
 
   private quality: Quality = 'medium';
-  private remembered(): { dyn: number; trim: 0 | 1 | 2; shed?: boolean } | null {
+  private remembered(): { dyn: number; trim: 0 | 1 | 2; shed?: boolean; light?: boolean } | null {
     try {
-      const v = JSON.parse(localStorage.getItem('carwala:pace') ?? 'null') as { q: Quality; dyn: number; trim: 0 | 1 | 2; shed?: boolean } | null;
+      const v = JSON.parse(localStorage.getItem('carwala:pace') ?? 'null') as { q: Quality; dyn: number; trim: 0 | 1 | 2; shed?: boolean; light?: boolean } | null;
       return v && v.q === this.quality && v.dyn >= 0.5 && v.dyn <= 1 && v.trim >= 0 && v.trim <= 2 ? v : null;
     } catch {
       return null;
@@ -79,7 +82,7 @@ export class Post {
   }
   private remember() {
     try {
-      localStorage.setItem('carwala:pace', JSON.stringify({ q: this.quality, dyn: this.dyn, trim: this.trim, shed: this.shed }));
+      localStorage.setItem('carwala:pace', JSON.stringify({ q: this.quality, dyn: this.dyn, trim: this.trim, shed: this.shed, light: this.light }));
     } catch {
       // Private window: start from full resolution next time.
     }
@@ -95,14 +98,14 @@ export class Post {
     const base = PRESETS[q];
     this.preset = aa === 'smooth' && base.aa === 'smaa' ? { ...base, aa: q === 'medium' ? 'fxaa' : 'taa', msaa: q === 'medium' ? base.msaa : 0 } : base;
     this.quality = q;
-    this.shed = false;
+    this.shed = this.light = false;
     this.slow = this.late = this.early = 0;
     // Carry on where this machine settled last time, rather than stutter down to it on every start.
     const was = this.dynamic ? this.remembered() : null;
     this.dyn = was?.dyn ?? 1;
     this.trim = was?.trim ?? 0;
     this.patience = 20;
-    if (was?.shed) this.lighten();
+    for (let i = was?.shed ? 2 : was?.light ? 1 : 0; i > 0 && !this.shed; i--) this.lighten();
     const s = this.preset.shadow;
     this.sun.shadow.mapSize.set(s, s);
     this.sun.shadow.map?.dispose();
@@ -114,10 +117,15 @@ export class Post {
     this.applySize();
   }
 
-  /** Without contact shading and multisampling (SMAA stays): the first things to go when the machine is behind (picked again with the quality). */
+  /**
+   * What goes when the machine is behind (picked again with the quality): first multisampling and the
+   * fine contact shading (SMAA and a cheaper shading stay), then the shading altogether.
+   */
   private lighten() {
-    this.shed = true;
-    this.preset = { ...this.preset, ao: 0, msaa: 0 };
+    const light = !this.light && this.preset.ao > LIGHT_AO;
+    this.light = true;
+    this.shed = !light;
+    this.preset = { ...this.preset, ao: light ? LIGHT_AO : 0, msaa: 0 };
   }
 
   private build() {
@@ -150,7 +158,7 @@ export class Post {
       aoPass.scale.value = 1.6;
       aoPass.distanceFallOff.value = 1;
       aoPass.thickness.value = 1.5;
-      aoPass.samples.value = p.ao >= 0.75 ? 16 : 12;
+      aoPass.samples.value = p.ao >= 0.75 ? 16 : p.ao >= 0.5 ? 12 : 8;
       aoPass.useTemporalFiltering = taa;
       const occ = mix(float(1), aoPass.getTextureNode().r, this.aoStrength);
       const c = scenePass.getTextureNode('output');
@@ -364,6 +372,8 @@ export class Post {
   /** Call once per frame with the last frame's duration (ms). */
   private failScale = 1;
   private slow = 0;
+  /** One step lighter (see lighten); all the way. */
+  private light = false;
   private shed = false;
   private failAge = 99;
 
@@ -409,7 +419,8 @@ export class Post {
         this.lighten();
         this.build();
         this.remember();
-        console.info('Post: turned ambient occlusion and multisampling off to hold the frame rate');
+        this.slow = 0;
+        console.info(`Post: ${this.preset.ao ? 'lighter' : 'no'} ambient occlusion and no multisampling, to hold the frame rate`);
       }
     } else this.slow = 0;
     this.holdTimer -= dt;

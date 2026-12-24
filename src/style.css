@@ -261,36 +261,6 @@ body.cursor-idle #game { cursor: none; }
   text-overflow: ellipsis;
 }
 
-.bigmap {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  background: #1b1d1f;
-}
-
-.bigmap.hidden {
-  display: none;
-}
-
-.bigmap canvas {
-  display: block;
-  width: 100vw;
-  height: 100vh;
-  cursor: crosshair;
-}
-
-.bigmap-hint {
-  position: absolute;
-  left: 50%;
-  bottom: 18px;
-  translate: -50% 0;
-  padding: 8px 16px;
-  font-size: 13px;
-  background: rgba(10, 10, 12, 0.75);
-  border-radius: 6px;
-  pointer-events: none;
-}
-
 .help.faded {
   opacity: 0;
 }
@@ -991,188 +961,6 @@ body.in-menu .controls-card { display: none; }
 .gearbox.pad kbd { background: #2a303b; color: #fff; border: 1px solid rgba(255, 255, 255, 0.25); }
 .gearbox button[data-g='map'] { margin-top: 4px; }
 
-/* ---------- Fast travel beside the big map ---------- */
-.bigmap-travel {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  bottom: 64px;
-  width: 230px;
-  overflow-y: auto;
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  background: rgba(10, 10, 12, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
-}
-.bigmap-travel:empty { display: none; }
-.bigmap-travel .bt-head {
-  margin: 4px 2px 2px;
-  font: 700 10px var(--ui-font);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #3fd0c9;
-}
-.bigmap-travel button {
-  padding: 7px 10px;
-  font: 600 13px var(--ui-font);
-  color: #f2f2f2;
-  text-align: left;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 6px;
-  cursor: pointer;
-}
-.bigmap-travel button:hover, .bigmap-travel button:focus-visible { border-color: #3fd0c9; background: rgba(63, 208, 201, 0.15); }
-@media (max-width: 700px) { .bigmap-travel { top: auto; bottom: 64px; right: 16px; width: auto; max-height: 34vh; } }
-
-/* PIN code box in the big map's travel panel */
-.bigmap-travel .bt-pin { display: flex; gap: 5px; }
-.bigmap-travel .bt-pin input {
-  flex: 1;
-  min-width: 0;
-  padding: 7px 9px;
-  font: 600 13px ui-monospace, monospace;
-  color: #fff;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 6px;
-}
-.bigmap-travel .bt-pin input:focus { outline: none; border-color: #e8453c; }
-.bigmap-travel .bt-pin button { padding: 7px 12px; text-align: center; background: #e8453c; border-color: #e8453c; }
-
-/* Big map: header bar, legend, zoom buttons, hover card, key hints */
-.bigmap-head {
-  position: absolute;
-  top: 16px;
-  left: 50%;
-  translate: -50% 0;
-  display: flex;
-  align-items: baseline;
-  gap: 16px;
-  padding: 9px 18px;
-  background: linear-gradient(180deg, rgba(14, 18, 24, 0.92), rgba(10, 12, 16, 0.82));
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 8px;
-  pointer-events: none;
-  white-space: nowrap;
-}
-.bigmap-head:empty { display: none; }
-.bigmap-head b { font: 800 17px var(--ui-font); letter-spacing: 0.08em; text-transform: uppercase; }
-.bigmap-head span { font-size: 13px; color: #aab3bd; }
-.bigmap-head em { font: 800 15px var(--ui-font); font-style: normal; color: #7ddc6a; }
-
-.bigmap-legend {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  width: 196px;
-  max-height: calc(100vh - 230px);
-  overflow-y: auto;
-  padding: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  background: rgba(10, 12, 16, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
-}
-.bigmap-legend .bl-title { padding: 2px 6px 6px; font: 800 11px var(--ui-font); letter-spacing: 0.12em; text-transform: uppercase; color: #8a939c; }
-.bigmap-legend .bl-row {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 5px 6px;
-  font: 600 13px var(--ui-font);
-  color: #eee;
-  text-align: left;
-  background: none;
-  border: 0;
-  border-radius: 5px;
-  cursor: pointer;
-}
-.bigmap-legend .bl-row:hover, .bigmap-legend .bl-row:focus-visible { background: rgba(255, 255, 255, 0.08); outline: none; }
-.bigmap-legend .bl-row i {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  font: 800 11px var(--ui-font);
-  font-style: normal;
-  color: #111;
-  background: var(--c);
-  border-radius: 5px;
-}
-.bigmap-legend .bl-row span { flex: 1; }
-.bigmap-legend .bl-row em { font-style: normal; font-size: 11px; color: #8a939c; font-variant-numeric: tabular-nums; }
-.bigmap-legend .bl-row.off { opacity: 0.38; }
-.bigmap-legend .bl-row.off span { text-decoration: line-through; }
-
-.bigmap-tools {
-  position: absolute;
-  right: 26px;
-  bottom: 170px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.bigmap-tools button {
-  width: 38px;
-  height: 38px;
-  font: 700 18px var(--ui-font);
-  color: #fff;
-  background: rgba(10, 12, 16, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 8px;
-  cursor: pointer;
-}
-.bigmap-tools button:hover, .bigmap-tools button:focus-visible { border-color: #3fd0c9; outline: none; }
-
-.bigmap-tip {
-  position: absolute;
-  top: 0;
-  left: 0;
-  max-width: 260px;
-  padding: 7px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  background: rgba(10, 12, 16, 0.94);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 6px;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.12s;
-}
-.bigmap-tip.show { opacity: 1; }
-.bigmap-tip b { font-size: 13px; }
-.bigmap-tip span { font-size: 12px; color: #aab3bd; }
-
-.bigmap-hint { display: flex; gap: 14px; white-space: nowrap; }
-.bigmap-hint kbd {
-  margin-right: 5px;
-  padding: 1px 6px;
-  font: 700 11px var(--ui-font);
-  color: #111;
-  background: #e8e8e8;
-  border-radius: 4px;
-}
-@media (max-width: 700px) {
-  /* Phone: top bar on the left, legend under it on the right, travel list at the bottom. */
-  .bigmap-head { left: 12px; translate: none; top: 12px; padding: 7px 12px; gap: 10px; }
-  .bigmap-head b { font-size: 14px; }
-  .bigmap-legend { top: 60px; right: 12px; }
-  .bigmap-tools { bottom: auto; top: 110px; right: 18px; }
-}
-@media (max-width: 900px) {
-  .bigmap-head span { display: none; }
-  .bigmap-legend { width: 160px; max-height: 40vh; }
-  .bigmap-hint { display: none; }
-}
-
 /* Area name on entering a neighbourhood: retro neon, bottom right */
 .area-title {
   position: fixed;
@@ -1205,11 +993,6 @@ body.in-menu .controls-card { display: none; }
 @media (max-width: 700px) { .area-title { bottom: 350px; right: 18px; } }
 
 body.in-menu:not(.in-garage) .toast { display: none; }
-.bigmap-legend .bl-title { background: none; border: 0; text-align: left; cursor: pointer; }
-.bigmap-legend .bl-title:hover, .bigmap-legend .bl-title:focus-visible { color: #fff; outline: none; }
-.bigmap-legend.folded { width: auto; padding: 4px 6px; }
-.bigmap-legend.folded .bl-title { padding: 4px 6px; }
-
 
 .net-room {
   position: fixed;
@@ -1245,18 +1028,12 @@ body.in-menu:not(.in-garage) .toast { display: none; }
 .net-say.hidden { display: none; }
 
 
-/* Drivers in the big map's travel list. */
-.bigmap-travel .bt-driver { display: flex; align-items: center; gap: 8px; }
-.bigmap-travel .bt-driver i { display: grid; place-items: center; width: 18px; height: 18px; flex: none; font: 800 10px var(--ui-font); font-style: normal; color: #0b0d12; background: var(--c); border-radius: 50%; }
-.bigmap-travel .bt-driver span { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; }
-.bigmap-travel .bt-driver em { font-style: normal; font-size: 11px; opacity: 0.7; }
-
 /* --- Scrollbars: slim, squared, accent-lit, the same in every panel ---
  * The full look uses ::-webkit-scrollbar (Chrome, Edge, Safari, Opera). Chrome ignores those rules on
  * any element that also sets scrollbar-width or scrollbar-color, so the standard properties are only
  * a fallback for browsers without them (Firefox). --sb sets the colour per area. */
 :root { --sb: var(--ac); --sb-hi: #fff07a; --sb-track: rgba(255, 255, 255, 0.05); }
-.bigmap-travel, .bigmap-legend, .metro-panel { --sb: #3fd0c9; --sb-hi: #8ff5ee; }
+.metro-panel { --sb: #3fd0c9; --sb-hi: #8ff5ee; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track {
   /* A faint rail with a hairline down the middle. */
@@ -1554,125 +1331,17 @@ body[data-zone='south'] {
   --t-sky1: #03121b; --t-sky2: #0e3a48; --t-sky3: #2aa184; --t-sky4: #d6f4a0;
   --t-sun1: #f8ffd2; --t-sun2: #3fe0a0; --t-rim: #7dffcf; --t-ink: #041217;
 }
-
-/* ==== Big map, pause-map style: a top bar, flat square panels, prompts bottom right ==== */
-.bigmap { background: #0f2b45; }
-.bigmap-head {
-  top: 0;
-  left: 0;
-  right: 0;
-  translate: none;
-  align-items: center;
-  gap: 18px;
-  padding: 14px 28px 26px;
-  background: linear-gradient(180deg, rgba(4, 6, 10, 0.92) 0%, rgba(4, 6, 10, 0.7) 60%, transparent);
-  border: 0;
-  border-radius: 0;
+body[data-zone='link'] {
+  --t-sky1: #0d0826; --t-sky2: #33207c; --t-sky3: #8a5be0; --t-sky4: #ffb3d4;
+  --t-sun1: #fff0fb; --t-sun2: #c48bff; --t-rim: #b996ff; --t-ink: #0a0618;
 }
-.bigmap-head i {
-  padding: 4px 14px;
-  font: 800 13px/1.2 var(--ui-font);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #0b0d12;
-  background: #fff;
-  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.42);
+body[data-zone='highway'] {
+  --t-sky1: #1a0b08; --t-sky2: #5c1d14; --t-sky3: #d9481c; --t-sky4: #ffc27a;
+  --t-sun1: #fff3cf; --t-sun2: #ff7a2e; --t-rim: #ff8250; --t-ink: #120705;
 }
-.bigmap-head b {
-  font: 800 24px/1 var(--ui-font);
-  letter-spacing: 0.02em;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
-}
-.bigmap-head span { margin-left: auto; font: 700 14px var(--ui-font); color: #dfe5ea; letter-spacing: 0.04em; }
-.bigmap-head em { font: 900 18px var(--ui-font); color: #7ddc6a; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55); }
-
-.bigmap-travel {
-  top: 70px;
-  left: 20px;
-  bottom: 70px;
-  width: 302px;
-  gap: 2px;
-  padding: 0;
-  background: rgba(4, 6, 10, 0.78);
-  border: 0;
-  border-radius: 0;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-}
-.bigmap-travel .bt-head {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  margin: 0 0 2px;
-  padding: 9px 14px;
-  font: 800 12px var(--ui-font);
-  letter-spacing: 0.1em;
-  color: #fff;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--t-rim, #3fd0c9) 70%, #0b0d12), color-mix(in srgb, var(--t-rim, #3fd0c9) 25%, #0b0d12));
-}
-.bigmap-travel button {
-  margin: 0 6px;
-  padding: 8px 10px;
-  font: 700 13px var(--ui-font);
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-}
-/* The row under the pointer goes white, list-menu style. */
-.bigmap-travel button:hover, .bigmap-travel button:focus-visible {
-  outline: none;
-  color: #0b0d12;
-  background: #fff;
-}
-.bigmap-travel .bt-pin { margin: 4px 6px; }
-.bigmap-travel .bt-pin input { border-radius: 0; }
-.bigmap-travel .bt-pin button { margin: 0; color: #fff; }
-.bigmap-travel .bt-pin button:hover { color: #fff; background: #ff6a5e; }
-.bigmap-travel > :last-child { margin-bottom: 6px; }
-
-.bigmap-legend {
-  top: 70px;
-  right: 20px;
-  background: rgba(4, 6, 10, 0.78);
-  border: 0;
-  border-radius: 0;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-}
-.bigmap-legend .bl-row { border-radius: 0; }
-.bigmap-legend .bl-row i { border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.7); }
-.bigmap-legend .bl-title { color: #fff; font-style: italic; }
-
-.bigmap-tools button { border-radius: 0; background: rgba(4, 6, 10, 0.82); border-color: rgba(255, 255, 255, 0.2); }
-.bigmap-tools button:hover, .bigmap-tools button:focus-visible { color: #0b0d12; background: #fff; }
-
-.bigmap-tip { border-radius: 0; background: rgba(4, 6, 10, 0.94); border: 0; border-left: 4px solid #fff; }
-.bigmap-tip b { font-style: italic; text-transform: uppercase; letter-spacing: 0.02em; }
-
-/* Button prompts, bottom right: label, then the key. */
-.bigmap-hint {
-  left: auto;
-  right: 24px;
-  bottom: 18px;
-  translate: none;
-  gap: 18px;
-  padding: 0;
-  font: 700 13px var(--ui-font);
-  background: none;
-  border-radius: 0;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
-}
-.bigmap-hint kbd { margin: 0 0 0 6px; padding: 2px 7px; border-radius: 3px; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5); }
-.bigmap-tools { bottom: 190px; }
-@media (max-width: 900px) {
-  .bigmap-head { padding: 10px 14px 20px; gap: 10px; }
-  .bigmap-head b { font-size: 18px; }
-  .bigmap-head span { display: none; }
-  .bigmap-head em { margin-left: auto; font-size: 15px; }
-}
-@media (max-width: 700px) {
-  .bigmap-head i { display: none; }
-  .bigmap-legend { top: 52px; right: 12px; }
-  .bigmap-travel { top: auto; left: 12px; right: 12px; bottom: 12px; width: auto; max-height: 34vh; }
-  .bigmap-tools { top: 100px; bottom: auto; }
+body[data-zone='airport'] {
+  --t-sky1: #0b1410; --t-sky2: #26402f; --t-sky3: #7d9450; --t-sky4: #f1f0a6;
+  --t-sun1: #ffffe0; --t-sun2: #c8e84a; --t-rim: #d4f25a; --t-ink: #080f0a;
 }
 
 /* ==== Online, in the poster world: the zone's sky over an ink slab, hard poster shadows ==== */

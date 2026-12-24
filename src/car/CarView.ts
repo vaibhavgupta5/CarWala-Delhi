@@ -79,7 +79,8 @@ export class CarView {
   private flameAttr = new THREE.InstancedBufferAttribute(new Float32Array(FLAMES * 2), 2);
   private pipes = [new THREE.Vector3(), new THREE.Vector3()];
   private nPipes = 0;
-  private boost = 0;
+  /** 0..1, how hard the nitro is burning. */
+  boost = 0;
   private wasNitro = false;
   private pops = 0;
   private popWait = 0;
@@ -100,14 +101,14 @@ export class CarView {
     }
     // Flame colour along its length: a white-blue core at the pipe, blue, then orange tips that
     // fade out; backfires run yellow to orange. Edges facing away from the camera fade, so
-    // it reads as a glow, not a solid cone.
+    // it reads as a glow, not a solid cone. Far brighter than white, so the bloom spills over the car.
     const geo = flameGeometry();
     this.flameAttr.setUsage(THREE.DynamicDrawUsage);
     const f = instancedDynamicBufferAttribute(this.flameAttr, 'vec2') as unknown as THREE.Node<'vec2'> & { x: THREE.Node<'float'>; y: THREE.Node<'float'> };
     // positionGeometry: the mesh's own coordinates, before the instance transform.
     const t = positionGeometry.z.negate().clamp(0, 1);
-    const blue = mix(mix(vec3(0.9, 0.95, 1.7), vec3(0.15, 0.4, 1.9), smoothstep(0, 0.3, t)), vec3(1.9, 0.6, 0.12), smoothstep(0.4, 0.85, t));
-    const fire = mix(vec3(1.9, 1.4, 0.6), vec3(1.7, 0.35, 0.04), smoothstep(0.1, 0.75, t));
+    const blue = mix(mix(vec3(3.4, 4.2, 9), vec3(0.5, 1.7, 8.5), smoothstep(0, 0.3, t)), vec3(6, 1.7, 0.3), smoothstep(0.45, 0.9, t));
+    const fire = mix(vec3(7.5, 5, 1.8), vec3(5.5, 1.1, 0.1), smoothstep(0.1, 0.75, t));
     const edge = normalView.z.abs().pow(1.5);
     const fade = float(1).sub(smoothstep(0.45, 1, t));
     const fm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false });

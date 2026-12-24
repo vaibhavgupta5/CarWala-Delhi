@@ -7,7 +7,7 @@ import { S } from '../sim/SimBridge';
 import { VisualCar } from './VisualCar';
 import { WEATHER_KINDS, type WeatherKind } from '../env/Environment';
 import { carById } from '../cars/catalog';
-import { ZONES } from '../world/zones';
+import { AREAS, WORLD } from '../world/zones';
 import { addSnap, drawDelay, followRate, pathAt, SEND_HZ, type Snap } from './interp';
 
 /** A room's time of day, clock speed and weather, as the host sends it. */
@@ -84,10 +84,10 @@ export interface LiveRoom {
   racing: boolean;
 }
 
-export const zoneName = (id: string) => ZONES.find((z) => z.id === id)?.name ?? id;
+export const zoneName = (id: string) => (id === WORLD.id ? WORLD.name : AREAS.find((z) => z.id === id)?.name ?? id);
 
 /** Driver colours: picked by connection id so everyone sees the same colour for the same driver. */
-/** (No orange or red: those are events and PIN codes on the maps.) */
+/** (No orange or red: those are events on the map.) */
 const DRIVER_COLORS = ['#3d8bff', '#2ad17a', '#ff5fa2', '#b98bff', '#25d0e6', '#c6e83a'];
 
 export interface Account {
@@ -289,7 +289,7 @@ export class Net {
     // A reload while in a room: go back in (this tab only; leaving on purpose clears it).
     const again = sessionStorage.getItem('carwala.room');
     if (!this.invite && again && this.account) {
-      if (again.startsWith('zone:')) this.connect({ zone: this.game.zone, mode: parseZoneTarget(again).mode }, false);
+      if (again.startsWith('zone:')) this.connect({ zone: WORLD.id, mode: parseZoneTarget(again).mode }, false);
       else void this.joinCode(again, false);
       return;
     }
@@ -338,7 +338,7 @@ export class Net {
   /** Makes a private room on this map and joins it. */
   async createRoom(mode: SessionMode = 'free') {
     this.lastError = '';
-    const r = await this.api<{ code: string; zone: string }>('/rooms/new', { zone: this.game.zone, mode });
+    const r = await this.api<{ code: string; zone: string }>('/rooms/new', { zone: WORLD.id, mode });
     this.connect({ code: r.code });
     return r.code;
   }
@@ -367,14 +367,11 @@ export class Net {
       return false;
     }
     this.invite = null;
-    if (info.zone !== this.game.zone) {
-      // The room drives on another map: load it, then join.
-      this.game.hud.toast(`Room ${code} is on another map: loading it…`, 10);
-      localStorage.setItem('carwala.pendingRoom', code);
-      this.game.save.data.zone = info.zone;
-      await this.game.save.flush();
-      location.reload();
-      return true;
+    if (info.zone !== WORLD.id) {
+      // (Made by a game from before the maps became one city.)
+      this.lastError = `Room ${code} is from an older version of the game.`;
+      this.onChange();
+      return false;
     }
     this.disconnect();
     this.connect({ code }, arrive);
@@ -384,15 +381,7 @@ export class Net {
   /** Quick play: the public free-roam or race session of this map. */
   quickPlay(mode: SessionMode = 'free') {
     this.disconnect();
-    this.connect({ zone: this.game.zone, mode });
-  }
-
-  /**
-   * The car drove across into the next map (Game.enterZone). A public free-roam session moves to
-   * that map's public session; private rooms and race sessions keep you on theirs (seamLock).
-   */
-  zoneChanged() {
-    if (this.status !== 'offline' && !this.code && this.mode === 'free') this.quickPlay('free');
+    this.connect({ zone: WORLD.id, mode });
   }
 
   /** Race sessions, host: the next race's event. */
@@ -971,14 +960,7 @@ export class Net {
 
   /** Joins a map's public session; another map loads first. */
   async joinPublic(zone: string, mode: SessionMode = 'free') {
-    if (zone !== this.game.zone) {
-      this.game.hud.toast(`Loading ${zoneName(zone)}…`, 10);
-      localStorage.setItem('carwala.pendingRoom', `zone:${zone}:${mode}`);
-      this.game.save.data.zone = zone;
-      await this.game.save.flush();
-      location.reload();
-      return;
-    }
+    if (zone !== WORLD.id) return;
     this.quickPlay(mode);
   }
 

@@ -91,11 +91,10 @@ impl Sim {
         // Push overlapping bodies apart at 1 m/s at most (default 3): a chassis that does reach
         // the ground or a wall is eased out instead of popped into the air.
         world.integration_parameters.normalized_max_corrective_velocity = 1.0;
-        // Ground: an 8 km asphalt slab whose top face is y = 0 (wide enough for a map and the
-        // part of the next one that joins it across a seam).
+        // Ground: a 24 km asphalt slab whose top face is y = 0 (wider than the whole city).
         let (_, ground) = world.insert(
             RigidBodyBuilder::fixed().translation(Vector::new(0.0, -0.5, 0.0)),
-            ColliderBuilder::cuboid(4000.0, 0.5, 4000.0).friction(1.0),
+            ColliderBuilder::cuboid(12000.0, 0.5, 12000.0).friction(1.0),
         );
         let spawn = (Vector::new(0.0, 1.2, 0.0), 0.0);
         let car = Vehicle::spawn(&mut world, params, spawn.0, spawn.1);

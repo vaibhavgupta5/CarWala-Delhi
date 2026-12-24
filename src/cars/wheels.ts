@@ -181,9 +181,10 @@ function rimGeometry(style: number, r: number, tireW: number): RimPart[] {
       spoke(10, r * 0.05, r * 0.07, 0.02, -0.35);
       break;
     case 2: {
+      // (From the rim inwards, so its faces look out of the car.)
       const disc = new THREE.LatheGeometry([
-        new THREE.Vector2(r * 0.25, face - 0.045), new THREE.Vector2(r * 0.55, face - 0.03), new THREE.Vector2(r * 0.62, face - 0.035),
-        new THREE.Vector2(r * 0.85, face - 0.02), new THREE.Vector2(r * 0.93, face - 0.03),
+        new THREE.Vector2(r * 0.93, face - 0.03), new THREE.Vector2(r * 0.85, face - 0.02), new THREE.Vector2(r * 0.62, face - 0.035),
+        new THREE.Vector2(r * 0.55, face - 0.03), new THREE.Vector2(r * 0.25, face - 0.045),
       ], 40).rotateZ(-Math.PI / 2);
       out.push([disc, 'face']);
       for (let i = 0; i < 8; i++) {

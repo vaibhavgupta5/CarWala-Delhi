@@ -1,278 +1,47 @@
-/* Big map: PIN code box with suggestions, and the other maps of Delhi (src/ui/Minimap.ts).
-   Selectors start at .bigmap-travel so they win over the panel's general button rules. */
-
-.bigmap-travel .bt-pinbox {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 4px 6px 6px;
+/* The full-screen map (src/ui/BigMap.ts): a top bar, the list of places down the left, a card on
+   the place picked, map buttons and key prompts bottom right. Flat ink panels, white hover rows. */
+.bigmap {
+  --travel: #3fd0c9;
+  --ink: rgba(4, 6, 10, 0.92);
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: #0f2b45;
+  font-family: var(--ui-font);
 }
-
-.bigmap-travel .bt-pinbox .bt-pin {
-  display: flex;
-  gap: 0;
-  margin: 0;
-}
-
-.bigmap-travel .bt-pinbox .bt-pin input {
-  flex: 1;
-  min-width: 0;
-  height: 38px;
-  padding: 0 12px;
-  font: 800 17px/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  letter-spacing: 0.18em;
-  color: #fff;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-right: 0;
-  border-radius: 0;
-  caret-color: #e8453c;
-  /* The page turns text selection off; a text box needs it (Safari won't type without it). */
-  -webkit-user-select: text;
-  user-select: text;
-}
-.bigmap-travel .bt-pinbox .bt-pin input::placeholder {
-  font: 600 13px var(--ui-font);
-  letter-spacing: 0.02em;
-  color: rgba(255, 255, 255, 0.45);
-}
-.bigmap-travel .bt-pinbox .bt-pin input:focus {
-  outline: none;
-  border-color: #e8453c;
-  background: rgba(232, 69, 60, 0.1);
-}
-.bigmap-travel .bt-pinbox .bt-pin button {
-  flex: none;
-  width: 56px;
-  height: 38px;
-  margin: 0;
-  padding: 0;
-  font: 800 14px var(--ui-font);
-  letter-spacing: 0.06em;
-  text-align: center;
-  text-transform: uppercase;
-  color: #fff;
-  background: #e8453c;
-  border: 1px solid #e8453c;
-  border-radius: 0;
-}
-.bigmap-travel .bt-pinbox .bt-pin button:hover,
-.bigmap-travel .bt-pinbox .bt-pin button:focus-visible {
-  color: #fff;
-  background: #ff6a5e;
-  border-color: #ff6a5e;
-}
-
-.bigmap-travel .bt-pinbox .bt-pin input.shake { animation: bt-shake 0.32s ease; }
-@keyframes bt-shake {
-  0%, 100% { translate: 0 0; }
-  25% { translate: -5px 0; }
-  50% { translate: 4px 0; }
-  75% { translate: -2px 0; }
-}
-
-.bigmap-travel .bt-pin-msg {
-  min-height: 0;
-  font: 600 12px/1.35 var(--ui-font);
-  color: #aab3bd;
-}
-.bigmap-travel .bt-pin-msg:empty { display: none; }
-.bigmap-travel .bt-pin-msg.bad { color: #ff9a8f; }
-.bigmap-travel .bt-pin-msg.ok { color: #7ddc6a; }
-
-.bigmap-travel .bt-pins {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.bigmap-travel .bt-pins .bt-pinrow {
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  padding: 7px 8px;
-  font: 600 13px var(--ui-font);
-  text-align: left;
-  color: #f2f2f2;
-  background: rgba(255, 255, 255, 0.03);
-  border: 0;
-  border-left: 3px solid transparent;
-  border-radius: 0;
-}
-.bigmap-travel .bt-pins .bt-pinrow b {
-  font: 800 13px ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  letter-spacing: 0.04em;
-  color: #ffd0cc;
-}
-.bigmap-travel .bt-pins .bt-pinrow b u {
-  text-decoration: none;
-  color: #fff;
-  background: rgba(232, 69, 60, 0.55);
-}
-.bigmap-travel .bt-pins .bt-pinrow span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.bigmap-travel .bt-pins .bt-pinrow em {
-  padding: 2px 5px;
-  font: 800 9.5px var(--ui-font);
-  font-style: normal;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  color: #c9d2da;
-  background: rgba(255, 255, 255, 0.08);
-}
-.bigmap-travel .bt-pins .bt-pinrow.here em { color: #0b0d12; background: #3fd0c9; }
-.bigmap-travel .bt-pins .bt-pinrow:hover,
-.bigmap-travel .bt-pins .bt-pinrow:focus-visible,
-.bigmap-travel .bt-pins .bt-pinrow.sel {
-  outline: none;
-  color: #0b0d12;
-  background: #fff;
-  border-left-color: #e8453c;
-}
-.bigmap-travel .bt-pins .bt-pinrow:hover b,
-.bigmap-travel .bt-pins .bt-pinrow:focus-visible b,
-.bigmap-travel .bt-pins .bt-pinrow.sel b { color: #b3261e; }
-
-/* Other parts of Delhi: name on the left, "Go ›" on the right. */
-.bigmap-travel .bt-zone {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.bigmap-travel .bt-zone span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.bigmap-travel .bt-zone em {
-  flex: none;
-  font: 800 11px var(--ui-font);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #3fd0c9;
-}
-.bigmap-travel .bt-zone:hover em,
-.bigmap-travel .bt-zone:focus-visible em { color: #0b0d12; }
-
-@media (max-width: 700px) {
-  .bigmap-travel .bt-pinbox .bt-pin input { font-size: 16px; }
-  .bigmap-travel .bt-pins .bt-pinrow { padding: 9px 8px; }
-}
-
-/* Edge-of-map guidance over the radar: where the next map carries on (Minimap.updateGuide). */
-.minimap .minimap-guide {
-  /* Beside the radar's top corner: the clock and place name sit above it. */
-  position: absolute;
-  left: calc(100% + 12px);
-  top: 0;
-  width: 250px;
-  display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) auto;
-  grid-template-rows: auto auto;
-  column-gap: 9px;
-  align-items: center;
-  padding: 7px 10px 7px 8px;
-  background: rgba(8, 10, 14, 0.86);
-  border-left: 3px solid #3fd0c9;
-  border-radius: 4px;
-  opacity: 0;
-  translate: -6px 0;
-  transition: opacity 0.22s ease, translate 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.minimap .minimap-guide.show { opacity: 1; translate: 0 0; }
-.minimap .minimap-guide i {
-  grid-row: 1 / 3;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: #3fd0c9;
-  transition: transform 0.12s linear;
-}
-.minimap .minimap-guide i::before {
+.bigmap.hidden { display: none; }
+/* Fingers move the map, not the page. */
+.bigmap canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; touch-action: none; }
+/* Darker towards the corners. */
+.bigmap::before {
   content: '';
-  display: block;
-  width: 0;
-  height: 0;
-  margin: 6px auto 0;
-  border-left: 7px solid transparent;
-  border-right: 7px solid transparent;
-  border-bottom: 13px solid #0b0d12;
-}
-.minimap .minimap-guide b {
-  overflow: hidden;
-  font: 800 13px/1.1 var(--ui-font);
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: #fff;
-}
-.minimap .minimap-guide em {
-  font: 800 13px/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-style: normal;
-  color: #3fd0c9;
-}
-.minimap .minimap-guide span {
-  grid-column: 2 / 4;
-  overflow: hidden;
-  margin-top: 2px;
-  font: 600 11px/1.2 var(--ui-font);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: #aab3bd;
-}
-@media (prefers-reduced-motion: reduce) {
-  .minimap .minimap-guide, .minimap .minimap-guide i { transition: none; }
-}
-
-/* "Fast travel there?" on the big map (a click on a map not joined by road, or off the maps). */
-.bigmap .bigmap-ask {
   position: absolute;
-  left: 0;
-  top: 0;
-  z-index: 5;
-  width: 280px;
-  padding: 12px 14px 12px;
-  color: #fff;
-  background: rgba(8, 10, 14, 0.94);
-  border-left: 4px solid #3fd0c9;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-  opacity: 0;
-  scale: 0.96;
+  inset: 0;
   pointer-events: none;
-  transition: opacity 0.16s ease, scale 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.42));
 }
-.bigmap .bigmap-ask.show { opacity: 1; scale: 1; pointer-events: auto; }
-.bigmap .bigmap-ask b {
-  display: block;
-  font: 800 15px/1.15 var(--ui-font);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-.bigmap .bigmap-ask p {
-  margin: 5px 0 10px;
-  font: 600 12.5px/1.4 var(--ui-font);
-  color: #c3cad2;
-}
-.bigmap .bigmap-ask .ask-row { display: flex; gap: 6px; }
-.bigmap .bigmap-ask button {
-  flex: 1;
-  margin: 0;
-  padding: 8px 10px;
-  font: 800 12px var(--ui-font);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #0b0d12;
-  background: #3fd0c9;
-  border: 0;
-  border-radius: 0;
-}
-.bigmap .bigmap-ask button.no { flex: none; color: #fff; background: rgba(255, 255, 255, 0.1); }
-.bigmap .bigmap-ask button:hover,
-.bigmap .bigmap-ask button:focus-visible { outline: none; background: #fff; color: #0b0d12; }
+.bigmap button { cursor: pointer; }
+/* (Quiet scrollbars: the map is the thing to look at.) */
+.bm-list, .bigmap-legend { --sb: rgba(255, 255, 255, 0.3); --sb-hi: rgba(255, 255, 255, 0.55); }
 
-/* ---- Layout: close button in the corner, legend under it, zoom row and key hints along the bottom ---- */
+/* ---- Top bar ---- */
+.bigmap-head {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 58px;
+  padding: 0 72px 0 20px;
+  color: #fff;
+  white-space: nowrap;
+  background: rgba(4, 6, 10, 0.86);
+  pointer-events: none;
+}
+.bigmap-head:empty { display: none; }
+.bigmap-head b { overflow: hidden; text-overflow: ellipsis; font: 800 24px/1 var(--ui-font); letter-spacing: 0.02em; text-transform: uppercase; }
+.bigmap-head span { margin-left: auto; font: 600 16px/1 var(--ui-font); color: #dfe5ea; }
+.bigmap-head em { font: 800 20px/1 var(--ui-font); color: #7ddc6a; font-variant-numeric: tabular-nums; }
 .bigmap .bigmap-close {
   position: absolute;
   top: 9px;
@@ -290,39 +59,152 @@
 }
 .bigmap .bigmap-close:hover, .bigmap .bigmap-close:focus-visible { color: #0b0d12; background: #fff; outline: none; }
 .bigmap .bigmap-close svg { width: 20px; height: 20px; }
-.bigmap .bigmap-head { padding-right: 76px; }
-.bigmap .bigmap-legend { max-height: calc(100vh - 300px); }
-.bigmap .bigmap-tools { flex-direction: row; right: 20px; bottom: 62px; }
-.bigmap .bigmap-hint {
-  right: 20px;
-  bottom: 14px;
-  gap: 16px;
-  padding: 8px 14px;
-  font: 600 14px/1 var(--ui-font);
-  color: rgba(255, 255, 255, 0.86);
-  background: rgba(4, 6, 10, 0.82);
-}
-.bigmap .bigmap-hint kbd { margin: 0 6px 0 0; font-size: 12px; box-shadow: none; }
-.bigmap .bigmap-travel button { font-size: 15px; }
-.bigmap .bigmap-travel .bt-pins .bt-pinrow { font-size: 14px; }
-.bigmap .bigmap-travel .bt-pins .bt-pinrow em { font-size: 11px; }
-@media (max-width: 1000px) { .bigmap .bigmap-hint { display: none; } .bigmap .bigmap-tools { bottom: 16px; } }
-@media (max-width: 700px) { .bigmap .bigmap-tools { flex-direction: column; top: 112px; right: 14px; bottom: auto; } }
-@media (max-height: 500px) {
-  .bigmap .bigmap-travel { bottom: 10px; width: 220px; }
-  .bigmap .bigmap-legend { max-height: calc(100vh - 130px); }
-}
 
-/* Fingers move the map, not the page. */
-.bigmap canvas { touch-action: none; }
+/* ---- Places: a search box over the areas, one of them open ---- */
+.bm-panel {
+  position: absolute;
+  top: 58px;
+  left: 0;
+  bottom: 0;
+  width: 284px;
+  display: flex;
+  flex-direction: column;
+  color: #fff;
+  background: var(--ink);
+}
+.bm-find {
+  flex: none;
+  height: 40px;
+  margin: 2px 12px 8px;
+  padding: 0 12px;
+  font: 600 16px/1 var(--ui-font);
+  color: #fff;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  /* The page turns text selection off; a text box needs it (Safari won't type without it). */
+  -webkit-user-select: text;
+  user-select: text;
+}
+.bm-find::placeholder { color: #b3bcc6; }
+.bm-find:focus { outline: none; border-color: #fff; background: rgba(255, 255, 255, 0.14); }
+.bm-find[hidden], .bigmap.pad .bm-find { display: none; }
+.bm-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 12px; }
+.bm-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  color: #fff;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+.bm-list span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bm-list em { flex: none; font: 600 14px/1 var(--ui-font); color: #b3bcc6; font-variant-numeric: tabular-nums; }
+.bm-area { height: 42px; padding: 0 16px; font: 700 17px/1 var(--ui-font); }
+.bm-area i { flex: none; width: 10px; height: 10px; background: var(--c); border-radius: 2px; }
+.bm-area[aria-expanded='true'] { background: rgba(255, 255, 255, 0.1); }
+.bm-places { padding: 2px 0 8px; }
+.bm-row { height: 34px; padding: 0 16px 0 36px; font: 600 16px/1.1 var(--ui-font); }
+.bm-row small { display: block; margin-top: 2px; font: 600 13px/1 var(--ui-font); color: #b3bcc6; }
+.bm-row:has(small) { height: 46px; padding-left: 16px; }
+.bm-row.sel { background: color-mix(in srgb, var(--travel) 32%, transparent); }
+.bm-list .bm-more { height: 34px; padding: 0 16px 0 36px; font: 700 15px/1 var(--ui-font); color: #8fe9e4; }
+.bm-list button:hover, .bm-list button:focus-visible { outline: none; color: #0b0d12; background: #fff; }
+.bm-list button:is(:hover, :focus-visible) :is(em, small) { color: #3d4650; }
+.bm-head { padding: 10px 16px 6px; font: 700 15px/1 var(--ui-font); color: #b3bcc6; }
+.bm-driver { padding-left: 16px; }
+.bm-driver i { display: grid; place-items: center; flex: none; width: 20px; height: 20px; font: 800 13px/1 var(--ui-font); color: #0b0d12; background: var(--c); border-radius: 50%; }
+.bm-none { margin: 8px 16px; font: 600 16px/1.3 var(--ui-font); color: #b3bcc6; }
+
+/* ---- The place picked ---- */
+.bm-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: max-content;
+  min-width: 236px;
+  max-width: 300px;
+  padding: 12px 12px 12px;
+  color: #fff;
+  background: rgba(4, 6, 10, 0.95);
+  border-radius: 4px;
+  visibility: hidden;
+}
+.bm-card.show { visibility: visible; }
+.bm-card b { display: block; font: 800 20px/1.1 var(--ui-font); text-wrap: balance; }
+.bm-card p { margin: 4px 0 10px; font: 600 15px/1.25 var(--ui-font); color: #c3cad2; }
+.bm-acts { display: flex; gap: 6px; }
+.bm-acts button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 12px;
+  font: 700 16px/1 var(--ui-font);
+  white-space: nowrap;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.13);
+  border: 0;
+  border-radius: 3px;
+}
+.bm-acts .go { color: #07191a; background: var(--travel); }
+.bm-acts button:hover, .bm-acts button:focus-visible { color: #0b0d12; background: #fff; outline: none; }
+.bm-acts button:focus-visible { box-shadow: 0 0 0 2px #04060a, 0 0 0 4px #fff; }
+.bigmap kbd { padding: 3px 6px; font: 700 13px/1 var(--ui-font); color: #0b0d12; background: #e8ecef; border-radius: 3px; }
+.bm-acts .go kbd { color: #fff; background: rgba(4, 25, 26, 0.75); }
+
+/* ---- Legend ---- */
+.bigmap-legend {
+  position: absolute;
+  top: 72px;
+  right: 14px;
+  width: 188px;
+  max-height: calc(100vh - 250px);
+  overflow-y: auto;
+  color: #fff;
+  background: var(--ink);
+  border-radius: 4px;
+}
+.bigmap-legend.folded { width: auto; }
+.bigmap-legend button { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 12px; font: 600 16px/1 var(--ui-font); color: #fff; text-align: left; background: none; border: 0; }
+.bigmap-legend .bl-title { height: 38px; font-weight: 700; }
+.bigmap-legend .bl-title svg { width: 16px; height: 16px; }
+.bigmap-legend span { flex: 1; }
+.bigmap-legend i { display: grid; place-items: center; flex: none; width: 20px; height: 20px; font: 800 12px/1 var(--ui-font); color: #111; border-radius: 50%; }
+.bigmap-legend i svg { width: 14px; height: 14px; }
+.bigmap-legend .off i { opacity: 0.35; }
+.bigmap-legend .off span { color: #97a1ab; text-decoration: line-through; }
+.bigmap-legend button:hover, .bigmap-legend button:focus-visible { color: #0b0d12; background: #fff; outline: none; }
+.bigmap-legend .off:is(:hover, :focus-visible) span { color: #3d4650; }
+
+/* ---- Map buttons and prompts ---- */
+.bigmap-tools { position: absolute; right: 20px; bottom: 52px; display: flex; gap: 6px; }
+.bigmap-tools button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; color: #fff; background: var(--ink); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 4px; }
+.bigmap-tools button:hover, .bigmap-tools button:focus-visible { color: #0b0d12; background: #fff; outline: none; }
 .bigmap-tools button[hidden] { display: none; }
-.bigmap-tools button svg { width: 20px; height: 20px; display: block; margin: auto; }
-/* With a controller the waypoint goes to the middle of the screen: marked. */
+.bigmap-tools svg { width: 20px; height: 20px; }
+.bigmap-hint { position: absolute; right: 20px; bottom: 14px; display: flex; gap: 16px; padding: 6px 10px; font: 600 15px/1 var(--ui-font); white-space: nowrap; color: #fff; background: var(--ink); border-radius: 4px; pointer-events: none; }
+.bigmap-hint:empty { display: none; }
+.bigmap-hint kbd { margin-right: 6px; }
+
+.bigmap-tip { position: absolute; top: 0; left: 0; z-index: 2; display: flex; flex-direction: column; gap: 3px; max-width: 260px; padding: 8px 11px; color: #fff; background: rgba(4, 6, 10, 0.95); border-radius: 4px; pointer-events: none; opacity: 0; transition: opacity 0.12s; }
+.bigmap-tip.show { opacity: 1; }
+.bigmap-tip b { font: 700 16px/1.15 var(--ui-font); }
+.bigmap-tip span { font: 600 14px/1.25 var(--ui-font); color: #c3cad2; }
+
+/* With a controller the waypoint goes under this cross, in the middle of the open part of the map. */
 .bigmap.pad::after {
   content: '';
   position: absolute;
-  left: 50%;
-  top: 50%;
+  left: var(--mx);
+  top: var(--my);
   width: 26px;
   height: 26px;
   translate: -50% -50%;
@@ -332,3 +214,29 @@
     linear-gradient(#fff, #fff) 50% 50% / 100% 2px no-repeat;
   filter: drop-shadow(0 0 2px #000);
 }
+
+@media (max-width: 1150px) { .bigmap-hint { display: none; } .bigmap-tools { bottom: 16px; } }
+/* A phone on its side. */
+@media (max-height: 500px) {
+  .bigmap-head { height: 44px; }
+  .bigmap-head b { font-size: 19px; }
+  .bigmap .bigmap-close { top: 0; right: env(safe-area-inset-right); width: 44px; height: 44px; border: 0; }
+  .bm-panel { top: 44px; width: calc(236px + env(safe-area-inset-left)); padding-left: env(safe-area-inset-left); }
+  .bigmap-legend { top: 52px; max-height: calc(100vh - 120px); }
+}
+/* A phone held upright: the list goes under the map. */
+@media (max-width: 700px) and (min-height: 501px) {
+  .bm-panel { top: auto; width: auto; right: 0; height: 40vh; }
+  .bm-find { margin-top: 10px; }
+  .bigmap-head span { display: none; }
+  .bigmap-head em { margin-left: auto; }
+  .bigmap-tools { bottom: calc(40vh + 12px); right: 12px; }
+}
+/* Sized for a finger. */
+.touch-ui :is(.bm-area, .bm-row, .bm-more, .bm-find, .bm-acts button, .bigmap-legend button) { min-height: 44px; }
+/* With a controller: the control it is on is lit, and a pointer left lying over the list isn't. */
+body.pad-nav .bigmap :is(.bm-list, .bigmap-legend, .bigmap-tools, .bm-acts) button:focus,
+body.pad-nav .bigmap .bigmap-close:focus { outline: none; color: #0b0d12; background: #fff; }
+body.pad-nav .bm-list button:focus :is(em, small) { color: #3d4650; }
+body.pad-nav .bm-list button:hover:not(:focus) { color: #fff; background: none; }
+body.pad-nav .bm-list button:hover:not(:focus) :is(em, small) { color: #b3bcc6; }

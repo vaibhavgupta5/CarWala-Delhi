@@ -1,137 +1,15 @@
 /**
- * The big map's stitched Delhi: where each map (zone) sits relative to the one being driven.
- * Pure maths, no DOM (tested by scripts/bigmap-check.ts).
- *
- * Every map is a local tangent-plane projection (scripts/map/geo.ts): x = −(lon − lon0)·mLon,
- * z = (lat − lat0)·mLat, the metres-per-degree taken at `scaleLat`. Old Delhi, Central Delhi and
- * Lodhi Road share one scale, so going from one to another is a pure shift (the manifests' link
- * offsets); Hauz Khas has its own, so it goes through latitude and longitude, which puts it in
- * its true place, some 1.8 km south of Lodhi Road with the unmapped gap between.
+ * The maths behind the big map: screen and map coordinates, hit-testing, which labels fit, and how
+ * the places are grouped in its list. No DOM (tested by scripts/bigmap-check.ts).
  */
+import { AREAS, areaAt, areaRect, type Area } from '../world/zones';
 
-/** The scale latitude shared by the three joined maps (JOINED_SCALE in scripts/map/zones.ts). */
-export const JOINED_SCALE_LAT = (28.6065 + 28.637) / 2;
+export type Rect = [number, number, number, number];
 
-export interface ZoneGeo {
-  id: string;
-  lat0: number;
-  lon0: number;
-  mLat: number;
-  mLon: number;
-  /** [minX, minZ, maxX, maxZ] in the map's own metres. */
-  bounds: [number, number, number, number];
-}
-
-/** The fields of a manifest the geometry needs. */
-export interface ManifestGeo {
-  lat0: number;
-  lon0: number;
-  bounds: [number, number, number, number];
-  scaleLat?: number;
-  links?: unknown[];
-}
-
-/** Metres per degree of latitude and longitude at `lat` (the same series as scripts/map/geo.ts). */
-export function metresPerDeg(lat: number) {
-  const φ = (lat * Math.PI) / 180;
-  return {
-    mLat: 111132.92 - 559.82 * Math.cos(2 * φ) + 1.175 * Math.cos(4 * φ),
-    mLon: 111412.84 * Math.cos(φ) - 93.5 * Math.cos(3 * φ),
-  };
-}
-
-/** A map's projection from its manifest. Joined maps (with seams) use the shared scale. */
-export function geoOf(id: string, m: ManifestGeo): ZoneGeo {
-  const scaleLat = m.scaleLat ?? (m.links?.length ? JOINED_SCALE_LAT : m.lat0);
-  return { id, lat0: m.lat0, lon0: m.lon0, ...metresPerDeg(scaleLat), bounds: m.bounds };
-}
-
-export function toLatLon(g: ZoneGeo, x: number, z: number): [number, number] {
-  return [g.lat0 + z / g.mLat, g.lon0 - x / g.mLon];
-}
-
-export function fromLatLon(g: ZoneGeo, lat: number, lon: number): [number, number] {
-  return [-(lon - g.lon0) * g.mLon, (lat - g.lat0) * g.mLat];
-}
-
-/** x' = ax·x + bx, z' = az·z + bz. */
-export interface Affine {
-  ax: number;
-  bx: number;
-  az: number;
-  bz: number;
-}
-
-export const IDENTITY: Affine = { ax: 1, bx: 0, az: 1, bz: 0 };
-
-/** Takes `from`'s coordinates into `to`'s (exact: both projections are axis-aligned). */
-export function zoneToZone(from: ZoneGeo, to: ZoneGeo): Affine {
-  if (from === to) return IDENTITY;
-  return {
-    ax: to.mLon / from.mLon,
-    bx: -(from.lon0 - to.lon0) * to.mLon,
-    az: to.mLat / from.mLat,
-    bz: (from.lat0 - to.lat0) * to.mLat,
-  };
-}
-
-export function apply(a: Affine, x: number, z: number): [number, number] {
-  return [a.ax * x + a.bx, a.az * z + a.bz];
-}
-
-export function invert(a: Affine): Affine {
-  return { ax: 1 / a.ax, bx: -a.bx / a.ax, az: 1 / a.az, bz: -a.bz / a.az };
-}
-
-/** A map's bounds taken into another map's coordinates. */
-export function boundsIn(a: Affine, b: [number, number, number, number]): [number, number, number, number] {
-  const [x0, z0] = apply(a, b[0], b[1]), [x1, z1] = apply(a, b[2], b[3]);
-  return [Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)];
-}
-
-/** The first map whose bounds (in the driven map's coordinates) hold (x, z), or null. */
-export function zoneAt<T extends { bounds: [number, number, number, number] }>(zones: readonly T[], x: number, z: number): T | null {
-  for (const zn of zones) {
-    const b = zn.bounds;
-    if (x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3]) return zn;
-  }
-  return null;
-}
-
-/** The union of some bounds. */
-export function unionBounds(list: readonly [number, number, number, number][]): [number, number, number, number] {
-  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-  for (const b of list) {
-    x0 = Math.min(x0, b[0]); z0 = Math.min(z0, b[1]); x1 = Math.max(x1, b[2]); z1 = Math.max(z1, b[3]);
-  }
-  return [x0, z0, x1, z1];
-}
-
-/**
- * Unmapped gaps between maps stacked north–south: for each map, the nearest one wholly north of
- * it that overlaps it east–west, if the gap is wider than `min` metres. `x` is the middle of the
- * overlap, `z0`/`z1` the gap's south and north edges.
- */
-export function gaps<T extends { id: string; bounds: [number, number, number, number] }>(zones: readonly T[], min = 100) {
-  const out: { south: string; north: string; x: number; z0: number; z1: number; width: number }[] = [];
-  for (const s of zones) {
-    let best: T | null = null, bd = Infinity;
-    for (const n of zones) {
-      if (n === s) continue;
-      const d = n.bounds[1] - s.bounds[3];
-      const overlap = Math.min(s.bounds[2], n.bounds[2]) - Math.max(s.bounds[0], n.bounds[0]);
-      if (d >= -1 && overlap > 0 && d < bd) {
-        bd = d;
-        best = n;
-      }
-    }
-    if (best && bd > min) {
-      const lo = Math.max(s.bounds[0], best.bounds[0]), hi = Math.min(s.bounds[2], best.bounds[2]);
-      out.push({ south: s.id, north: best.id, x: (lo + hi) / 2, z0: s.bounds[3], z1: best.bounds[1], width: bd });
-    }
-  }
-  return out;
-}
+/** Each area's colour on the map and in its list: the rim colour of its menu palette (style.css). */
+export const AREA_COLOUR: Record<string, string> = {
+  starter: '#ff4fa3', central: '#3fd0ff', lodhi: '#ffc85a', link: '#b996ff', south: '#7dffcf', highway: '#ff8250', airport: '#d4f25a',
+};
 
 /** The hover/click target under a point: the nearest one within its radius plus `slop` px. */
 export function pickHit<T extends { x: number; y: number; r: number }>(hits: readonly T[], px: number, py: number, slop = 4): T | null {
@@ -147,7 +25,7 @@ export function pickHit<T extends { x: number; y: number; r: number }>(hits: rea
 }
 
 /**
- * Screen ↔ map for the big map: the view is centred on (cx, cz) of the driven map, at `k` screen
+ * Screen ↔ map for the big map: the view is centred on (cx, cz), at `k` screen
  * px per metre, north up, and x grows to the west (so it runs right to left on screen).
  */
 export interface View {
@@ -178,118 +56,12 @@ export function fit(b: [number, number, number, number], w: number, h: number, p
   return { cx: (b[0] + b[2]) / 2, cz: (b[1] + b[3]) / 2, k };
 }
 
-// --- Distances, crossings and edge guidance -------------------------------------------------------
-
 /** A distance as a driving game shows it: "40 m", "850 m", "1.2 km", "12 km". */
 export function fmtDist(m: number) {
   if (!Number.isFinite(m) || m < 0) return '–';
   if (m < 995) return `${Math.max(10, Math.round(m / 10) * 10)} m`;
   const km = m / 1000;
   return km < 9.95 ? `${km.toFixed(1)} km` : `${Math.round(km)} km`;
-}
-
-/** A seam as the guidance needs it (ZoneLink's fields). */
-export interface SeamLine {
-  zone: string;
-  side: 'north' | 'south';
-  at: number;
-  span: [number, number];
-}
-
-/** Where a road carries on into the next map: a group of road ends on a seam (both carriageways). */
-export interface Crossing {
-  zone: string;
-  x: number;
-  z: number;
-  /** The biggest road's rank and name there. */
-  rank: number;
-  name: string;
-  /**
-   * Where a GPS route can end to cross here: the end of a road you may drive out along (not
-   * the inbound carriageway of a one-way pair). Absent if the ends didn't say.
-   */
-  goal?: { x: number; z: number; rank: number };
-}
-
-/**
- * Groups road ends on the seams (points within `merge` m of each other on the same seam become
- * one crossing, at their middle). `ends`: the graph's seam nodes with their road's rank and name.
- */
-export function crossingsOf(links: readonly SeamLine[], ends: readonly { x: number; z: number; rank: number; name: string; out?: boolean }[], merge = 40): Crossing[] {
-  const out: (Crossing & { n: number; sx: number })[] = [];
-  const sorted = [...ends].sort((a, b) => a.x - b.x);
-  for (const e of sorted) {
-    const l = links.find((q) => Math.abs(e.z - q.at) < 1.5 && e.x >= q.span[0] - 2 && e.x <= q.span[1] + 2);
-    if (!l) continue;
-    const last = out.length ? out[out.length - 1] : null;
-    if (last && last.zone === l.zone && e.x - last.x <= merge) {
-      last.sx += e.x;
-      last.n++;
-      last.x = last.sx / last.n;
-      if (e.rank > last.rank || (!last.name && e.name)) {
-        last.rank = Math.max(last.rank, e.rank);
-        last.name = e.name || last.name;
-      }
-      if (e.out && (!last.goal || e.rank > last.goal.rank)) last.goal = { x: e.x, z: e.z, rank: e.rank };
-    } else out.push({ zone: l.zone, x: e.x, z: l.at, rank: e.rank, name: e.name, n: 1, sx: e.x, goal: e.out ? { x: e.x, z: e.z, rank: e.rank } : undefined });
-  }
-  return out.map(({ zone, x, z, rank, name, goal }) => (goal ? { zone, x, z, rank, name, goal } : { zone, x, z, rank, name }));
-}
-
-/** The map edge nearest (x, z) of `bounds`: which side, how far, and the seam open there (if any). */
-export function nearestEdge(bounds: readonly number[], links: readonly SeamLine[], x: number, z: number) {
-  const [x0, z0, x1, z1] = bounds;
-  // x grows to the west on these maps.
-  const sides = [
-    { side: 'south' as const, d: z - z0 },
-    { side: 'north' as const, d: z1 - z },
-    { side: 'east' as const, d: x - x0 },
-    { side: 'west' as const, d: x1 - x },
-  ].sort((a, b) => a.d - b.d);
-  const s = sides[0];
-  const open = s.side === 'north' || s.side === 'south' ? links.find((l) => l.side === s.side && x >= l.span[0] && x <= l.span[1]) ?? null : null;
-  return { side: s.side, dist: Math.max(0, s.d), open };
-}
-
-/** Maps reachable by road from `from`, in order of crossings: the zones on the way to `to` (empty if none). */
-export function zonePath(from: string, to: string, linksOf: (id: string) => readonly string[]): string[] {
-  if (from === to) return [from];
-  const prev = new Map<string, string>([[from, '']]);
-  const q = [from];
-  while (q.length) {
-    const z = q.shift()!;
-    for (const n of linksOf(z)) {
-      if (prev.has(n)) continue;
-      prev.set(n, z);
-      if (n === to) {
-        const path = [n];
-        for (let c = z; c; c = prev.get(c)!) path.unshift(c);
-        return path;
-      }
-      q.push(n);
-    }
-  }
-  return [];
-}
-
-/**
- * The crossing to drive to for a target beyond this map: the one on the seam to `next` (the next
- * map on the way) that makes the trip shortest as the crow flies (car → crossing → target).
- * Big roads win ties (a gali to the seam is no quicker in a straight line, and much slower).
- */
-export function viaCrossing(crossings: readonly Crossing[], next: string | null, px: number, pz: number, tx: number, tz: number) {
-  let best: Crossing | null = null, bd = Infinity;
-  for (const c of crossings) {
-    if (next && c.zone !== next) continue;
-    // Only crossings a route can end on, when the ends said which those are.
-    if (c.goal === undefined && crossings.some((q) => q.goal)) continue;
-    const d = (Math.hypot(c.x - px, c.z - pz) + Math.hypot(tx - c.x, tz - c.z)) * (1 + (5 - Math.min(5, c.rank)) * 0.04);
-    if (d < bd) {
-      bd = d;
-      best = c;
-    }
-  }
-  return best;
 }
 
 /** Length of a route polyline (x, z pairs) from the point on it nearest (px, pz) to its end. */
@@ -313,10 +85,134 @@ export function routeLeft(r: ArrayLike<number>, px: number, pz: number) {
   return len;
 }
 
-/** An arrow for a compass direction from (dx, dz) in map metres (x grows west, z north). */
-export function arrowOf(dx: number, dz: number) {
-  // Screen angle: east is +screen x = −dx, north is −screen y.
-  const a = Math.atan2(-dx, dz); // 0 = north, clockwise to the east
-  const i = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8;
-  return ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'][i];
+
+// --- Labels that fit ------------------------------------------------------------------------------
+
+/** Keeps labels and icons off each other: the first to ask for a space gets it. */
+export class Declutter {
+  /** Boxes by 160 px cell, so a whole city's labels are placed in a couple of ms. */
+  private cells = new Map<number, number[]>();
+
+  reset() {
+    this.cells.clear();
+  }
+  /** Runs `f` on each cell the box touches, until one returns false. */
+  private static each(x0: number, y0: number, x1: number, y1: number, f: (key: number) => boolean) {
+    for (let i = Math.floor(x0 / 160); i <= Math.floor(x1 / 160); i++)
+      for (let j = Math.floor(y0 / 160); j <= Math.floor(y1 / 160); j++) if (!f(i * 65536 + j)) return false;
+    return true;
+  }
+  /** Is the box (centre x, y, size w × h) clear of everything placed so far? */
+  free(x: number, y: number, w: number, h: number) {
+    const x0 = x - w / 2, x1 = x + w / 2, y0 = y - h / 2, y1 = y + h / 2;
+    return Declutter.each(x0, y0, x1, y1, (key) => {
+      const b = this.cells.get(key);
+      if (b) for (let i = 0; i < b.length; i += 4) if (x0 < b[i + 2] && x1 > b[i] && y0 < b[i + 3] && y1 > b[i + 1]) return false;
+      return true;
+    });
+  }
+  /** Takes the box if it is clear. */
+  take(x: number, y: number, w: number, h: number) {
+    if (!this.free(x, y, w, h)) return false;
+    const x0 = x - w / 2, x1 = x + w / 2, y0 = y - h / 2, y1 = y + h / 2;
+    return Declutter.each(x0, y0, x1, y1, (key) => {
+      const b = this.cells.get(key);
+      if (b) b.push(x0, y0, x1, y1);
+      else this.cells.set(key, [x0, y0, x1, y1]);
+      return true;
+    });
+  }
+}
+
+export interface StreetLabel {
+  name: string;
+  x: number;
+  z: number;
+  /** Screen angle, never upside down. */
+  angle: number;
+  /** Length of the straight it sits on, metres. */
+  len: number;
+  rank: number;
+}
+
+/** Where to write street names: the middle of each street's longest pieces, well apart. */
+export function streetLabels(edges: readonly { xs: ArrayLike<number>; zs: ArrayLike<number>; len: number; rank: number; name: string; pedestrian: boolean }[]) {
+  const named = edges.filter((e) => e.name && e.len > 45).sort((a, b) => b.len - a.len);
+  const at = new Map<string, StreetLabel[]>();
+  for (const e of named) {
+    const n = e.xs.length, i = Math.max(1, n >> 1);
+    const x = (e.xs[i - 1] + e.xs[i]) / 2, z = (e.zs[i - 1] + e.zs[i]) / 2;
+    let list = at.get(e.name);
+    if (!list) at.set(e.name, (list = []));
+    const gap = e.rank >= 3 ? 900 : 450;
+    if (list.some((l) => Math.hypot(l.x - x, l.z - z) < gap)) continue;
+    // (x grows to the left of the screen and z up it.)
+    let a = Math.atan2(-(e.zs[i] - e.zs[i - 1]), -(e.xs[i] - e.xs[i - 1]));
+    if (a > Math.PI / 2) a -= Math.PI;
+    else if (a <= -Math.PI / 2) a += Math.PI;
+    list.push({ name: e.name, x, z, angle: a, len: e.len, rank: e.rank });
+  }
+  return [...at.values()].flat().sort((a, b) => b.rank - a.rank || b.len - a.len);
+}
+/** How far in (px per metre) a street of each rank gets its name. */
+export const STREET_K = [1.5, 1.2, 0.75, 0.42, 0.24, 0.2];
+
+// --- The list of places ---------------------------------------------------------------------------
+
+export interface Spot {
+  name: string;
+  x: number;
+  z: number;
+  area?: string;
+}
+export interface PlaceRow {
+  /** Index into the spots. */
+  i: number;
+  name: string;
+  dist: number;
+}
+export interface PlaceGroup {
+  area: Area;
+  /** From the car to the area's nearest edge (0 inside it). */
+  dist: number;
+  /** The best-known places (the first few of the area's own order), nearest first; and the rest. */
+  main: PlaceRow[];
+  more: PlaceRow[];
+}
+
+const MAIN = 5;
+export const spotArea = (s: Spot) => s.area ?? areaAt(s.x, s.z).id;
+
+/** Metres from a point to a rect (0 inside). */
+export const toRect = ([x0, z0, x1, z1]: Rect, x: number, z: number) => Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, z0 - z, z - z1));
+
+/** The places by area, nearest area first; each area's best-known places come before the rest. */
+export function placeGroups(spots: readonly Spot[], x: number, z: number): PlaceGroup[] {
+  const near = (a: PlaceRow, b: PlaceRow) => a.dist - b.dist;
+  return AREAS.map((area) => {
+    const rows = spots.flatMap((s, i) => (spotArea(s) === area.id ? [{ i, name: s.name, dist: Math.hypot(s.x - x, s.z - z) }] : []));
+    // (A "1 more" row would take the space of the place it hides.)
+    const cut = rows.length <= MAIN + 1 ? rows.length : MAIN;
+    return { area, dist: toRect(areaRect(area.id), x, z), main: rows.slice(0, cut).sort(near), more: rows.slice(cut).sort(near) };
+  })
+    .filter((g) => g.main.length)
+    .sort((a, b) => a.dist - b.dist);
+}
+
+export const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f'’.]/g, '').toLowerCase();
+
+/** Places whose name (or area) has the typed words, best match first, then nearest. */
+export function findPlaces(spots: readonly Spot[], typed: string, x: number, z: number, max = 8) {
+  const words = plain(typed).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  return spots
+    .map((s, i) => {
+      const name = plain(s.name), area = plain(AREAS.find((a) => a.id === spotArea(s))?.name ?? '');
+      if (!words.every((w) => name.includes(w) || area.includes(w))) return null;
+      const score = name.startsWith(words[0]) ? 0 : name.includes(` ${words[0]}`) ? 1 : name.includes(words[0]) ? 2 : 3;
+      return { i, name: s.name, dist: Math.hypot(s.x - x, s.z - z), score };
+    })
+    .filter((r) => r !== null)
+    .sort((a, b) => a.score - b.score || a.dist - b.dist)
+    .slice(0, max);
 }

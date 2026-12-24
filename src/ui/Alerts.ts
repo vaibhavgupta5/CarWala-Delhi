@@ -1,3 +1,4 @@
+import { areaAt } from '../world/zones';
 import { S, W, Surface } from '../sim/SimBridge';
 import type { Game } from '../game/Game';
 import { carById } from '../cars/catalog';
@@ -339,7 +340,7 @@ export class Alerts {
         const o = S.wheels + w * S.wheelStride;
         if (s[o + W.contact] > 0 && s[o + W.surface] === Surface.Dirt) onDirt = true;
       }
-      const lost = y < -4 || (!onDirt && !g.graph.nearest(x, z, 120));
+      const lost = y < -4 || (!onDirt && areaAt(x, z).id !== 'airport' && !g.graph.nearest(x, z, 120));
       this.offT = lost ? this.offT + 0.5 : 0;
     }
     const why = this.flipT > 1.5 ? 'Upside down' : y < -4 ? 'Fell out of the city' : this.offT >= 2 ? 'Far from any road' : this.pushT > 0.6 && moved < 1.5 ? 'Not moving' : '';

@@ -43,6 +43,8 @@ export interface Shape {
 }
 
 export interface CarDef {
+  /** Nitro bottles fitted at the factory (an upgrade level); none otherwise. */
+  nitro?: number;
   id: string;
   name: string;
   tagline: string;
@@ -233,7 +235,7 @@ export const CARS: CarDef[] = [
   },
   {
     // Proportions: GR86-class coupe.
-    id: 'kitsune', name: 'Royota GR86', tagline: 'Light, rear-drive, balanced. Built to go sideways.', price: 49000, style: 'coupe',
+    id: 'kitsune', nitro: 1, name: 'Royota GR86', tagline: 'Light, rear-drive, balanced. Built to go sideways.', price: 49000, style: 'coupe',
     length: 4.265, width: 1.775, height: 1.31, wheelbase: 2.575, track: 1.535, wheelRadius: 0.315, frontBias: 0.494, color: 0xc8102e,
     shape: { noseH: 0.58, wsFront: 1.39, wsH: 0.92, roofFront: 2.116, roofRear: 1.149, rwRear: 0.242, deckH: 0.95, belt: 0.9, sill: 0.25 },
     params: { mass: 1180, torque: 360, redline: 8200, drive: 1, final_drive: 4.1, grip: 1.0, rear_grip: 0.92, drag: 0.6, downforce: 0.35, brake: 5400, compound: 2, lsd_lock: 0.6 },
@@ -241,7 +243,7 @@ export const CARS: CarDef[] = [
   },
   {
     // Proportions: Mustang GT-class muscle car.
-    id: 'aandhi', name: 'Gord Mustang GT', tagline: 'Big V8, rear tyres that never last. The black storm.', price: 63000, style: 'muscle',
+    id: 'aandhi', nitro: 1, name: 'Gord Mustang GT', tagline: 'Big V8, rear tyres that never last. The black storm.', price: 63000, style: 'muscle',
     length: 4.811, width: 1.915, height: 1.397, wheelbase: 2.718, track: 1.61, wheelRadius: 0.347, frontBias: 0.506, color: 0x121212,
     shape: { noseH: 0.78, wsFront: 1.98, wsH: 1.0, roofFront: 2.788, roofRear: 1.173, rwRear: 0.164, deckH: 1.0, belt: 1.0, sill: 0.263 },
     params: { mass: 1700, torque: 620, redline: 6400, drive: 1, final_drive: 3.6, grip: 1.0, rear_grip: 0.95, drag: 0.72, downforce: 0.2, brake: 6000, lsd_lock: 0.5 },
@@ -249,7 +251,7 @@ export const CARS: CarDef[] = [
   },
   {
     // Proportions: Huracán-class mid-engine supercar.
-    id: 'raftaar', name: 'Bamborghini Huracán', tagline: 'Mid-engine missile. Too fast for Chandni Chowk. Try anyway.', price: 126000, style: 'super',
+    id: 'raftaar', nitro: 2, name: 'Bamborghini Huracán', tagline: 'Mid-engine missile. Too fast for Chandni Chowk. Try anyway.', price: 126000, style: 'super',
     length: 4.52, width: 1.933, height: 1.165, wheelbase: 2.62, track: 1.644, wheelRadius: 0.337, frontBias: 0.469, color: 0xf2a900,
     shape: { noseH: 0.44, wsFront: 1.18, wsH: 0.8, roofFront: 2.034, roofRear: 1.686, rwRear: 0.957, deckH: 0.98, belt: 0.82, sill: 0.2 },
     // Wedge nose, sharp-edged flanks.
@@ -289,7 +291,7 @@ export const CARS: CarDef[] = [
     // cover, rear wing with DRS flap, diffuser. Torque, mass and redline sit at the sim's limits; `power`
     // makes up the rest. Plank ~5 cm off the road; the chassis box rides higher, so breakers and ramps still pass.
     power: 1.4,
-    id: 'f1', name: 'Gerrari SF-25', tagline: 'Halo, slicks, a thousand horses. Lutyens\' roundabouts were never this fast.', price: 210000, style: 'super', model: 'f1',
+    id: 'f1', nitro: 2, name: 'Gerrari SF-25', tagline: 'Halo, slicks, a thousand horses. Lutyens\' roundabouts were never this fast.', price: 210000, style: 'super', model: 'f1',
     length: 5.63, width: 2.0, height: 0.97, wheelbase: 3.6, track: 1.6, wheelRadius: 0.36, frontBias: 0.463, color: 0xb00a1e,
     params: { mass: 800, torque: 700, redline: 9500, drive: 1, final_drive: 3.4, grip: 1.3, rear_grip: 1.25, drag: 0.95, downforce: 3.0, brake: 9500, brake_bias: 0.56, compound: 1, spring_f: 34000, spring_r: 32000, arb_f: 22000, arb_r: 14000, com_y: -0.25, lsd_lock: 0.45, engine_inertia: 0.06, engine_brake: 70 },
     kerb: 800,

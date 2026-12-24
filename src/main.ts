@@ -12,6 +12,7 @@ import { Hud } from './ui/Hud';
 import { PerfOverlay } from './ui/PerfOverlay';
 import { Game, SIM_HZ } from './game/Game';
 import { SaveStore } from './game/Save';
+import { WORLD } from './world/zones';
 import { prefetchMap } from './world/mapJson';
 import { defaultLook } from './cars/CarModel';
 import { setupGame } from './game/setup';
@@ -36,7 +37,7 @@ async function boot() {
   const track = new URLSearchParams(location.search).has('track');
   // The save says which map: its files start downloading while the engine and textures are set up.
   const save = new SaveStore();
-  const saved = save.load().then(() => track || prefetchMap(save.data.zone));
+  const saved = save.load().then(() => track || prefetchMap(WORLD.id));
   const [r, sim] = await Promise.all([createRenderer(canvas), SimBridge.load(1 / SIM_HZ)]);
 
   // `?track` keeps the Phase 1 physics test ground for tuning.
@@ -56,7 +57,7 @@ async function boot() {
   const game = new Game(r, sim, save);
   // HD voices, once downloaded, replace the built-in barks and metro clips.
   voicePack.attach(game.city);
-  await game.load(save.data.zone, status);
+  await game.load(status);
   splash.status('Waking up the traffic…');
   splash.progress(0.92);
   const parts = await setupGame(game, loading);

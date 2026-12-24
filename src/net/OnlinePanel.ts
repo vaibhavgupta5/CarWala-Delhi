@@ -1,4 +1,5 @@
 import { normalCode, zoneName, type Net, type LiveRoom, type SessionMode } from './Net';
+import { WORLD } from '../world/zones';
 import type { Menu } from '../ui/Menu';
 import type { Progression } from '../game/Progression';
 import { fmt } from '../game/Progression';
@@ -161,7 +162,7 @@ export function onlinePanel(net: Net, menu: Menu, prog: Progression) {
  */
 function lobby(net: Net, menu: Menu) {
   const err = h('div.ol-err', { role: 'alert' }, net.lastError);
-  const zone = zoneName(net.game.zone);
+  const zone = WORLD.name;
   const name = keep(h('input.ol-input.ol-name-in', {
     placeholder: 'Your driver name', maxLength: 20, ariaLabel: 'Driver name',
     value: net.account?.name ?? menu.gameSettings.playerName ?? '',
@@ -257,7 +258,7 @@ function lobby(net: Net, menu: Menu) {
   const liveCount = h('small');
   const renderLive = (rooms: LiveRoom[], online: number, priv: number) => {
     liveCount.textContent = `${online} driver${online === 1 ? '' : 's'} online${priv ? ` · ${priv} in private rooms` : ''}`;
-    const here = rooms.find((r) => r.zone === net.game.zone && r.mode === pickMode);
+    const here = rooms.find((r) => r.zone === WORLD.id && r.mode === pickMode);
     quickCount.textContent = here ? ` · ${here.players} here` : '';
     if (!rooms.length) {
       liveList.replaceChildren(h('div.ol-empty', {}, 'No public sessions right now. Quick play starts one, and the next driver lands in it.'));
@@ -268,7 +269,7 @@ function lobby(net: Net, menu: Menu) {
         h('b', {}, zoneName(r.zone), h(`span.ol-tag.mode.${r.mode}`, {}, r.mode === 'race' ? 'Race' : 'Free roam'), r.racing ? h('span.ol-tag', {}, 'Racing') : null),
         h('small', {}, r.names.slice(0, 5).join(', ') + (r.names.length > 5 ? ` +${r.names.length - 5}` : ''))),
       h('span.ol-meter', { title: `${r.players} of 16 drivers` }, h('i', { style: { width: `${(r.players / 16) * 100}%` } }), h('em', {}, `${r.players}/16`)),
-      h('button.ol-btn.small', { disabled: r.full, onclick: () => withName(async () => { await net.joinPublic(r.zone, r.mode); menu.show(r.mode === 'race' ? 'online' : null); }) }, r.full ? 'Full' : r.zone === net.game.zone ? 'Join' : 'Travel & join'))));
+      h('button.ol-btn.small', { disabled: r.full, onclick: () => withName(async () => { await net.joinPublic(r.zone, r.mode); menu.show(r.mode === 'race' ? 'online' : null); }) }, r.full ? 'Full' : r.zone === WORLD.id ? 'Join' : 'Travel & join'))));
   };
   let started = false;
   const poll = async () => {

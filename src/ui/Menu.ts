@@ -1,9 +1,9 @@
-import { ZONES } from '../world/zones';
+import { AREAS, areaAt, areaById } from '../world/zones';
 import type { Game } from '../game/Game';
 import type { Progression } from '../game/Progression';
 import { botWins, fmt, fmtShort } from '../game/Progression';
-import { DIFFICULTY_LABELS, EVENT_BLURBS, EVENT_LABELS, RACEABLE, eventDifficulty, frozenEvents, gangBonus, gangCars, type EventDef, type EventKind } from '../game/events';
-import { BOT_LEVELS, BOT_LEVEL_IDS, type BotLevel } from '../game/RaceBots';
+import { DIFFICULTY_LABELS, EVENT_BLURBS, EVENT_LABELS, RACEABLE, eventDifficulty, eventZone, gangBonus, gangCars, type EventDef, type EventKind } from '../game/events';
+import { BOT_LEVELS, BOT_LEVEL_IDS, rivalCount, type BotLevel } from '../game/RaceBots';
 import { eventPreview } from './EventPreview';
 import { carById, carClass } from '../cars/catalog';
 import type { Quality, Settings } from '../game/Save';
@@ -97,7 +97,7 @@ export class Menu {
     game.hooks.frame.push((dt: number) => this.frame(dt));
     // Enter on a race's start line: the Events screen, on that race.
     prog.openEvent = (id) => {
-      this.evZone = null;
+      this.evArea = 'all';
       this.evKind = 'all';
       this.evSel = id;
       this.home = 'pause';
@@ -228,7 +228,7 @@ export class Menu {
         h('div.title-brand', {},
           h('div.title-sun', { ariaHidden: 'true' }),
           h('div.logo', {}, 'CARWALA'), h('div.logo-sub', {}, 'Dilli ki sadkon pe'),
-          h('div.title-zone', {}, ZONES.find((z) => z.id === this.game.zone)?.name ?? 'Old Delhi')),
+          h('div.title-zone', {}, this.area.name)),
         h('div.title-side', {},
           h('div.title-wallet', {}, h('span.wallet-coins', {}, rupees(d.coins)), h('span.wallet-meta', {}, `${cars} car${cars > 1 ? 's' : ''} · ${(d.stats.distance / 1000).toFixed(1)} km`)),
           this.onOnline ? h('button.title-online', { onclick: () => this.onOnline?.(), 'data-k': 'online' }, h('b', {}, 'Play online'), h('span', {}, 'rooms with friends')) : null,
@@ -236,7 +236,7 @@ export class Menu {
       ),
       h('div.title-car', {}, h('span', { className: `class-badge cls-${carClass(car)}` }, carClass(car)), h('span', {}, car.name)),
       h('div.title-tiles', {},
-        tile('.tile-drive', fresh ? 'Free roam' : 'Continue', 'Drive', this.game.world.spawns[0]?.name ?? 'Old Delhi', () => this.drive()),
+        tile('.tile-drive', fresh ? 'Free roam' : 'Continue', 'Drive', this.area.name, () => this.drive()),
         tile('', 'Career', 'Events', done ? `${done} cleared · races, sprints, deliveries` : 'Races, sprints, deliveries', () => this.show('events')),
         tile('', 'Showroom', 'Garage', `${cars} cars · upgrade · style · repair`, () => this.openGarage()),
         tile('.tile-small', 'Options', 'Settings', 'Sound · graphics · controls', () => this.show('settings')),
@@ -272,8 +272,7 @@ export class Menu {
     const run = this.prog.active && this.prog.state !== 'done';
     const row = (k: string, label: string, sub: string, onclick: () => void, cls = '') =>
       h(`button.ui-row${cls}`, { onclick, 'data-k': k, ...(k === 'resume' ? { 'data-autofocus': '' } : {}) }, h('b', {}, label), h('small', {}, sub));
-    const zone = ZONES.find((z) => z.id === this.game.zone)?.name ?? 'Delhi';
-    return this.panel('sm', '.pause', 'Paused', zone, [
+    return this.panel('sm', '.pause', 'Paused', this.area.name, [
       h('nav.ui-rows', { ariaLabel: 'Pause menu' },
         row('resume', 'Resume', 'Back to the road', () => this.show(null), '.hot'),
         run ? row('restart', 'Restart event', this.prog.active!.name, () => { const e = this.prog.active!; const lv = this.prog.botLevel; this.show(null); void this.prog.startEvent(e, undefined, lv); }) : null,
@@ -282,7 +281,7 @@ export class Menu {
         run ? null : row('garage', 'Garage', 'Cars, upgrades, style, repair', () => this.openGarage()),
         row('events', 'Events', 'Races, sprints, deliveries', () => this.show('events')),
         ...this.extra.map((x) => row(`x:${x.label}`, x.label, x.label === 'Online' ? 'Rooms, quick play, friends' : '', x.run)),
-        row('map', 'Map & fast travel', 'Waypoints, places, PIN codes', () => { this.show(null); this.game.minimap.toggleBig(); }),
+        row('map', 'Map & fast travel', 'All of Delhi, waypoints, travel', () => { this.show(null); this.game.minimap.toggleBig(); }),
         row('settings', 'Settings', 'Graphics, sound, driving, city', () => this.show('settings')),
         row('controls', 'Controls', 'Remap keys', () => this.show('controls')),
         row('data', 'Save data', 'Export, import, reset', () => this.show('data')),
@@ -293,8 +292,14 @@ export class Menu {
     ]);
   }
 
-  /** Events screen state: which map's events, which kinds, the picked event and rival tier. */
-  private evZone: string | null = null;
+  /** The part of Delhi the car is in. */
+  private get area() {
+    const p = this.game.car.position;
+    return areaAt(p.x, p.z);
+  }
+
+  /** Events screen state: which part of the city ('all': everywhere), which kinds, the picked event and rival tier. */
+  private evArea = 'all';
   private evKind: 'all' | 'race' | EventKind = 'all';
   private evSel: string | null = null;
   private evLevel: BotLevel = 'medium';
@@ -305,21 +310,20 @@ export class Menu {
   }
 
   /**
-   * Events: a grid of route cards (the route drawn over the streets it runs through) for one map,
-   * filtered by kind, and the picked event in detail beside it with its start buttons.
+   * Events: a grid of route cards (the route drawn over the streets it runs through), nearest
+   * first, filtered by part of the city and kind, and the picked event in detail beside it with
+   * its start buttons.
    */
   private events() {
     const g = this.game;
-    const zone = this.evZone ?? g.zone;
-    const here = zone === g.zone;
-    const all = here ? this.prog.list() : frozenEvents(zone);
+    const near = this.prog.list();
+    const all = this.evArea === 'all' ? near : near.filter((e) => eventZone(e.id) === this.evArea);
     const kinds: [typeof this.evKind, string][] = [['all', 'All'], ['race', 'Races'], ['timetrial', 'Time trials'], ['rush', 'Rushes'], ['delivery', 'Deliveries']];
     const fits = (e: EventDef) => this.evKind === 'all' || (this.evKind === 'race' ? RACEABLE[e.kind] : e.kind === this.evKind);
     const list = all.filter(fits);
     const sel = list.find((e) => e.id === this.evSel) ?? list[0];
-    const graph = here ? g.graph : null;
     const detail = h('div.ev-detail', { ariaLive: 'polite' });
-    const fill = (e: EventDef | undefined) => detail.replaceChildren(...(e ? this.eventDetail(e, here, zone) : [h('p.ui-hint', {}, 'No events of this kind here.')]));
+    const fill = (e: EventDef | undefined) => detail.replaceChildren(...(e ? this.eventDetail(e) : [h('p.ui-hint', {}, 'No events of this kind here.')]));
     fill(sel);
     const best = g.save.data.best;
     const wins = botWins();
@@ -344,7 +348,7 @@ export class Menu {
           detail.querySelector<HTMLElement>('[data-primary]')?.focus();
         },
       },
-      eventPreview(e, graph, 'card'),
+      eventPreview(e, g.graph, 'card'),
       h(`span.ev-tag.k-${e.kind}`, {}, EVENT_LABELS[e.kind]),
       e.laps > 1 ? h('span.ev-laps', {}, `${e.laps} laps`) : null,
       gangCars(e, this.evLevel) ? h(`span.ev-gang${e.laps > 1 ? '.low' : ''}`, { title: `Gang cars race here on ${BOT_LEVELS[this.evLevel].label}` }, h('i.gang-mark'), 'Gang') : null,
@@ -360,8 +364,9 @@ export class Menu {
     const seg = <T extends string>(k: string, opts: [T, string, string?][], cur: T, set: (v: T) => void) =>
       h('div.ui-seg', { role: 'tablist' }, ...opts.map(([v, l, n]) =>
         h(`button${v === cur ? '.on' : ''}`, { role: 'tab', ariaSelected: String(v === cur), 'data-k': `${k}:${v}`, onclick: () => { set(v); this.render(`${k}:${v}`); } }, l, n ? h('span.count', {}, n) : null)));
-    const zoneSeg = seg('evz', ZONES.map((z) => [z.id, z.id === 'starter' ? 'Old Delhi' : z.name.split(/ [&(]/)[0].replace(' Road', ''), String((z.id === g.zone ? this.prog.events : frozenEvents(z.id)).length)] as [string, string, string]), zone, (v) => {
-      this.evZone = v;
+    const count = (id: string) => near.filter((e) => eventZone(e.id) === id).length;
+    const areaSeg = seg('evz', [['all', 'All near you', String(near.length)], ...AREAS.filter((a) => count(a.id)).map((a): [string, string, string] => [a.id, a.short, String(count(a.id))])], this.evArea, (v) => {
+      this.evArea = v;
       this.evSel = null;
     });
     const kindSeg = seg('evk', kinds.map(([v, l]) => [v, l, String(all.filter((e) => v === 'all' || (v === 'race' ? RACEABLE[e.kind] : e.kind === v)).length)] as [typeof this.evKind, string, string]), this.evKind, (v) => {
@@ -369,38 +374,36 @@ export class Menu {
       this.evSel = null;
     });
     const cleared = all.filter((e) => best[e.id] !== undefined).length;
-    const zname = ZONES.find((z) => z.id === zone)?.name ?? zone;
-    return this.panel('lg', '.events', 'Events', `${cleared} of ${all.length} raced · ${zname}`, [
-      h('div.ev-bar', {}, zoneSeg, kindSeg),
-      h('div.ev-layout', {}, list.length ? grid : h('p.ui-hint', {}, 'No events of this kind on this map.'), detail),
+    return this.panel('lg', '.events', 'Events', `${cleared} of ${all.length} raced · ${areaById(this.evArea)?.name ?? 'All of Delhi'}`, [
+      h('div.ev-bar', {}, areaSeg, kindSeg),
+      h('div.ev-layout', {}, list.length ? grid : h('p.ui-hint', {}, 'No events of this kind in this part of the city.'), detail),
     ]);
   }
 
   /** The picked event: big route map, facts, medal times, rival tier and the start buttons. */
-  private eventDetail(e: EventDef, here: boolean, zone: string): Node[] {
+  private eventDetail(e: EventDef): Node[] {
     const g = this.game;
     const p = g.car.position;
     const b = g.save.data.best[e.id];
     const diff = eventDifficulty(e);
     const timed = e.kind === 'rush' || e.kind === 'delivery';
     const dist = Math.hypot(e.start.x - p.x, e.start.z - p.z);
-    const zname = ZONES.find((z) => z.id === zone)?.name ?? zone;
+    const area = areaById(eventZone(e.id));
+    const far = dist > 250;
     const raceable = RACEABLE[e.kind];
     const lv = BOT_LEVELS[this.evLevel];
     const w = botWins()[e.id] ?? {};
     const gangs = gangCars(e, this.evLevel);
     const fact = (l: string, v: Node | string) => h('div', {}, h('dt', {}, l), h('dd', {}, v));
     const go = (level: BotLevel | null) => {
-      if (!here) {
-        // Another map: load it, then start there.
-        this.prog.abandon();
-        localStorage.setItem('carwala.pendingEvent', `${e.id}|${level ?? ''}`);
-        g.minimap.onZone(zone);
-        return;
-      }
       this.show(null);
       void this.prog.startEvent(e, undefined, level);
     };
+    const gps = h('button.ui-btn.ghost', { 'data-k': 'gps', title: 'Set a waypoint to the start', onclick: () => {
+      this.show(null);
+      g.setWaypoint({ x: e.start.x, z: e.start.z });
+      g.hud.toast(`GPS set: ${e.name}`);
+    } }, 'Set GPS');
     const acts: Node[] = [];
     if (raceable) {
       acts.push(
@@ -409,23 +412,23 @@ export class Menu {
           h('div.ui-seg', { role: 'radiogroup', ariaLabel: 'Rival difficulty' }, ...BOT_LEVEL_IDS.map((l) =>
             h(`button${l === this.evLevel ? '.on' : ''}`, { role: 'radio', ariaChecked: String(l === this.evLevel), 'data-k': `lvl:${l}`, title: BOT_LEVELS[l].blurb, onclick: () => { this.evLevel = l; this.render(`lvl:${l}`); } },
               BOT_LEVELS[l].label, w[l] ? h('span.count', {}, w[l] === 1 ? '★' : `${w[l]}`) : null))),
-          h('small', {}, `${lv.blurb} · 1st pays ${rupees(Math.round((e.reward[0] * lv.pay) / 10) * 10)}`),
+          h('small', {}, `${lv.blurb.replace(/^\d+/, String(rivalCount(e, this.evLevel)))} · 1st pays ${rupees(Math.round((e.reward[0] * lv.pay) / 10) * 10)}`),
           gangs ? h('p.ev-d-gang', {}, h('i.gang-mark'), h('span', {}, `${gangs === 1 ? 'A gang car is' : `${gangs} gang cars are`} in this one, and they barge. Win for `, h('b', {}, `+${rupees(gangBonus(e, this.evLevel, lv.pay))}`))) : null),
         h('div.ev-acts', {},
-          h('button.ui-btn.primary', { 'data-k': 'race', 'data-primary': '', onclick: () => go(this.evLevel) }, here ? `Race ${lv.count} rivals` : 'Travel & race'),
+          h('button.ui-btn.primary', { 'data-k': 'race', 'data-primary': '', onclick: () => go(this.evLevel) }, `${far ? 'Travel & race' : 'Race'} ${rivalCount(e, this.evLevel)} rivals`),
           h('button.ui-btn', { 'data-k': 'solo', onclick: () => go(null) }, 'Solo, timed'),
-          here ? h('button.ui-btn.ghost', { 'data-k': 'gps', title: 'Set a waypoint to the start', onclick: () => { this.show(null); g.setWaypoint({ x: e.start.x, z: e.start.z }); g.hud.toast(`GPS set: ${e.name}`); } }, 'Set GPS') : null),
+          gps),
       );
     } else {
       acts.push(h('div.ev-acts', {},
-        h('button.ui-btn.primary', { 'data-k': 'start', 'data-primary': '', onclick: () => go(null) }, here ? 'Start' : 'Travel & start'),
-        here ? h('button.ui-btn.ghost', { 'data-k': 'gps', title: 'Set a waypoint to the start', onclick: () => { this.show(null); g.setWaypoint({ x: e.start.x, z: e.start.z }); g.hud.toast(`GPS set: ${e.name}`); } }, 'Set GPS') : null));
+        h('button.ui-btn.primary', { 'data-k': 'start', 'data-primary': '', onclick: () => go(null) }, far ? 'Travel & start' : 'Start'),
+        gps));
     }
     return [h('div.ev-d-info', {},
-      eventPreview(e, here ? g.graph : null, 'big'),
+      eventPreview(e, g.graph, 'big'),
       h('div.ev-d-head', {},
         h(`span.ev-tag.k-${e.kind}`, {}, EVENT_LABELS[e.kind]),
-        h('span.ev-d-where', {}, here ? (dist < 950 ? `${Math.round(dist / 10) * 10} m away` : `${(dist / 1000).toFixed(1)} km away`) : `On ${zname}`)),
+        h('span.ev-d-where', {}, dist < 950 ? `${Math.round(dist / 10) * 10} m away` : `${(dist / 1000).toFixed(1)} km away`)),
       h('h3.ev-d-name', {}, e.name),
       h('p.ev-d-blurb', {}, EVENT_BLURBS[e.kind]),
       h('dl.ev-d-stats', {},
@@ -436,7 +439,7 @@ export class Menu {
         timed ? fact('Time limit', fmtShort(e.medals[2])) : fact('Gold', fmtShort(e.medals[0])),
         timed ? fact('Gold', fmtShort(e.medals[0])) : fact('Silver', fmtShort(e.medals[1])),
         fact('Your best', b !== undefined ? h('span', {}, fmt(b), this.medalOf(e) ? h(`span.ev-medal.${this.medalOf(e)}`) : null) : '—'),
-        fact('Map', zname.split(' & ')[0]))),
+        fact('Area', area?.short ?? ''))),
       h('div.ev-d-acts', {}, ...acts),
     ];
   }

@@ -5,7 +5,7 @@ import type { Edge, RoadGraph, Sample } from '../world/delhi/RoadGraph';
 import { CLOTHES, SAREES, SCHOOL_BOTTOMS, SCHOOL_TOPS, SKIN_TONES, TROUSERS, TURBANS } from './meshes';
 import { flushInstances } from '../render/instancing';
 import { FEATURE, makeLook, People, peopleLod, peopleShadow, TYPES, type Look as Figure } from './people';
-import { distanceFade, FightDirector, FOLDED, J, LEG, lineBlocked, moveAmount, nextBeat, NJ, phaseRate, runBlend, threatens, walkPose, type BlowKind } from './crowdLogic';
+import { distanceFade, fells, FightDirector, fitToFight, FOLDED, INJURY, injurable, J, LEG, lineBlocked, moveAmount, nextBeat, NJ, packStain, paceHurt, phaseRate, runBlend, threatens, walkPose, woundFor, WOUNDS, type BlowKind, type Harm } from './crowdLogic';
 
 const CAP = 560;
 /** Puffs of dust and flying chappals at once. */
@@ -119,6 +119,14 @@ interface Ped {
   stagger: number;
   /** >0: limping after getting up. */
   hurt: number;
+  /** Injured by a gangster: where (1 on, see WOUNDS; 0 not). The stain stays; the rest lasts as long as `hurt`. */
+  wound: number;
+  /** The stain: its spot (packStain), its radius now and once it has soaked in (m). */
+  stain: number;
+  soak: number;
+  soakTo: number;
+  /** How bent over they are with it (rad), eased. */
+  hunch: number;
   /** Has touched the ground since being thrown. */
   landed: boolean;
   /** Left normal of the edge where they last walked (world), to turn sideways steps into offsets. */
@@ -214,6 +222,14 @@ const SHOES = [0x201612, 0x3a2418, 0x15161a, 0x4a3323, 0xc9c9c4];
 const CHAPPALS = [0x4a2f1c, 0x6a4a2a, 0x2a1d16, 0x15161a, 0x8a5a2a];
 /** Seconds of the down time spent getting up (sit, kneel, stand). */
 const GETUP = 1.9;
+/** An arm's joints: shoulder, elbow, splay. */
+const LEFT = [J.shL, J.elL, J.asL] as const, RIGHT = [J.shR, J.elR, J.asR] as const;
+/** Hurt by a gangster and not over it yet. */
+const injured = (p: Ped) => p.wound > 0 && p.hurt > 0;
+/** How long getting up takes this one. */
+const rising = (p: Ped) => (injured(p) ? INJURY.rise : GETUP);
+/** Injured people keep this far from the gang (m). */
+const SHY = 25;
 
 interface Bit {
   kind: 'dust' | 'chappal';
@@ -277,6 +293,10 @@ export class Crowd {
   vehicles: (() => readonly CrowdVehicle[]) | null = null;
   /** Posts, lamps and trees: whether one stands within `pad` of (x, z) (set by the game). */
   posts: ((x: number, z: number, pad: number) => boolean) | null = null;
+  /** Where the nearest gangster still about is, or null (set by Gangs): those they hurt keep away from him. */
+  gangNear: ((x: number, z: number) => { x: number; z: number } | null) | null = null;
+  /** Set by Gangs while one of its men fires, so that the round injures whoever it hits (see shot()). */
+  gangFire = false;
   private cars: readonly CrowdVehicle[] = [];
   private time = D0;
   private frame = 0;
@@ -417,6 +437,20 @@ export class Crowd {
     lying.landed = true;
     add().down = GETUP * 0.4;
     add().stagger = 0.5;
+    // Injured: each wound, reeling, lying, getting up and limping.
+    for (let w = 1; w <= WOUNDS.length; w++)
+      for (let k = 0; k < 4; k++) {
+        const q = add('man');
+        q.wound = w;
+        q.stain = packStain(w, k === 1);
+        q.hurt = 20.5;
+        q.soakTo = 0.085;
+        if (k === 0) q.stagger = 0.5;
+        else if (k === 1) q.down = INJURY.rise + 3.5;
+        else if (k === 2) q.down = INJURY.rise * 0.6;
+        else q.gs = 0.7;
+        q.landed = k === 1;
+      }
     // A fight: two fighters per kind of blow (and one reeling, one ducking), and every kind of onlooker.
     const f = this.begin('street', add('man'), add('man'), 0.5, -500.5);
     f.stage = 2;
@@ -562,7 +596,7 @@ export class Crowd {
       slot, edge, s, dir: 1, lat: D0, latTarget: D0, speed: walk, walk, phase: this.rnd() * 6, x, y, z, yaw,
       down: D0, dodge: D0, idle: D0, crossing: false, chase: D0,
       ...look, vx: D0, vy: D0, vz: D0, hipY: D0, gy: D0,
-      ori: new THREE.Quaternion(), w: new THREE.Vector3(), j: new Float32Array(NJ), sprawl: new Float32Array(NJ), stagger: D0, hurt: D0, landed: false, nx: D0, nz: D0,
+      ori: new THREE.Quaternion(), w: new THREE.Vector3(), j: new Float32Array(NJ), sprawl: new Float32Array(NJ), stagger: D0, hurt: D0, wound: 0, stain: 0, soak: D0, soakTo: D0, hunch: D0, landed: false, nx: D0, nz: D0,
       alpha: D0, fadeDir: 0, ox: x, oz: z, mvx: D0, mvz: D0, gs: D0, gait: D0, bob: D0, kerb: D0, wait: D0, waited: D0, hurry: false, react: D0, avoid: D0, avoidT: D0,
       next: null, nextDir: 1, nextLat: D0, corner: D0, want: NaN, face: false,
       role: 0, fight: null, act: 0, pull: D0, ringA: D0, ringR: D0, atk: D0, atkLen: D0, atkKind: 0, atkAt: 0.5, atkHit: false, atkSide: 1, struck: D0, duck: D0,
@@ -690,7 +724,7 @@ export class Crowd {
    * picked up where they stand, so nothing jumps, and they walk the rest of the way to the
    * footpath (straight off the road if they're on it). `away`: walk on away from them.
    */
-  private rejoin(p: Ped, away?: Ped | null) {
+  private rejoin(p: Ped, away?: { x: number; z: number } | null) {
     const near = this.graph.nearest(p.x, p.z, 25, (e) => this.walkSet.has(e.id)) ?? this.graph.nearest(p.x, p.z, 40);
     if (!near) {
       p.fadeDir = -1;
@@ -1156,7 +1190,9 @@ export class Crowd {
     const g = this.graph;
     p.want = NaN;
     p.face = false;
-    let speed = p.walk * (p.hurt > 0 ? 0.5 : 1);
+    const bad = injured(p);
+    let speed = p.walk * (bad ? INJURY.walk : p.hurt > 0 ? 0.5 : 1);
+    if (bad && ((this.frame + p.slot) & 63) === 0) this.shy(p);
     if (p.react > 0 && (p.react -= dt) <= 0) this.dodgeNow(p);
     if (p.dodge > 0) speed = p.walk * 0.4;
     p.dodge -= dt;
@@ -1206,7 +1242,7 @@ export class Crowd {
     if (p.avoidT > 0 && (p.avoidT -= dt) <= 0) p.avoid = 0;
     const goal = Math.max(-wr, Math.min(wl, p.latTarget + p.avoid));
     if (p.crossing && ((this.frame + p.slot) & 7) === 0 && this.roadBusy(p)) p.hurry = true;
-    const rate = p.dodge > 0 ? 3.2 : p.crossing ? (p.hurry ? 2.6 : 1.35) : 0.9;
+    const rate = paceHurt(p.dodge > 0 ? 3.2 : p.crossing ? (p.hurry ? 2.6 : 1.35) : 0.9, bad);
     const dl = goal - p.lat;
     if (Math.abs(dl) > 0.03) {
       p.lat += Math.sign(dl) * Math.min(Math.abs(dl), rate * dt);
@@ -1263,7 +1299,7 @@ export class Crowd {
     // Follow the path point, never faster than a brisk step (no sliding across a corner).
     const k = Math.min(1, dt * 8);
     let mx = ex * k, mz = ez * k;
-    const lim = (speed + rate + 0.8) * dt, ml = Math.hypot(mx, mz);
+    const lim = paceHurt(speed + rate + 0.8, bad) * dt, ml = Math.hypot(mx, mz);
     if (ml > lim) {
       mx *= lim / ml;
       mz *= lim / ml;
@@ -1284,6 +1320,15 @@ export class Crowd {
         p.want = Math.atan2(inc.x - p.x, inc.z - p.z);
       }
     }
+  }
+
+  /** Injured, with the gang still about: no standing around, and not towards them. */
+  private shy(p: Ped) {
+    const g = this.gangNear?.(p.x, p.z);
+    if (!g || Math.hypot(g.x - p.x, g.z - p.z) > SHY) return;
+    p.idle = 0;
+    const t = this.graph.sample(p.edge, p.s, this.tmp);
+    if (((g.x - p.x) * t.dx + (g.z - p.z) * t.dz) * p.dir > 0 && !p.next) p.dir = -p.dir as 1 | -1;
   }
 
   /** Looks a step ahead along their line for something solid, and picks a sidestep round it. */
@@ -1327,14 +1372,15 @@ export class Crowd {
     if (p.flee > 0) {
       p.face = false;
       p.flee -= dt;
-      this.step(p, p.fleeX * p.speed * dt, p.fleeZ * p.speed * dt);
-      if (p.flee <= 0) this.rejoin(p);
+      const bad = injured(p), v = paceHurt(p.speed, bad);
+      this.step(p, p.fleeX * v * dt, p.fleeZ * v * dt);
+      if (p.flee <= 0) this.rejoin(p, bad ? this.gangNear?.(p.x, p.z) : null);
     } else if (p.role === 1) this.fighter(p, dt);
     else if (p.role === 2) this.watcher(p, dt);
     else if (p.home) {
       p.face = false;
       const h = p.home;
-      const d = this.walkTo(p, h.x, h.z, p.homeRun ? 3.8 : p.walk * 1.1, dt);
+      const d = this.walkTo(p, h.x, h.z, paceHurt(p.homeRun ? 3.8 : p.walk * 1.1, injured(p)), dt);
       if (((p.homeT -= dt) <= 0 || d < 0.5) && p.fadeDir >= 0) {
         // Gets back in.
         p.fadeDir = -1;
@@ -1358,7 +1404,7 @@ export class Crowd {
   // Fights.
 
   private canFight(p: Ped) {
-    return p.role === 0 && p.age === 'adult' && !p.stick && p.down <= 0 && p.stagger <= 0 && p.chase <= 0 && p.flee <= 0 && !p.home && p.fadeDir === 0 && p.alpha >= 1 && !p.crossing && p.wait <= 0 && !p.removed;
+    return p.role === 0 && p.age === 'adult' && !p.stick && fitToFight(p.hurt) && p.down <= 0 && p.stagger <= 0 && p.chase <= 0 && p.flee <= 0 && !p.home && p.fadeDir === 0 && p.alpha >= 1 && !p.crossing && p.wait <= 0 && !p.removed;
   }
 
   /**
@@ -1470,7 +1516,7 @@ export class Crowd {
     let asked = 0;
     for (const p of this.peds) {
       if (f.watchers.length >= 9 || asked >= RECRUIT_ASK) return;
-      if (p.seenFight === f.id || p.role !== 0 || p.down > 0 || p.stagger > 0 || p.chase > 0 || p.flee > 0 || p.home || p.fadeDir < 0 || p.crossing || p.removed) continue;
+      if (p.seenFight === f.id || p.role !== 0 || !fitToFight(p.hurt) || p.down > 0 || p.stagger > 0 || p.chase > 0 || p.flee > 0 || p.home || p.fadeDir < 0 || p.crossing || p.removed) continue;
       const dx = p.x - f.x, dz = p.z - f.z;
       const d2 = dx * dx + dz * dz;
       if (d2 > 30 * 30 || d2 < 1) continue;
@@ -1833,6 +1879,10 @@ export class Crowd {
    * getting up and limping off. No harm beyond that: nobody is left lying for good.
    */
   shot(p: Ped, dx: number, dz: number, solid: boolean) {
+    if (this.gangFire) {
+      this.injure(p, dx, dz, 'bullet');
+      return;
+    }
     if (p.removed || p.role === 3 || p.down > 0) return;
     p.idle = 0;
     p.crossing = false;
@@ -1851,6 +1901,54 @@ export class Crowd {
     this.knockDown(p, dx, dz, 1.2 + this.rnd() * 1.2, 0.5 + this.rnd() * 0.4, 3.2 + this.rnd() * 1.6);
     this.puff(p.x, p.y + 0.1, p.z, 2, 0.3);
     this.events.bark('pedHit', p.x, p.z);
+  }
+
+  /**
+   * Hit by a gangster along (dx, dz) (unit, on the ground plane): a blow sends them reeling, clutching the
+   * place, and a second one drops them; a round or the gang's car (at `v` m/s) drops them at once. They lie
+   * there in pain, get up slowly, and limp away from the gang holding the wound for about a minute, with a
+   * small stain on their clothes (see INJURY). A child is never hurt: it runs. Returns whether it told.
+   */
+  injure(p: Ped, dx: number, dz: number, harm: Harm, v = 0): boolean {
+    if (p.removed || p.role === 3 || p.down > 0) return false;
+    p.idle = 0;
+    p.crossing = false;
+    p.wait = 0;
+    p.chase = 0;
+    p.react = 0;
+    if (!injurable(p.age)) {
+      if (p.role === 0 && !p.home) {
+        p.fleeX = dx;
+        p.fleeZ = dz;
+        p.flee = 3 + this.rnd();
+        p.speed = 3.8;
+      }
+      return false;
+    }
+    const again = p.stagger > 0 || injured(p);
+    if (!p.wound) {
+      p.wound = woundFor(harm, p.stick, this.rnd());
+      p.stain = packStain(p.wound, dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw) > 0.3);
+    }
+    p.soakTo = Math.max(p.soakTo, harm === 'blow' && !again ? 0.06 : 0.085);
+    p.hurt = INJURY.hurt[0] + this.rnd() * (INJURY.hurt[1] - INJURY.hurt[0]);
+    if (fells(harm, again)) {
+      if (harm === 'car') this.knockDown(p, dx, dz, Math.min(8, 1.5 + v * 0.45), 1 + Math.min(2.2, v * 0.12), Math.min(8, 3 + v * 0.3));
+      else this.knockDown(p, dx, dz, 1.2 + this.rnd() * 0.8, 0.5 + this.rnd() * 0.4, 3.2 + this.rnd() * 1.6);
+      p.down = INJURY.lie[0] + this.rnd() * (INJURY.lie[1] - INJURY.lie[0]) + INJURY.rise;
+      this.puff(p.x, p.y + 0.1, p.z, 2, 0.3);
+    } else {
+      p.vx = dx * (1.6 + this.rnd() * 0.6);
+      p.vz = dz * (1.6 + this.rnd() * 0.6);
+      p.stagger = INJURY.reel[0] + this.rnd() * (INJURY.reel[1] - INJURY.reel[0]);
+      p.flee = 0;
+    }
+    // Passers-by further off stop and stare.
+    this.incident.x = p.x;
+    this.incident.z = p.z;
+    this.incident.t = 7;
+    this.events.bark('pedHit', p.x, p.z);
+    return true;
   }
 
   /**
@@ -1941,7 +2039,7 @@ export class Crowd {
         p.fleeZ = fz;
         p.flee = 3 + this.rnd() * 2;
         p.speed = p.age === 'adult' ? 3 + this.rnd() : 2.2;
-      } else if (p.age === 'adult' && p.role === 0 && !p.home && this.rnd() < 0.3) {
+      } else if (p.age === 'adult' && p.role === 0 && !p.home && fitToFight(p.hurt) && this.rnd() < 0.3) {
         p.chase = 3 + this.rnd() * 2;
         p.speed = 4.5;
       } else if (p.role === 0 && !p.home) this.rejoin(p);
@@ -1955,8 +2053,9 @@ export class Crowd {
     const rest = p.gy + 0.15 + (HIP - 0.15) * Math.abs(u.y) * p.size;
     const sp = Math.hypot(p.vx, p.vz);
     // Stay down until they've stopped sliding.
-    if (p.down < GETUP && (!p.landed || sp > 0.15 || p.vy !== 0)) p.down = GETUP;
-    if (p.down < GETUP) {
+    const bad = injured(p), rise = rising(p);
+    if (p.down < rise && (!p.landed || sp > 0.15 || p.vy !== 0)) p.down = rise;
+    if (p.down < rise) {
       this.getUp(p, dt);
       return;
     }
@@ -2007,9 +2106,14 @@ export class Crowd {
     }
     if (sp > 2.5 && this.rnd() < dt * 6) this.puff(p.x, p.gy + 0.05, p.z, 1, 0.25);
     const f = this.v3.set(0, 0, 1).applyQuaternion(p.ori);
-    const faceUp = f.y >= 0;
+    // In pain they roll over onto their back, and from side to side.
+    const faceUp = f.y >= 0 || (bad && sp < 1);
     const lie = this.lieQuat(u, faceUp);
-    p.ori.slerp(lie, Math.min(1, dt * 7));
+    if (bad && faceUp) {
+      const k = p.slot * 1.7, still = Math.min(1, (p.down - rise) / 1.5);
+      lie.multiply(this.q3.setFromAxisAngle(this.up, still * (0.5 * Math.sin(this.time * 0.9 + k) + 0.22 * Math.sin(this.time * 2.3 + k))));
+    }
+    p.ori.slerp(lie, Math.min(1, dt * (bad ? 3 : 7)));
     p.w.multiplyScalar(Math.max(0, 1 - dt * 8));
     // Facing for getting up: the way the head points (on the front) or the feet (sitting up off the back).
     const hx = u.x, hz = u.z;
@@ -2031,12 +2135,13 @@ export class Crowd {
 
   /** Up off the ground: roll to sitting, then a kneel, then stand; then rejoin the footway, limping. */
   private getUp(p: Ped, dt: number) {
-    const t = 1 - p.down / GETUP; // 0 → 1
+    const bad = injured(p);
+    const t = 1 - p.down / rising(p); // 0 → 1
     const upright = this.q3.setFromAxisAngle(this.up, p.yaw);
-    p.ori.slerp(upright, Math.min(1, dt * (t < 0.5 ? 5 : 8)));
+    p.ori.slerp(upright, Math.min(1, dt * (t < 0.5 ? 5 : 8) * (bad ? 0.55 : 1)));
     const kneel = p.gy + 0.5 * p.size, stand = p.gy + HIP * p.size;
     const want = t < 0.5 ? kneel : kneel + (stand - kneel) * Math.min(1, (t - 0.5) / 0.4);
-    p.hipY += (want - p.hipY) * Math.min(1, dt * 6);
+    p.hipY += (want - p.hipY) * Math.min(1, dt * (bad ? 3.5 : 6));
     if (p.down > 0) return;
     // Back on their feet: rejoin the nearest footway, angrier than before.
     p.down = 0;
@@ -2044,9 +2149,10 @@ export class Crowd {
     p.w.set(0, 0, 0);
     p.y = p.gy;
     p.yT = p.gy;
-    if (!p.home) this.rejoin(p);
+    // (Injured: away from the gang.)
+    if (!p.home) this.rejoin(p, bad ? this.gangNear?.(p.x, p.z) : null);
     p.walk = p.speed = 1.2;
-    p.hurt = 8 + this.rnd() * 10;
+    if (!bad) p.hurt = 8 + this.rnd() * 10;
     if (this.rnd() < 0.5) this.events.bark('pedHit', p.x, p.z);
   }
 
@@ -2114,15 +2220,30 @@ export class Crowd {
     im.setColorAt(i, c);
   }
 
+  /** A hand on the wound (in this.pose), as long as it isn't the one with the stick. */
+  private hold(p: Ped, o: Float32Array) {
+    const w = WOUNDS[p.wound - 1];
+    if (p.stick && !w.left && p.down <= 0) return;
+    for (let i = 0; i < w.hold.length; i++) o[w.hold[i][0]] = w.hold[i][1];
+  }
+
+  /** Injured, on the ground: trying to push themselves up, 0..1 (every few seconds, and back down). */
+  private heave(p: Ped) {
+    const c = (this.time * 0.2 + p.slot * 0.37) % 1;
+    return c < 0.34 ? Math.sin((Math.PI * c) / 0.34) : 0;
+  }
+
   /** Target joint angles for what the person is doing right now (into this.pose), and how fast to ease there. */
   private poseFor(p: Ped): number {
     const o = this.pose;
     o.fill(0);
     const t = this.time, k = p.slot * 1.7;
+    const bad = injured(p);
     if (p.down > 0) {
-      if (p.down < GETUP) {
+      const rise = rising(p);
+      if (p.down < rise) {
         // Getting up: first a kneel (right knee down, left foot planted, hand on the knee), then stand.
-        const g = 1 - p.down / GETUP;
+        const g = 1 - p.down / rise;
         if (g < 0.62) {
           o[J.hipR] = 0.1;
           o[J.kneeR] = 1.55;
@@ -2134,6 +2255,11 @@ export class Crowd {
           o[J.elR] = -0.3;
           o[J.asR] = 0.15;
           o[J.headP] = 0.25;
+        }
+        if (bad) {
+          this.hold(p, o);
+          p.bob *= 0.9;
+          return 4;
         }
         return 5;
       }
@@ -2155,6 +2281,27 @@ export class Crowd {
         o[J.headP] = 0.5 * Math.sin(t * 7 + k);
         o[J.headY] = 0.4 * Math.sin(t * 5 + k);
         return 14;
+      }
+      if (bad) {
+        // In pain, on their back: knees drawn up and shifting, a hand on the wound, the head rolling; now and
+        // then they prop themselves on the other elbow, and sink back.
+        const h = this.heave(p), w = WOUNDS[p.wound - 1];
+        o[J.hipL] = -0.7 - 0.25 * Math.sin(t * 1.3 + k) - 0.2 * h;
+        o[J.kneeL] = 0.3 - 2 * o[J.hipL];
+        o[J.hipR] = -0.45 - 0.35 * Math.sin(t * 1.05 + k * 2);
+        o[J.kneeR] = 0.3 - 2 * o[J.hipR];
+        o[J.lsL] = o[J.lsR] = 0.14;
+        const [sh, el, as] = w.left ? RIGHT : LEFT;
+        o[sh] = 0.15 + 0.45 * h;
+        o[el] = -0.4 - 0.8 * h;
+        o[as] = 0.75 - 0.4 * h;
+        this.hold(p, o);
+        o[J.headY] = 0.55 * Math.sin(t * 1.7 + k) * (1 - h);
+        o[J.headP] = 0.1 + 0.35 * h;
+        // Rolled onto one side, the hips are higher off the ground.
+        const e = Math.abs(this.v3.set(1, 0, 0).applyQuaternion(p.ori).y);
+        p.bob += (0.13 * e - p.bob) * 0.15;
+        return 4;
       }
       o.set(p.sprawl);
       // Face-down: nothing bends into the road — hips and elbows straighten, knees lift a little.
@@ -2183,6 +2330,15 @@ export class Crowd {
       o[J.elL] = o[J.elR] = -0.7;
       o[J.headP] = -0.2;
       p.bob = 0;
+      if (bad) {
+        // Doubled up over it, the other arm out for balance.
+        const [sh, el, as] = WOUNDS[p.wound - 1].left ? RIGHT : LEFT;
+        o[sh] = -0.7;
+        o[el] = -0.6;
+        o[as] = 0.9;
+        o[J.headP] = 0.3;
+        this.hold(p, o);
+      }
       return 16;
     }
     // Walking or running at the speed they're really moving (feet planted), or standing.
@@ -2203,7 +2359,14 @@ export class Crowd {
         o[J.asL] = o[J.asR] = -0.05;
       }
     }
-    if (limp) {
+    if (bad) {
+      this.hold(p, o);
+      // A hurt arm hangs.
+      if (p.wound === 1) {
+        o[J.shL] *= 0.25;
+        o[J.elL] = -0.3;
+      }
+    } else if (limp) {
       // Hand pressed to the hurt hip.
       o[J.shR] = 0.25;
       o[J.elR] = -1.4;
@@ -2233,7 +2396,7 @@ export class Crowd {
       if (Math.abs(d) < 1.9) o[J.headY] = Math.max(-1.15, Math.min(1.15, d));
     } else if (p.wait <= 0 && p.role !== 1) o[J.headY] = 0.25 * Math.sin(t * 0.3 + k);
     // (The old look up out of their stoop.)
-    o[J.headP] = p.age === 'old' ? -0.12 : 0;
+    o[J.headP] = p.age === 'old' ? -0.12 : bad ? 0.12 : 0;
     if (p.role === 1) return this.fightPose(p, o);
     if (p.role === 2 && p.face) this.watchPose(p, o, k);
     return 14;
@@ -2386,8 +2549,15 @@ export class Crowd {
         const kk = Math.min(1, dt * rate * (far ? 2 : 1));
         for (let i = 0; i < NJ; i++) p.j[i] += (this.pose[i] - p.j[i]) * kk;
       }
+      const bad = injured(p);
+      if (p.wound > 0) {
+        // The stain soaks in over a few seconds; they stay bent over the wound.
+        p.soak += (p.soakTo - p.soak) * dt * 0.7;
+        const want = !bad ? 0 : p.stagger > 0 ? 0.42 : !down ? 0.17 : p.down < INJURY.rise ? 0.25 : p.landed ? 0.06 + 0.5 * this.heave(p) : 0;
+        p.hunch += (want - p.hunch) * dt * 5;
+      }
       if (down) {
-        this.v.set(p.x, p.hipY, p.z);
+        this.v.set(p.x, p.hipY + (bad ? p.bob : 0), p.z);
         this.m4.compose(this.v, p.ori, this.scl).multiply(this.toHip);
       } else {
         const moving = p.gs > 0.3;
@@ -2398,7 +2568,7 @@ export class Crowd {
         }
         this.q.setFromAxisAngle(this.up, yaw);
         // Leaning: forward into a run, back when shoved or hit, into a shove.
-        let lean = (p.age === 'old' ? 0.03 : 0) + p.gait * 0.14 - (p.stagger > 0 ? 0.3 : 0);
+        let lean = (p.age === 'old' ? 0.03 : 0) + p.gait * 0.14 - (p.stagger > 0 ? (bad ? 0.08 : 0.3) : 0);
         if (p.role === 1) {
           lean += 0.05;
           if (p.atk > 0 && (p.atkKind === BLOW.shove || p.atkKind === 4)) lean += 0.18 * Math.sin(Math.PI * (1 - p.atk / p.atkLen));
@@ -2406,7 +2576,7 @@ export class Crowd {
           if (p.duck > 0) lean -= 0.15;
         }
         if (lean) this.q.multiply(this.q2.setFromAxisAngle(this.ax, lean));
-        if (p.hurt > 0 && moving) this.q.multiply(this.q2.setFromAxisAngle(this.fwd, 0.08 * Math.sin(p.phase)));
+        if (p.hurt > 0 && moving) this.q.multiply(this.q2.setFromAxisAngle(this.fwd, (bad ? 0.12 : 0.08) * Math.sin(p.phase)));
         const bob = moving || p.stagger > 0 ? p.bob : 0.004 * Math.sin(this.time * 1.6 + p.slot);
         this.v.set(p.x, p.y + bob, p.z);
         this.m4.compose(this.v, this.q, this.scl);
@@ -2414,7 +2584,9 @@ export class Crowd {
       // What they carry: a phone while filming the fight, a stick unless they've been knocked down.
       const fig = this.figures[p.slot], filming = p.role === 2 && p.act === 1 && p.face;
       fig.features = (fig.features & ~(FEATURE.phone | FEATURE.stick)) | (filming ? FEATURE.phone : 0) | (p.stick && !down ? FEATURE.stick : 0);
-      this.people.put(this.types[p.slot], lod, shadow, this.m4.elements, p.j, p.age === 'old' ? (p.stick ? 0.34 : 0.2) : 0, fade, fig);
+      fig.stain = p.stain;
+      fig.soak = p.soak;
+      this.people.put(this.types[p.slot], lod, shadow, this.m4.elements, p.j, (p.age === 'old' ? (p.stick ? 0.34 : 0.2) : 0) + p.hunch, fade, fig);
     }
     this.people.end();
     // Dust and chappals.

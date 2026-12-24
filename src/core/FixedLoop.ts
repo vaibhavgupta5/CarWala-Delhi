@@ -27,6 +27,8 @@ export class FixedLoop {
   private acc = 0;
   private last = -1;
   private running = false;
+  /** Game time against real time (a race's slow-motion finish): 1 normally. Frame timings stay in real time. */
+  rate = 1;
   /** Learned display refresh interval (s). */
   private vsync = 1 / 60;
   private debt = 0;
@@ -82,10 +84,11 @@ export class FixedLoop {
     const pay = this.debt * 0.1;
     frameDt += pay;
     this.debt -= pay;
-    this.acc += frameDt;
+    const gameDt = frameDt * this.rate;
+    this.acc += gameDt;
 
     const h = this.handlers;
-    h.beforeSteps(frameDt);
+    h.beforeSteps(gameDt);
 
     const t0 = performance.now();
     let steps = 0;
@@ -97,7 +100,7 @@ export class FixedLoop {
     if (steps === this.maxSteps) this.acc = 0;
     const t1 = performance.now();
 
-    h.render(this.acc / this.stepDt, frameDt);
+    h.render(this.acc / this.stepDt, gameDt);
     const t2 = performance.now();
 
     const t = this.timings;

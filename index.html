@@ -11,7 +11,7 @@
     <!-- No Referer on outgoing requests: Google's web TTS (NPC voices) refuses requests that carry one. -->
     <meta name="referrer" content="no-referrer" />
     <!-- The splash is styled here, not in style.css, so it is painted with its colours before any script runs. -->
-    <script>try{var z=localStorage.getItem('carwala.zone');if(/^(central|lodhi|south)$/.test(z))document.documentElement.dataset.zone=z}catch(e){}</script>
+    <script>try{var z=localStorage.getItem('carwala.zone');if(/^(central|lodhi|south|link|highway|airport)$/.test(z))document.documentElement.dataset.zone=z}catch(e){}</script>
     <link rel="preload" href="/fonts/BarlowCondensed-ExtraBold.woff" as="font" type="font/woff" crossorigin />
     <link rel="preload" href="/fonts/BarlowCondensed-SemiBold.woff" as="font" type="font/woff" crossorigin />
     <style id="splash-css">
@@ -58,6 +58,30 @@ html[data-zone='south'] #loading {
   --far: #1d6863; --mid: #0b2c31; --near: #05181d;
   --rim: #7dffcf; --line: #b8ffe6; --car: #062026; --auto: #12301c; --autoTop: #e8c21c;
   --kite1: #ff5fa2; --kite2: #ffd21f;
+}
+html[data-zone='link'] #loading {
+  /* South Ex: violet evening on the Ring Road. */
+  --sky1: #0d0826; --sky2: #33207c; --sky3: #8a5be0; --sky4: #ffb3d4;
+  --sun1: #fff0fb; --sun2: #c48bff;
+  --far: #4a3596; --mid: #1c1248; --near: #0c0722;
+  --rim: #b996ff; --line: #dcc8ff; --car: #140c30; --auto: #12301c; --autoTop: #e8c21c;
+  --kite1: #ff5fa2; --kite2: #ffd21f;
+}
+html[data-zone='highway'] #loading {
+  /* NH-48: tail-light red and sodium orange. */
+  --sky1: #1a0b08; --sky2: #5c1d14; --sky3: #d9481c; --sky4: #ffc27a;
+  --sun1: #fff3cf; --sun2: #ff7a2e;
+  --far: #7a3320; --mid: #30120c; --near: #150806;
+  --rim: #ff8250; --line: #ffc9a8; --car: #240e0a; --auto: #163a24; --autoTop: #f0c020;
+  --kite1: #ffd21f; --kite2: #3fd0ff;
+}
+html[data-zone='airport'] #loading {
+  /* The airport: hazy dawn, hi-vis lime. */
+  --sky1: #0b1410; --sky2: #26402f; --sky3: #7d9450; --sky4: #f1f0a6;
+  --sun1: #ffffe0; --sun2: #c8e84a;
+  --far: #41593c; --mid: #18281d; --near: #0a130d;
+  --rim: #d4f25a; --line: #ecffa8; --car: #101c14; --auto: #12301c; --autoTop: #e8c21c;
+  --kite1: #ff5fa2; --kite2: #3fd0ff;
 }
 #loading.done {
   opacity: 0;
@@ -356,7 +380,7 @@ html[data-zone='south'] #loading {
         <div class="sp-zone">Old Delhi</div>
       </div>
       <div class="sp-foot">
-        <div class="sp-tip"><b>Tip</b><span>Press Tab for the map: fast travel, PIN codes and your friends.</span></div>
+        <div class="sp-tip"><b>Tip</b><span>Press Tab for the map: every part of Delhi, fast travel and race flags.</span></div>
         <div class="sp-load">
           <span class="load-status">Starting the engine…</span>
           <i class="sp-spin"></i>

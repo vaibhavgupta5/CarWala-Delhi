@@ -19,7 +19,8 @@
  * - `lod` 0 near, 1 middle, 2 far; in between, both are drawn, each with its share of a dither pattern, so
  *   nothing pops (peopleLod() gives it from the distance). Below 0: out of view, only the shadow is drawn.
  * - `shadow` 0..1: how solid the shadow is (0 none). Only people at lod <= 1 cast one.
- * - `look`: tints and features, made once per person (makeLook()).
+ * - `look`: tints and features, made once per person (makeLook()). `stain` and `soak`: a small dark-red patch
+ *   on the clothes of someone who was hurt, where (packStain() in crowdLogic.ts) and how wide (m, 0 none).
  *
  * The gangs (Gangs.ts) have a small set of their own, `new People(GANG_TYPES, 25, { pole: true, receive: true })`:
  * `pole` adds the long stick that points its own way (aim(), after put()), `receive` lets shadows fall on them.
@@ -63,8 +64,10 @@ export interface Look {
   tints: Float32Array;
   features: number;
   head: number;
+  stain: number;
+  soak: number;
 }
-export const makeLook = (): Look => ({ tints: new Float32Array(6), features: 0, head: 1 });
+export const makeLook = (): Look => ({ tints: new Float32Array(6), features: 0, head: 1, stain: 0, soak: -0 });
 
 /** Texels a person, people a row of the texture. */
 const STRIDE = 10, FLOATS = STRIDE * 4, ACROSS = 25;
@@ -134,6 +137,8 @@ function material(tex: THREE.DataTexture, poles: boolean) {
   const vTint: N = varyingProperty('vec3', 'vTint');
   const vRough: N = varyingProperty('float', 'vRough');
   const vShare: N = varyingProperty('vec2', 'vShare');
+  // How far from the middle of the stain, in its radii (the gangs have none: their rows hold the pole's angles there).
+  const vStain: N = poles ? null : varyingProperty('vec3', 'vStain');
 
   const turn = (a: N, b: N, s: N, c: N) => [a.mul(c).sub(b.mul(s)).toVar(), a.mul(s).add(b.mul(c)).toVar()];
 
@@ -259,6 +264,14 @@ function material(tex: THREE.DataTexture, poles: boolean) {
     const rgb: N = vec3(floor(packed.div(65536)), floor(mod(packed.div(256), 256)), mod(packed, 256)).div(255);
     vTint.assign(rgb.mul(paint.xyz).pow(vec3(2.2)));
     vRough.assign(extra.z);
+    if (!poles) {
+      // Run down the cloth a little, so it shows below the hand on the wound.
+      // On the clothes only (tints 1, 2, 4, 5 and fixed colours), and on the sleeves only when the arm is hurt.
+      const at: N = int(t1.w).toVar(), cy: N = float(at.shiftRight(int(7)).bitAnd(int(255))).div(100).toVar();
+      const cx: N = float(at.bitAnd(int(127))).sub(50).div(100), out: N = select(at.shiftRight(int(15)).equal(int(1)), own.z.negate(), own.z);
+      const cloth: N = slot.greaterThan(0.5).and(slot.sub(3).abs().greaterThan(0.5)).and(limb.equal(2).not()).and(arm.not().or(cy.greaterThan(1.2)));
+      vStain.assign(select(e.w.greaterThan(0).and(cloth), vec3(own.x.sub(cx), own.y.sub(cy).add(0.085).mul(0.72), max(float(0.05).sub(out), 0)).div(max(e.w, 0.001)), vec3(9, 0, 0)));
+    }
     // Which part of the dither pattern this level draws (see `lod`); the shadow has its own strength.
     const lo: N = info.y.sub(e.x).clamp(0, 1), hi: N = info.y.add(1).sub(e.x).clamp(0, 1);
     vShare.assign(select(info.y.lessThan(0), vec2(0, e.z.mul(d.w)), vec2(lo, hi).mul(d.w)));
@@ -269,7 +282,13 @@ function material(tex: THREE.DataTexture, poles: boolean) {
 
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.8 });
   m.positionNode = (pose as N)();
-  m.colorNode = vec4(vTint, 1);
+  if (poles) m.colorNode = vec4(vTint, 1);
+  else {
+    // Soaked in: a ragged edge, darkest in the middle, the cloth still showing through.
+    const rag: N = sin(vStain.x.mul(5.1).add(vStain.y.mul(2.3))).mul(sin(vStain.y.mul(4.3).sub(vStain.x.mul(1.7)))).mul(0.16);
+    const soaked: N = float(1).sub(smoothstep(0.55, 1, dot(vStain, vStain).sqrt().add(rag)));
+    m.colorNode = vec4(mix(vTint, vec3(0.085, 0.006, 0.006), soaked.mul(0.88)), 1);
+  }
   m.roughnessNode = vRough;
   // Screen-door transparency: people fade without sorting, and the shadow fades with them.
   const noise: N = fract(float(52.9829189).mul(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715)))));
@@ -359,6 +378,9 @@ export class People {
     s[o + 27] = fade;
     for (let k = 0; k < 6; k++) s[o + 28 + k] = t[k];
     s[o + 34] = look.features + (1 << FOLD_BIT) * Math.round(FOLD * Math.max(0, Math.min(2, j[14] || 0)));
+    // (With a pole, aim() writes over these two.)
+    s[o + 35] = look.stain;
+    s[o + 39] = look.soak;
     s[o + 36] = lod;
     s[o + 37] = look.head;
     s[o + 38] = shadow;

@@ -1,6 +1,7 @@
 import { CARS, UNLOCK_ALL_CARS, carById } from '../cars/catalog';
 import { defaultLook } from '../cars/CarModel';
 import { noUpgrades, type OwnedCar } from '../cars/upgrades';
+import { areaById } from '../world/zones';
 import type { WeatherKind } from '../env/Environment';
 
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
@@ -46,24 +47,27 @@ export interface SaveData {
   stats: { distance: number; nearMisses: number; crashes: number; events: number; earned: number; playTime: number };
   settings: Settings;
   hours: number;
-  /** Map zone being played: 'starter' (Old Delhi), 'central', 'lodhi' or 'south'. */
+  /** The part of the city last driven in (an AREAS id): the splash and menus open in its colours. */
   zone: string;
   /** Set once the 1000k starting coins have been granted (older saves get a one-time top-up). */
   startGrant?: boolean;
   /** Set once the save has moved to the High default (saves made under the old Medium default move once). */
   highDefault?: boolean;
+  /** Set once the save has moved to the Ultra default (saves made under an older default move once). */
+  ultraDefault?: boolean;
   /** The first-drive hints have been seen (or skipped). */
   coached?: boolean;
 }
 
 export const defaultSettings = (): Settings => ({
-  quality: 'high', dynamicRes: true, antialias: 'sharp', volume: 0.8, music: 0.5, streetTalk: 'gaali', subtitles: true, onlineVoices: true, colorblind: false, vibration: 0.7,
+  quality: 'ultra', dynamicRes: true, antialias: 'sharp', volume: 0.8, music: 0.5, streetTalk: 'gaali', subtitles: true, onlineVoices: true, colorblind: false, vibration: 0.7,
   preset: 0, manual: false, timeScale: 1, weather: 'cycle', trafficDensity: 1, crowdDensity: 1, showPerf: false, keys: {},
   playerName: '',
 });
 
 export function newOwned(id: string): OwnedCar {
-  return { upgrades: noUpgrades(), look: defaultLook(carById(id)), compound: -1, damage: 0 };
+  const def = carById(id), nitro = def.nitro ?? 0;
+  return { upgrades: { ...noUpgrades(), nitro }, bought: { nitro }, look: defaultLook(def), compound: -1, damage: 0 };
 }
 
 /** Every car in the garage (all of them while UNLOCK_ALL_CARS is on). */
@@ -73,7 +77,7 @@ const startingCars = () => Object.fromEntries((UNLOCK_ALL_CARS ? CARS : [CARS[0]
 export const STARTING_COINS = 1_000_000;
 
 export const newSave = (): SaveData => ({
-  version: 1, coins: STARTING_COINS, startGrant: true, highDefault: true, current: CARS[0].id, owned: startingCars(), collected: {}, best: {},
+  version: 1, coins: STARTING_COINS, startGrant: true, highDefault: true, ultraDefault: true, current: CARS[0].id, owned: startingCars(), collected: {}, best: {},
   stats: { distance: 0, nearMisses: 0, crashes: 0, events: 0, earned: 0, playTime: 0 }, settings: defaultSettings(), hours: 9.5, zone: 'starter',
 });
 
@@ -181,8 +185,9 @@ function migrate(v: Partial<SaveData>): SaveData {
   // Saves from before the 1000k start get topped up once.
   if (!v.startGrant) out.coins = Math.max(out.coins, STARTING_COINS);
   out.startGrant = true;
-  if (!v.highDefault && out.settings.quality === 'medium') out.settings.quality = 'high';
-  out.highDefault = true;
+  // A save still on an older default (Medium, then High) moves to Ultra once; a later choice is kept.
+  if (!v.ultraDefault && (out.settings.quality === 'high' || (!v.highDefault && out.settings.quality === 'medium'))) out.settings.quality = 'ultra';
+  out.highDefault = out.ultraDefault = true;
   // Anyone who has driven a kilometre knows the pedals.
   if (out.stats.distance > 1000) out.coached = true;
   out.owned = out.owned && typeof out.owned === 'object' ? out.owned : {};
@@ -190,6 +195,12 @@ function migrate(v: Partial<SaveData>): SaveData {
   for (const [id, o] of Object.entries(out.owned)) {
     const def = carById(id);
     out.owned[id] = { ...newOwned(def.id), ...o, upgrades: { ...noUpgrades(), ...(o.upgrades ?? {}) }, look: { ...defaultLook(def), ...(o.look ?? {}) } };
+    // A car that comes with nitro, saved before it did: fit it once.
+    const own = out.owned[id], had = Math.max(own.upgrades.nitro, o.bought?.nitro ?? 0);
+    if (def.nitro && had < def.nitro) {
+      own.upgrades.nitro = def.nitro;
+      own.bought = { ...(o.bought ?? {}), nitro: def.nitro };
+    }
   }
   // The racer and the tank left in their old factory paint get the real cars' colours.
   const f1 = out.owned.f1?.look, tank = out.owned.arjun?.look;
@@ -197,6 +208,6 @@ function migrate(v: Partial<SaveData>): SaveData {
   if (tank?.color === 0x6a6440 && tank.stripes === 2) tank.color = carById('arjun').color;
   if (!out.owned[out.current]) out.current = Object.keys(out.owned)[0] ?? CARS[0].id;
   if (!out.owned[out.current]) out.owned[out.current] = newOwned(out.current);
-  if (!['starter', 'central', 'lodhi', 'south'].includes(out.zone)) out.zone = 'starter';
+  if (!areaById(out.zone)) out.zone = 'starter';
   return out;
 }

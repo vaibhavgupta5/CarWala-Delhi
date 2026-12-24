@@ -1,3 +1,4 @@
+import { beamMaterial } from './beam';
 import * as THREE from 'three/webgpu';
 import { uv, uniform, abs, fract, smoothstep, float, vec3, mix, max, min, time } from 'three/tsl';
 import type { RoadGraph } from '../world/delhi/RoadGraph';
@@ -16,9 +17,6 @@ export class RoutePath {
   readonly mesh: THREE.Mesh;
   /** Where the waypoint is: a light column you can see from afar, and a ring on the road. */
   readonly beacon = new THREE.Group();
-  private beaconMat = new THREE.MeshBasicMaterial({
-    color: 0xb36bff, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
-  });
   private geo = new THREE.BufferGeometry();
   private pos = new Float32Array(MAX_PTS * 2 * 3);
   private uvs = new Float32Array(MAX_PTS * 2 * 2);
@@ -68,9 +66,10 @@ export class RoutePath {
     const ring = new THREE.RingGeometry(2.6, 3.4, 40);
     ring.rotateX(-Math.PI / 2);
     ring.translate(0, 0.08, 0);
-    const ringMat = this.beaconMat.clone();
-    ringMat.opacity = 0.75;
-    this.beacon.add(new THREE.Mesh(beam, this.beaconMat), new THREE.Mesh(ring, ringMat));
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xb36bff, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    });
+    this.beacon.add(new THREE.Mesh(beam, beamMaterial(0xb36bff, 0.38, 70)), new THREE.Mesh(ring, ringMat));
     this.beacon.name = 'waypoint';
     this.beacon.visible = false;
     for (const o of this.beacon.children) o.renderOrder = 2;

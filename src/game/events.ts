@@ -1,6 +1,8 @@
 import type { RoadGraph } from '../world/delhi/RoadGraph';
 import type { BotLevel } from './RaceBots';
+import { WORLD } from '../world/zones';
 import FROZEN from './events.frozen.json' with { type: 'json' };
+import CITY from './events.city.json' with { type: 'json' };
 
 export type EventKind = 'sprint' | 'circuit' | 'timetrial' | 'rush' | 'delivery';
 
@@ -25,6 +27,10 @@ export interface EventDef {
   medals: [number, number, number];
   reward: [number, number, number];
   length: number;
+  /** Most rivals that fit (a drag strip has two or three lanes). */
+  rivals?: number;
+  /** A straight on open ground, not on the city's roads (a runway): half its width (m). */
+  strip?: number;
 }
 
 /** Small deterministic RNG so events are the same every session. */
@@ -104,14 +110,18 @@ const PACE: Record<EventKind, number> = { sprint: 15, circuit: 14, timetrial: 17
  * around a market and parcel deliveries out of Chandni Chowk.
  */
 /**
- * A map's events. Maps whose roads changed after records were set on them (the seams added in
- * December 2026) use the list frozen from the old build (scripts/map/freeze-events.ts), so each
- * event id keeps its route, records and ghosts.
+ * The city's events: a list frozen from the maps they were first made on, in the city's metres
+ * (events.frozen.json; the Ring Road, NH-48 and airport ones in events.city.json, see
+ * scripts/city-events.ts), so each event id keeps its route, records and ghosts whatever happens to
+ * the roads. Any other map (tests) gets a generated list.
  */
 export function buildEvents(graph: RoadGraph, hub?: { x: number; z: number }, zone = 'starter'): EventDef[] {
-  const kept = (FROZEN as unknown as Record<string, EventDef[]>)[zone];
-  if (kept) return kept.map((e) => ({ ...e, start: { ...e.start }, checkpoints: e.checkpoints.map((c) => ({ ...c })) }));
-  return generateEvents(graph, hub, zone);
+  return buildFrozen(zone) ?? generateEvents(graph, hub, zone);
+}
+
+function buildFrozen(zone: string) {
+  const lists = [FROZEN, CITY] as unknown as Record<string, EventDef[]>[];
+  return lists[0][zone]?.concat(lists[1][zone] ?? []).map((e) => ({ ...e, start: { ...e.start }, checkpoints: e.checkpoints.map((c) => ({ ...c })) }));
 }
 
 /** Events picked at random (deterministically) from a map's main roads. */
@@ -280,16 +290,15 @@ export const EVENT_BLURBS: Record<EventKind, string> = {
   delivery: 'Get the parcel there in time. Damage comes out of the fee.',
 };
 
-/** The map an event belongs to (ids of maps other than Old Delhi start with the map's id). */
+/** The part of the city an event belongs to (ids outside Old Delhi start with the area's id). */
 export function eventZone(id: string) {
   const i = id.indexOf(':');
   return i < 0 ? 'starter' : id.slice(0, i);
 }
 
-/** Every map's events, as frozen (for the events screen's other maps; the driven map uses Progression.events). */
-export function frozenEvents(zone: string): EventDef[] {
-  const list = (FROZEN as unknown as Record<string, EventDef[]>)[zone] ?? [];
-  return list.map((e) => ({ ...e, start: { ...e.start }, checkpoints: e.checkpoints.map((c) => ({ ...c })) }));
+/** The events of one part of the city (an AREAS id), as frozen. */
+export function frozenEvents(area: string): EventDef[] {
+  return buildFrozen(WORLD.id)!.filter((e) => eventZone(e.id) === area);
 }
 
 export const DIFFICULTY_LABELS = ['Easy', 'Medium', 'Hard', 'Expert'] as const;

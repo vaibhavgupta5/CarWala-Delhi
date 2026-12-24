@@ -1,3 +1,16 @@
+import { areaAt, areaRect } from '../world/zones';
+import { toRect } from './delhiMap';
+
+/** The menus' colours for a part of the city (--t-* in style.css), kept for the next loading screen (index.html). */
+export function setTheme(id: string) {
+  document.body.dataset.zone = id;
+  try {
+    localStorage.setItem('carwala.zone', id);
+  } catch {
+    /* private mode: the next poster just starts on Old Delhi */
+  }
+}
+
 /**
  * The name of the neighbourhood you drive into, in big retro neon letters at the bottom right:
  * it slides in, holds a few seconds and fades. Neighbourhoods come from OpenStreetMap (the map
@@ -25,6 +38,7 @@ export class AreaTitle {
   private current: Area | null = null;
   private timer = 0;
   private hideTimer = 0;
+  private theme = '';
 
   constructor(private areas: Area[]) {
     this.el = document.createElement('div');
@@ -37,7 +51,7 @@ export class AreaTitle {
   }
 
   /** Which area a point is in (null outside all of them). */
-  private areaAt(x: number, z: number): { area: Area; d: number } | null {
+  private nearest(x: number, z: number): { area: Area; d: number } | null {
     let best: Area | null = null, bd = Infinity;
     for (const a of this.areas) {
       const d = Math.hypot(a.x - x, a.z - z);
@@ -55,16 +69,6 @@ export class AreaTitle {
     return this.current?.name ?? null;
   }
 
-  /**
-   * Another map's areas (the car drove across into it; its coordinates moved by dx, dz). The area
-   * you're in carries over, so a name both maps share isn't announced again.
-   */
-  setAreas(areas: Area[], dx: number, dz: number) {
-    this.areas = areas;
-    const cur = this.current;
-    if (cur) this.current = areas.find((a) => a.name === cur.name) ?? { ...cur, x: cur.x + dx, z: cur.z + dz };
-  }
-
   /** Forget the current area so the next update announces where you are (spawn, fast travel). */
   reset() {
     this.current = null;
@@ -75,16 +79,22 @@ export class AreaTitle {
   }
 
   update(dt: number, x: number, z: number, paused: boolean) {
+    this.timer -= dt;
+    // The menus take the colours of the part of the city you are in (well over its border, so they
+    // don't swap back and forth along it).
+    if (this.timer <= 0 && (!this.theme || toRect(areaRect(this.theme), x, z) > 40)) {
+      const id = areaAt(x, z).id;
+      if (id !== this.theme) setTheme((this.theme = id));
+    }
     this.hideTimer -= dt;
     if (this.hideTimer <= 0) this.el.classList.remove('show');
     if (paused) {
       this.el.classList.remove('show');
       return;
     }
-    this.timer -= dt;
     if (this.timer > 0) return;
     this.timer = 0.4;
-    const hit = this.areaAt(x, z);
+    const hit = this.nearest(x, z);
     if (!hit || hit.area === this.current) return;
     // Stay with the current area until the new one is clearly nearer.
     if (this.current && !hit.area.landmark && !this.current.landmark) {

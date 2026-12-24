@@ -82,10 +82,12 @@ function boxesOf(graph: RoadGraph) {
   return box;
 }
 
-/** The streets (and parks, water) under a preview, drawn once per event and size. */
+/** The streets (and parks, water) under a preview, drawn once per event and size while it is among the latest. */
 function streetCanvas(graph: RoadGraph, key: string, b: Box, W: number, H: number) {
   const hit = streets.get(key);
   if (hit) return hit;
+  // Only the latest are kept: with over 80 events they would come to 55 MB.
+  if (streets.size >= 24) streets.delete(streets.keys().next().value!);
   const dpr = 2;
   const c = document.createElement('canvas');
   c.width = W * dpr;

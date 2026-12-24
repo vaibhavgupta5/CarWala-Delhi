@@ -164,6 +164,62 @@ export function distanceFade(d: number, far: number, band: number) {
 }
 
 // ---------------------------------------------------------------------------
+// Injuries: what a gangster's hit does to a passer-by. Nobody dies of one, and children are never hurt.
+
+/** A lathi, knife or fist; a round; run down by the gang's car. */
+export type Harm = 'blow' | 'bullet' | 'car';
+
+export const INJURY = {
+  /** Seconds on their feet again before they are over it (the limp, the hand on the wound, no running). */
+  hurt: [55, 70],
+  /** Seconds on the ground before they start to get up, and how long that takes. */
+  lie: [11, 16],
+  rise: 3.6,
+  /** Seconds of reeling after the first blow. */
+  reel: [0.9, 1.3],
+  /** The fastest they can go (m/s), and their share of a normal walk. */
+  hobble: 1.4,
+  walk: 0.6,
+} as const;
+
+/**
+ * Where people get hurt (number - 1 is the index): the spot on the body at rest (m, + left, up), and the arm that
+ * holds it, as [joint, rad]. The bad leg is the right one (walkPose).
+ */
+export const WOUNDS: readonly { x: number; y: number; left: boolean; hold: readonly (readonly [number, number])[] }[] = [
+  // Left upper arm, right side of the belly, right flank, right thigh.
+  { x: 0.13, y: 1.27, left: false, hold: [[J.shR, -0.65], [J.elR, -1.9], [J.asR, -0.3], [J.fold, 0.7]] },
+  { x: -0.03, y: 1.08, left: false, hold: [[J.shR, -0.05], [J.elR, -1.55], [J.asR, -0.1], [J.fold, 0.3]] },
+  { x: -0.1, y: 1.12, left: true, hold: [[J.shL, 0], [J.elL, -1.55], [J.asL, -0.3], [J.fold, 0.4]] },
+  { x: -0.1, y: 0.79, left: false, hold: [[J.shR, -0.15], [J.elR, -0.2], [J.asR, -0.1], [J.fold, 0.2]] },
+];
+
+/** Children are never injured, whoever does it. */
+export const injurable = (age: 'adult' | 'child' | 'old') => age !== 'child';
+
+/** Whether a hit takes them off their feet: rounds and the car always do, a blow if they were hurt already. */
+export const fells = (harm: Harm, already: boolean) => harm !== 'blow' || already;
+
+/** Which wound (1 on); `u` 0..1. Someone with a stick in the right hand holds it with the left. */
+export function woundFor(harm: Harm, stick: boolean, u: number) {
+  if (stick) return 3;
+  const from = harm === 'blow' ? [1, 3, 2] : harm === 'car' ? [4, 3] : [1, 4, 2, 3];
+  return from[Math.min(from.length - 1, Math.floor(u * from.length))];
+}
+
+/** How fast someone goes who would do v: injured, never above a hobble. */
+export const paceHurt = (v: number, injured: boolean) => (injured ? Math.min(v, INJURY.hobble) : v);
+
+/** Whether someone may run after the player, join a fight or be picked on: not while they are hurt. */
+export const fitToFight = (hurt: number) => hurt <= 0;
+
+/** A wound's spot as one whole number for the shader (cm: x + 50, y, and whether it is on the back); see people.ts. */
+export function packStain(wound: number, back: boolean) {
+  const w = WOUNDS[wound - 1];
+  return Math.round(w.x * 100) + 50 + (Math.round(w.y * 100) << 7) + (back ? 1 << 15 : 0);
+}
+
+// ---------------------------------------------------------------------------
 // Street fights.
 
 /** Seconds before the first street fight can happen, and between one and the next. */

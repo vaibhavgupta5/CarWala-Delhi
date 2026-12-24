@@ -77,7 +77,6 @@ body.in-menu :is(.touch-bar, .touch-btn), body.in-map :is(.touch-bar, .touch-btn
 .touch-ui .coin-pop { top: 42px; left: calc(16px + env(safe-area-inset-left)); }
 .touch-ui .minimap { left: calc(14px + env(safe-area-inset-left)); top: 46px; bottom: auto; scale: 0.5; transform-origin: left top; pointer-events: auto; }
 .touch-ui .minimap-street { display: none; }
-.touch-ui .minimap .minimap-guide { top: 92px; scale: 1.7; transform-origin: left top; width: 220px; }
 .touch-ui .clock { left: calc(146px + env(safe-area-inset-left)); top: 50px; bottom: auto; width: 200px; }
 .touch-ui .clk-place { font-size: 16px; }
 .touch-ui .hud { right: auto; left: 50%; bottom: 14px; width: 168px; translate: -50% 0; }
@@ -110,7 +109,7 @@ body.tank-armed:not(.in-menu):not(.in-map) .wp-btn { display: grid; }
 /* Sized for a finger. */
 .touch-ui :is(.ui-seg button, .ui-btn.small, .ui-select, .key, .gx-cat, .bigmap-tools button, .coach-x) { min-height: 44px; }
 .touch-ui :is(.bigmap-tools button, .coach-x, .gx-step button) { min-width: 44px; }
-.touch-ui :is(.bt-head, .al-label, .net-lobby .nl-foot) { font-size: 12px; }
+.touch-ui :is(.bm-head, .al-label, .net-lobby .nl-foot) { font-size: 12px; }
 
 /* Above the speed, which has the bottom edge here. */
 .touch-ui .wp-hud { bottom: 72px; width: 220px; }

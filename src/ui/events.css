@@ -5,7 +5,7 @@
 .events .ui-body { overflow: hidden; gap: 12px; padding-bottom: 14px; }
 .ev-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .ev-bar .ui-seg { align-self: auto; }
-.ev-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 452px; gap: 18px; }
+.ev-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 452px; grid-template-rows: minmax(0, 1fr); gap: 18px; }
 .ev-grid {
   min-height: 0;
   display: grid;
@@ -71,7 +71,6 @@
 .ev-gang.low { top: 31px; }
 .ev-rivals .ev-d-gang { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin: 0; padding: 7px 10px; font: 700 12.5px/1.3 var(--ui-font); color: #fff; background: rgba(255, 60, 45, 0.16); }
 .ev-d-gang b { color: var(--t-sun1); }
-.er-gang b { color: #ffd56a; }
 
 /* Difficulty pips: four bars, filled to the level. */
 .ev-diff { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
@@ -147,11 +146,16 @@
   .ev-detail { order: -1; min-height: max-content; padding-bottom: 14px; }
   .ev-d-info { overflow: visible; }
 }
-@media (max-height: 760px) and (min-width: 1001px) {
-  .ev-d-blurb { display: none; }
-  .ev-detail .ev-preview { max-height: 17vh; }
-  .ev-d-stats { padding: 8px 0; }
+@media (max-height: 900px) and (min-width: 1001px) {
+  .ev-detail p.ev-d-blurb { display: none; }
+  .ev-detail { gap: 8px; }
+  .ev-detail .ev-preview { aspect-ratio: auto; height: 17vh; }
+  .ev-d-info { gap: 8px; }
+  .ev-d-acts { gap: 8px; }
+  .ev-d-stats { padding: 8px 0; gap: 8px 12px; }
   .ev-d-name { font-size: 24px; }
+  .ev-rivals .ev-d-gang { padding: 5px 9px; font-size: 12px; }
+  .ev-acts .ui-btn.primary { min-height: 44px; }
 }
 /* A phone held sideways keeps the two columns: cards, and the picked race. */
 @media (max-height: 500px) and (min-width: 600px) {
@@ -238,10 +242,80 @@
 .er-table td:nth-child(2) s { display: inline-block; width: 6px; height: 14px; margin-right: 8px; vertical-align: -2px; transform: skewX(-12deg); text-decoration: none; }
 .er-table .gang-mark { margin: 0 4px 0 -3px; }
 .er-table td small { display: block; margin: 2px 0 0 14px; font-size: 11px; font-weight: 600; opacity: 0.6; }
-.er-table td:nth-child(3), .er-table td:nth-child(4) { text-align: right; white-space: nowrap; }
-.er-table td:nth-child(4) { color: #ffd56a; }
+.er-table td:nth-child(3) { text-align: right; white-space: nowrap; }
 .er-table tr.you td { background: rgba(255, 255, 255, 0.1); }
 .er-table tr.you td:first-child { box-shadow: inset 4px 0 0 var(--t-rim, #ff4fa3); }
+
+/* Results: what paid, and the next race or this one again in one press each. */
+.event-result { z-index: 7; animation: er-in 260ms var(--ui-ease, ease-out) both; }
+@keyframes er-in { from { opacity: 0; scale: 0.96; } }
+.event-result .er-x { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; }
+.er-earned { list-style: none; margin: 10px 0 0; padding: 8px 0 0; border-top: 1px solid rgba(255, 255, 255, 0.14); display: grid; grid-template-columns: 1fr 1fr; gap: 5px 22px; text-align: left; font: 700 14px/1.2 var(--ui-font); font-variant-numeric: tabular-nums; }
+.er-earned li { display: flex; justify-content: space-between; gap: 10px; }
+.er-earned span { opacity: 0.85; }
+.er-earned small { font-size: 12px; opacity: 0.7; }
+.er-earned b { color: #ffd56a; }
+.er-acts { display: flex; gap: 10px; margin-top: 16px; }
+.er-acts .ui-btn { flex: 1 1 0; min-height: 46px; justify-content: center; gap: 10px; white-space: nowrap; }
+.er-acts .ui-btn span { overflow: hidden; text-overflow: ellipsis; }
+.er-acts kbd { flex: none; min-width: 20px; padding: 3px 6px 2px; font: 800 11px/1 var(--ui-font); text-align: center; color: #111; background: #e8e8e8; border-radius: 3px; }
+
+/* ---- Racing: calls, the way on, warnings, slipstream, rivals' remarks ---- */
+.race-pop { position: fixed; top: 27%; left: 50%; translate: -50% 0; display: grid; justify-items: center; gap: 4px; pointer-events: none; color: #fff; z-index: 5; animation: race-pop 1.5s ease-out both; }
+.race-pop b { font: italic 800 50px/0.95 var(--ui-font); text-transform: uppercase; white-space: nowrap; -webkit-text-stroke: 5px rgba(8, 6, 12, 0.85); paint-order: stroke fill; }
+.race-pop span { padding: 4px 12px; font: 800 16px/1.1 var(--ui-font); white-space: nowrap; background: rgba(8, 8, 12, 0.72); }
+.race-pop span b { font: inherit; color: #ffd56a; -webkit-text-stroke: 0; }
+.race-pop.up > b { color: #4dff88; }
+.race-pop.down > b { color: #ff7a66; }
+.race-pop.gold > b { color: #ffd23a; }
+@keyframes race-pop { from { opacity: 0; scale: 1.35; } 10% { opacity: 1; scale: 1; } 78% { opacity: 1; } to { opacity: 0; } }
+
+.race-arrow { position: fixed; top: 104px; left: 50%; translate: -50% 0; display: grid; justify-items: center; pointer-events: none; color: #ffd23a; z-index: 4; }
+.race-arrow .ra-3d { transform: perspective(220px) rotateX(48deg); }
+.race-arrow svg { display: block; width: 64px; height: 64px; overflow: visible; fill: currentColor; stroke: rgba(8, 6, 12, 0.85); stroke-width: 7; paint-order: stroke fill; stroke-linejoin: round; }
+.race-arrow.turn { color: #ff8a1f; }
+.race-arrow span { margin-top: -6px; padding: 2px 8px; font: 800 14px/1.1 var(--ui-font); font-variant-numeric: tabular-nums; color: #fff; background: rgba(8, 8, 12, 0.72); }
+
+.race-alert { position: fixed; top: 198px; left: 50%; translate: -50% 0; padding: 7px 16px; font: 800 18px/1.15 var(--ui-font); text-align: center; color: #fff; background: #d2281a; pointer-events: none; z-index: 5; animation: race-alert 0.8s ease-in-out infinite alternate; }
+/* The stuck card sits below the arrow, not on it. */
+body.in-event .al-stuck.al-stuck { top: 244px; }
+.race-alert b { padding: 0 6px; border: 1px solid currentColor; border-radius: 3px; }
+@keyframes race-alert { to { background: #8f160c; } }
+
+.race-tow { position: fixed; bottom: 164px; left: 50%; translate: -50% 0; display: grid; justify-items: center; gap: 4px; pointer-events: none; font: 800 14px/1 var(--ui-font); letter-spacing: 0.08em; text-transform: uppercase; color: #9fe8ff; text-shadow: 0 1px 4px #000; }
+.race-tow i { display: block; width: 130px; height: 5px; background: rgba(8, 8, 12, 0.7); }
+.race-tow b { display: block; height: 100%; background: #59c8ff; transform-origin: 0 50%; transition: scale 120ms linear; }
+.race-say { position: fixed; bottom: 114px; left: 50%; translate: -50% 0; max-width: min(560px, 80vw); padding: 7px 14px; font-size: 17px; text-align: center; background: rgba(10, 10, 12, 0.72); border-radius: 6px; pointer-events: none; }
+.race-say b { margin-right: 6px; color: #ffd23a; }
+body.in-menu :is(.race-pop, .race-arrow, .race-alert, .race-tow, .race-say) { display: none; }
+@media (max-width: 760px), (max-height: 500px) {
+  .race-pop { top: 30%; }
+  .race-pop b { font-size: 34px; -webkit-text-stroke-width: 4px; }
+  .race-pop span { font-size: 13px; }
+  .race-arrow { top: 108px; }
+  .race-arrow svg { width: 42px; height: 42px; }
+  .race-arrow span { font-size: 12px; }
+  .race-alert { top: 172px; font-size: 14px; }
+  body.in-event .al-stuck.al-stuck { top: 206px; }
+  /* The standings take the place of the buttons on the right (the menu and the map stay). */
+  body.in-event .gearbox button:not([data-g='menu'], [data-g='map']) { display: none; }
+  .race-tow { bottom: 112px; font-size: 12px; }
+  .race-say { bottom: 76px; font-size: 14px; }
+  .race-board { width: 158px; right: 10px; top: 58px; }
+  .rb-pos { font-size: 40px; }
+  .rb-pos sup { font-size: 18px; }
+  .rb-pos span { font-size: 15px; }
+  .race-board li { grid-template-columns: 12px 5px minmax(0, 1fr) auto; gap: 5px; padding: 3px 6px; font-size: 11px; }
+  .race-board li em { font-size: 10px; }
+  .event-result, .event-result.race-result { min-width: 0; width: min(520px, calc(100vw - 20px)); max-height: calc(100dvh - 16px); box-sizing: border-box; overflow-y: auto; padding: 12px 16px; }
+  .er-medal { font-size: 30px; }
+  .er-time { margin: 4px 0; font-size: 24px; }
+  .er-table { margin: 6px 0 2px; font-size: 12.5px; }
+  .er-table td { padding: 3px 6px; }
+  .er-table td small { display: none; }
+  .er-acts { margin-top: 10px; }
+  .er-acts .ui-btn { padding-inline: 10px; font-size: 13px; }
+}
 
 /* ---- Stunt pop-up (jumps, speed runs) and the live speed-run meter ---- */
 .stunt-pop {
@@ -291,7 +365,7 @@
 
 body.in-menu .race-count, body.in-menu .race-board, body.in-menu .speed-run, body.in-menu .stunt-pop { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .rc-num, .ev-card.sel .route, .ev-detail .route { animation: none; }
+  .rc-num, .ev-card.sel .route, .ev-detail .route, .event-result, .race-alert { animation: none; }
 }
 
 /* The standings take the top-right corner while racing: the controls card makes way. */
