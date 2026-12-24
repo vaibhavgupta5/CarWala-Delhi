@@ -1,0 +1,11 @@
+node_modules/
+dist/
+target/
+src/sim/generated/
+*.log
+.DS_Store
+server-data/
+# Old copies and debug output of the map builder
+data/backup-*/
+data/debug/
+.claude/

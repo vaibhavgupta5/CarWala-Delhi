@@ -1,0 +1,27 @@
+{
+  "name": "carwala",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "wasm": "node scripts/build-wasm.mjs",
+    "dev": "npm run wasm && npm run map && vite",
+    "build": "npm run wasm && npm run map && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "cargo test --release --manifest-path crates/carwala-sim/Cargo.toml && cargo test --release --manifest-path crates/carwala-server/Cargo.toml && node scripts/sim-smoke.mjs && node scripts/net-smooth.ts",
+    "typecheck": "tsc --noEmit",
+    "map": "node scripts/map/build-all.ts",
+    "map:fetch": "node scripts/map/fetch-osm.ts",
+    "server": "cargo run --release --manifest-path crates/carwala-server/Cargo.toml",
+    "map:zone": "node scripts/map/build-map.ts"
+  },
+  "dependencies": {
+    "lil-gui": "^0.21.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  }
+}
