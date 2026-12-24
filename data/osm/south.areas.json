@@ -1,0 +1,535 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-19T17:06:36Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 2799086366,
+  "lat": 28.5353753,
+  "lon": 77.2081104,
+  "tags": {
+    "name": "Shivalik",
+    "name:hi": "शिवालिक",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 10836955221,
+  "lat": 28.5361968,
+  "lon": 77.2207144,
+  "tags": {
+    "name": "Jagdamba Camp",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 325491415,
+  "lat": 28.5418938,
+  "lon": 77.1862772,
+  "tags": {
+    "alt_name": "Katwaria Sarai Village",
+    "name": "Katwaria Sarai",
+    "name:hi": "कटवारिया सराय",
+    "place": "neighbourhood",
+    "postal_code": "110016",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 325491466,
+  "lat": 28.5398146,
+  "lon": 77.1840572,
+  "tags": {
+    "name": "Qutab Institutional Area",
+    "place": "neighbourhood",
+    "postal_code": "110016",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2991892710,
+  "lat": 28.5380482,
+  "lon": 77.1976210,
+  "tags": {
+    "name": "Adchini",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 10030778515,
+  "lat": 28.5460060,
+  "lon": 77.1895389,
+  "tags": {
+    "alt_name": "Katwaria Sarai Village",
+    "name": "Jia Sarai",
+    "name:hi": "जीया सराय",
+    "place": "neighbourhood",
+    "postal_code": "110016",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 1706220829,
+  "lat": 28.5488040,
+  "lon": 77.2012358,
+  "tags": {
+    "name": "Hauz Khas Enclave",
+    "place": "neighbourhood",
+    "postal_code": "110016",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2794272222,
+  "lat": 28.5628004,
+  "lon": 77.1839124,
+  "tags": {
+    "name": "Sector 1",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2794272226,
+  "lat": 28.5591352,
+  "lon": 77.1848850,
+  "tags": {
+    "name": "Sector 2",
+    "place": "neighbourhood",
+    "postal_code": "110022",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 332002754,
+  "lat": 28.5536023,
+  "lon": 77.1948144,
+  "tags": {
+    "name": "Hauz Khas",
+    "name:ar": "حوض خاص",
+    "name:hi": "हौज़ ख़ास",
+    "name:ur": "حوض خاص",
+    "place": "suburb",
+    "postal_code": "110016",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "website": "https://delhitourism.gov.in/dttdc/delhi_delicacies/hauz_khas_village_(hkv).jsp",
+    "wikidata": "Q11158601",
+    "wikimedia_commons": "Category:Hauz Khas",
+    "wikipedia": "en:Hauz Khas"
+  }
+},
+{
+  "type": "node",
+  "id": 10815144106,
+  "lat": 28.5612584,
+  "lon": 77.1943617,
+  "tags": {
+    "name": "Humayunpur",
+    "name:en": "Humayunpur",
+    "name:hi": "हुमायूँपुर",
+    "name:ur": "ہمایوں پور",
+    "place": "neighbourhood",
+    "postal_code": "110029",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q5939756",
+    "wikipedia": "en:Humayunpur"
+  }
+},
+{
+  "type": "node",
+  "id": 2965813393,
+  "lat": 28.5613346,
+  "lon": 77.1982570,
+  "tags": {
+    "name": "Arjun Nagar",
+    "place": "neighbourhood",
+    "postal_code": "110029",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2102480283,
+  "lat": 28.5422362,
+  "lon": 77.2073492,
+  "tags": {
+    "name": "Sarvapriya Vihar",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2805510746,
+  "lat": 28.5415421,
+  "lon": 77.2037409,
+  "tags": {
+    "alt_name": "Kalu Sarai Village",
+    "name": "Kalu Sarai",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 355435817,
+  "lat": 28.5433525,
+  "lon": 77.2140757,
+  "tags": {
+    "name": "Panchsheel Park",
+    "place": "neighbourhood",
+    "postal_code": "110017",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 6270303706,
+  "lat": 28.5409306,
+  "lon": 77.2096744,
+  "tags": {
+    "name": "Bhavishya Nidhi Enclave",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2805925635,
+  "lat": 28.5483303,
+  "lon": 77.2141040,
+  "tags": {
+    "name": "Shahpur Jat",
+    "name:hi": "शाहपुर जाट",
+    "name:ur": "شاہ پور جٹ",
+    "place": "suburb",
+    "wikidata": "Q7461861",
+    "wikipedia": "en:Shahpur Jat"
+  }
+},
+{
+  "type": "node",
+  "id": 2806172932,
+  "lat": 28.5471278,
+  "lon": 77.2083259,
+  "tags": {
+    "name": "Mayfair Gardens",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2804122831,
+  "lat": 28.5400792,
+  "lon": 77.2152760,
+  "tags": {
+    "name": "Sadhna Enclave",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2804122832,
+  "lat": 28.5395472,
+  "lon": 77.2187735,
+  "tags": {
+    "alt_name": "Sheikh Sarai Village",
+    "name": "Savitri Nagar",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2805925636,
+  "lat": 28.5478449,
+  "lon": 77.2186481,
+  "tags": {
+    "name": "Siri",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 939278431,
+  "lat": 28.5564421,
+  "lon": 77.2038699,
+  "tags": {
+    "name": "Green Park",
+    "name:hi": "ग्रीन पार्क",
+    "place": "suburb",
+    "postal_code": "110016",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q5602943",
+    "wikimedia_commons": "Category:Green Park, Delhi",
+    "wikipedia": "en:Green Park, Delhi"
+  }
+},
+{
+  "type": "node",
+  "id": 2715609620,
+  "lat": 28.5571011,
+  "lon": 77.2130055,
+  "tags": {
+    "alt_name": "Journalists CGHS",
+    "name": "Gulmohar Park",
+    "place": "neighbourhood",
+    "postal_code": "110049",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2798637566,
+  "lat": 28.5607037,
+  "lon": 77.2036565,
+  "tags": {
+    "name": "Green Park Extension",
+    "place": "neighbourhood",
+    "postal_code": "110016",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 6263093911,
+  "lat": 28.5610254,
+  "lon": 77.2072802,
+  "tags": {
+    "name": "Yusuf Sarai Market",
+    "note": "This should be changed to an area with landuse=retail after surveying.",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2715609617,
+  "lat": 28.5621177,
+  "lon": 77.2124515,
+  "tags": {
+    "name": "Gautam Nagar",
+    "place": "neighbourhood",
+    "postal_code": "110049",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 6893456498,
+  "lat": 28.5583071,
+  "lon": 77.2104353,
+  "tags": {
+    "name": "Gulmohar Enclave",
+    "place": "neighbourhood",
+    "postal_code": "110049",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2713697722,
+  "lat": 28.5572924,
+  "lon": 77.2191223,
+  "tags": {
+    "name": "Anand Lok",
+    "place": "neighbourhood",
+    "postal_code": "110049",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2729085216,
+  "lat": 28.5603016,
+  "lon": 77.2195190,
+  "tags": {
+    "name": "Uday Park",
+    "place": "neighbourhood",
+    "postal_code": "110049",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2729120389,
+  "lat": 28.5592511,
+  "lon": 77.2161665,
+  "tags": {
+    "alt_name": "Bar CGHS",
+    "name": "Neeti Bagh",
+    "name:hi": "नीति बाग़",
+    "name:ur": "نیتی باغ",
+    "place": "neighbourhood",
+    "postal_code": "110049",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 3731267788,
+  "lat": 28.5587023,
+  "lon": 77.2186032,
+  "tags": {
+    "name": "Anand Lok",
+    "place": "neighbourhood",
+    "postal_code": "110049",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 423735599,
+  "lat": 28.5685715,
+  "lon": 77.1876831,
+  "tags": {
+    "name": "Bhikaji Cama Place",
+    "place": "neighbourhood",
+    "postal_code": "110066",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2794272221,
+  "lat": 28.5663751,
+  "lon": 77.1830056,
+  "tags": {
+    "name": "East Block",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 13565025475,
+  "lat": 28.5663927,
+  "lon": 77.1881790,
+  "tags": {
+    "name": "Madhavpuram Village",
+    "name:en": "Madhavpuram Village",
+    "name:hi": "माधवपुरम गाँव",
+    "place": "neighbourhood",
+    "postal_code": "110066",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 423735535,
+  "lat": 28.5650200,
+  "lon": 77.1925584,
+  "tags": {
+    "name": "Safdarjung Enclave",
+    "name:hi": "सफ़दरजंग एन्क्लेव",
+    "place": "suburb",
+    "postal_code": "110029",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 939107100,
+  "lat": 28.5717018,
+  "lon": 77.2045946,
+  "tags": {
+    "name": "Kidwai Nagar West",
+    "place": "neighbourhood",
+    "postal_code": "110023",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 939107102,
+  "lat": 28.5716096,
+  "lon": 77.2131433,
+  "tags": {
+    "alt_name": "East Kidwai Nagar",
+    "name": "Kidwai Nagar East",
+    "place": "neighbourhood",
+    "postal_code": "110023",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2713746396,
+  "lat": 28.5668357,
+  "lon": 77.2200829,
+  "tags": {
+    "name": "South Extension II",
+    "place": "neighbourhood",
+    "short_name": "South Ex II"
+  }
+},
+{
+  "type": "node",
+  "id": 10815131004,
+  "lat": 28.5681089,
+  "lon": 77.2221923,
+  "tags": {
+    "name": "South Extension",
+    "name:hi": "साउथ एक्सटेंशन",
+    "place": "suburb",
+    "wikidata": "Q7567203",
+    "wikipedia": "en:South Extension"
+  }
+},
+{
+  "type": "node",
+  "id": 2422718025,
+  "lat": 28.5705664,
+  "lon": 77.2203844,
+  "tags": {
+    "name": "South Extension I",
+    "place": "neighbourhood",
+    "short_name": "South Ex I"
+  }
+},
+{
+  "type": "way",
+  "id": 1388932886,
+  "center": {
+    "lat": 28.5375507,
+    "lon": 77.2017481
+  },
+  "tags": {
+    "name": "Sarvodaya Enclave",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "way",
+  "id": 1413068814,
+  "center": {
+    "lat": 28.5411718,
+    "lon": 77.2048900
+  },
+  "tags": {
+    "name": "Vijay Mandal Enclave Block 5",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "way",
+  "id": 1393269776,
+  "center": {
+    "lat": 28.5653336,
+    "lon": 77.1869544
+  },
+  "tags": {
+    "name": "Mohammadpur",
+    "place": "neighbourhood"
+  }
+}
+
+  ]
+}

@@ -1,0 +1,248 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-19T17:00:20Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 6161987875,
+  "lat": 28.6339663,
+  "lon": 77.2237426,
+  "tags": {
+    "name": "Shankar Market",
+    "name:hi": "शंकर मार्केट",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 13447649959,
+  "lat": 28.6335293,
+  "lon": 77.2236268,
+  "tags": {
+    "name": "Kashmiri Market",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 938409470,
+  "lat": 28.6401538,
+  "lon": 77.2291144,
+  "tags": {
+    "name": "Hazrat Khwaja Mir Dard Colony",
+    "name:hi": "हज़रत ख्वाजा मीर दर्द कॉलोनी",
+    "place": "neighbourhood",
+    "postal_code": "110002",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 3268595171,
+  "lat": 28.6475688,
+  "lon": 77.2274607,
+  "tags": {
+    "addr:postcode": "110006",
+    "name": "Sita Ram Bazaar",
+    "name:hi": "सीता राम बाज़ार",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 3268587269,
+  "lat": 28.6531586,
+  "lon": 77.2254416,
+  "tags": {
+    "addr:postcode": "110006",
+    "name": "Ballimaran",
+    "name:hi": "बाल्लीमरन",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 616563690,
+  "lat": 28.6581722,
+  "lon": 77.2195124,
+  "tags": {
+    "name": "Naya Bazaar",
+    "name:hi": "नया बाजार",
+    "name:ur": "نیا بازار",
+    "place": "neighbourhood",
+    "postal_code": "110006",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 4083488821,
+  "lat": 28.6590546,
+  "lon": 77.2275892,
+  "tags": {
+    "addr:postcode": "110006",
+    "alt_name:ur": "پرانی دلی",
+    "name": "Old Delhi",
+    "name:ar": "دلهي القديمة",
+    "name:fa": "دهلی قدیم",
+    "name:hi": "पुरानी दिल्ली",
+    "name:pnb": "پرانی دلی",
+    "name:ps": "زوړ ډيلي",
+    "name:uk": "Старе Делі",
+    "name:ur": "پرانی دہلی",
+    "old_name": "Shahjahanabad",
+    "old_name:ur": "شاہجہاں آباد",
+    "place": "suburb",
+    "wikipedia:ur": "پرانی دہلی"
+  }
+},
+{
+  "type": "node",
+  "id": 12994356559,
+  "lat": 28.6661500,
+  "lon": 77.2181150,
+  "tags": {
+    "name": "Tis Hazari",
+    "name:hi": "तीस हज़ारी",
+    "place": "neighbourhood",
+    "postal_code": "110054",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q12432254",
+    "wikipedia": "en:Tis Hazari"
+  }
+},
+{
+  "type": "node",
+  "id": 943749235,
+  "lat": 28.6642030,
+  "lon": 77.2237393,
+  "tags": {
+    "name": "Mori Gate",
+    "name:hi": "मोरी गेट",
+    "name:ur": "موری گیٹ",
+    "place": "neighbourhood",
+    "postal_code": "110054",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 943749142,
+  "lat": 28.6475910,
+  "lon": 77.2352178,
+  "tags": {
+    "addr:postcode": "110006",
+    "name": "Matia Mahal",
+    "place": "locality"
+  }
+},
+{
+  "type": "node",
+  "id": 2970179080,
+  "lat": 28.6538979,
+  "lon": 77.2318096,
+  "tags": {
+    "addr:postcode": "110006",
+    "name": "Dharampura",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 3268595169,
+  "lat": 28.6499269,
+  "lon": 77.2297876,
+  "tags": {
+    "addr:postcode": "110006",
+    "name": "Chawri Bazaar",
+    "name:hi": "चावड़ी बाज़ार",
+    "place": "neighbourhood",
+    "wikidata": "Q5088579",
+    "wikimedia_commons": "Category:Chawri Bazar",
+    "wikipedia": "en:Chawri Bazar"
+  }
+},
+{
+  "type": "node",
+  "id": 6415809143,
+  "lat": 28.6521435,
+  "lon": 77.2322489,
+  "tags": {
+    "addr:postcode": "110006",
+    "name": "Vakilpura",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 3268595170,
+  "lat": 28.6510694,
+  "lon": 77.2357433,
+  "tags": {
+    "addr:postcode": "110006",
+    "name": "Meena Bazaar",
+    "name:hi": "मीना बाजार",
+    "name:ur": "مینا بازار",
+    "place": "neighbourhood",
+    "wikidata": "Q113956346",
+    "wikimedia_commons": "Category:Meena Bazar, Old Delhi"
+  }
+},
+{
+  "type": "node",
+  "id": 2720403251,
+  "lat": 28.6460900,
+  "lon": 77.2430480,
+  "tags": {
+    "alt_name:ur": "دریاگنج",
+    "name": "Daryaganj",
+    "name:en": "دریا گنج",
+    "name:hi": "दरियागंज",
+    "place": "locality"
+  }
+},
+{
+  "type": "node",
+  "id": 3268564739,
+  "lat": 28.6559834,
+  "lon": 77.2321937,
+  "tags": {
+    "addr:postcode": "110006",
+    "name": "Chandni Chowk",
+    "name:hi": "चांदनी चौक",
+    "name:ur": "چاندنی چوک",
+    "place": "neighbourhood",
+    "tourism": "attraction",
+    "wikidata": "Q3236763",
+    "wikipedia": "en:Chandni Chowk"
+  }
+},
+{
+  "type": "node",
+  "id": 943748969,
+  "lat": 28.6655672,
+  "lon": 77.2288190,
+  "tags": {
+    "name": "Kashmere Gate",
+    "name:hi": "कश्मीरी गेट",
+    "name:ks": "کشمیری دروازہ",
+    "name:pa": "ਕਸ਼ਮੀਰੀ ਗੇਟ",
+    "name:pnb": "کشمیری گیٹ",
+    "name:uk": "Кашмірська брама",
+    "name:ur": "کشمیری دروازہ",
+    "place": "neighbourhood",
+    "wikidata": "Q1196073",
+    "wikimedia_commons": "Category:Kashmere Gate, Delhi",
+    "wikipedia": "en:Kashmiri Gate, Delhi",
+    "wikipedia:pa": "ਕਸ਼ਮੀਰੀ ਗੇਟ",
+    "wikipedia:ur": "کشمیری دروازہ"
+  }
+}
+
+  ]
+}

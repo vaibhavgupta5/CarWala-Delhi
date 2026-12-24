@@ -1,0 +1,775 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-19T12:36:21Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 938409545,
+  "lat": 28.6424786,
+  "lon": 77.2231116,
+  "tags": {
+    "name": "New Delhi Airport Express Terminal",
+    "name:fa": "ترمینال اکسپرس فرودگاه دهلی نو",
+    "name:hi": "नई दिल्ली एयरपोर्ट एक्सप्रेस टर्मिनल",
+    "name:ru": "Нью-Дели",
+    "network": "Delhi Metro",
+    "network:wikidata": "Q271195",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "operator:wikidata": "Q1029339",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "NDI",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q3634456",
+    "wikipedia": "en:New Delhi metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 6131069513,
+  "lat": 28.6419258,
+  "lon": 77.2217499,
+  "tags": {
+    "alt_name:ar": "نيودلهي",
+    "alt_name:ks": "نٔو دِل",
+    "alt_name:ur": "نئی دلی;نئی دِلّی",
+    "internet_access": "wlan",
+    "long_name": "نئی دہلی ریلوے اسٹیشن",
+    "long_name:ur": "نئی دہلی ریلوے اسٹیشن",
+    "name": "New Delhi",
+    "name:ar": "دلهي الجديدة",
+    "name:az-Arab": "یئنی دهلی",
+    "name:azb": "یئنی دهلی",
+    "name:de": "Neu-Delhi",
+    "name:el": "Νέο Δελχί",
+    "name:es": "Nueva Delhi",
+    "name:fa": "دهلی نو",
+    "name:grc": "Νεοδελίς",
+    "name:hi": "नई दिल्ली",
+    "name:hy": "Նյու Դելի",
+    "name:hyw": "Նիւ Տելհի",
+    "name:ks": "نٔو دلھی",
+    "name:ml": "ന്യൂ ഡെൽഹി",
+    "name:pa": "ਨਵੀਂ ਦਿੱਲੀ",
+    "name:ug": "يېڭى دېھلى",
+    "name:ur": "نئی دہلی",
+    "name:zh": "新德里",
+    "name:zh-Hans": "新德里",
+    "network": "IR",
+    "operator": "NR",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "NDLS",
+    "train": "yes",
+    "wheelchair": "yes",
+    "wikimedia_commons": "File:New Delhi railway station from Ajmeri Gate side.jpg",
+    "wikipedia": "en:New Delhi railway station",
+    "wikipedia:ur": "نئی دہلی ریلوے اسٹیشن"
+  }
+},
+{
+  "type": "node",
+  "id": 6194483462,
+  "lat": 28.6408308,
+  "lon": 77.2391841,
+  "tags": {
+    "name": "Gate No. 3",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9943458613,
+  "lat": 28.6397214,
+  "lon": 77.2400611,
+  "tags": {
+    "name": "Gate No. 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9943458614,
+  "lat": 28.6377339,
+  "lon": 77.2407177,
+  "tags": {
+    "name": "Gate No. 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 7266462424,
+  "lat": 28.6383777,
+  "lon": 77.2414351,
+  "tags": {
+    "name": "Gate No. 5",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "5",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 7282286733,
+  "lat": 28.6392174,
+  "lon": 77.2407795,
+  "tags": {
+    "line": "Violet Line",
+    "name": "Delhi Gate",
+    "name:hi": "दिल्ली गेट",
+    "name:ru": "Делийские ворота",
+    "name:ur": "دہلی دروازہ",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "DLIG",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q19580569",
+    "wikipedia": "en:Delhi Gate metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 9943458609,
+  "lat": 28.6389453,
+  "lon": 77.2414492,
+  "tags": {
+    "name": "Gate No. 4",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "4",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 410057646,
+  "lat": 28.6429830,
+  "lon": 77.2221067,
+  "tags": {
+    "access": "yes",
+    "colour": "yellow",
+    "entrance": "exit",
+    "level": "0",
+    "name": "New Delhi Metro Station Gate No. 1",
+    "network": "Delhi Metro",
+    "network:wikidata": "Q271195",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "operator:wikidata": "Q1029339",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 554257841,
+  "lat": 28.6434826,
+  "lon": 77.2227421,
+  "tags": {
+    "alt_name:ar": "نيودلهي",
+    "alt_name:ks": "نٔو دِل",
+    "alt_name:ur": "نئی دلی",
+    "name": "New Delhi",
+    "name:ar": "دلهي الجديدة",
+    "name:az-Arab": "یئنی دهلی",
+    "name:azb": "یئنی دهلی",
+    "name:de": "Neu-Delhi",
+    "name:el": "Νέο Δελχί",
+    "name:es": "Nueva Delhi",
+    "name:fa": "دهلی نو",
+    "name:grc": "Νεοδελίς",
+    "name:hi": "नई दिल्ली",
+    "name:hy": "Նյու Դելի",
+    "name:hyw": "Նիւ Տելհի",
+    "name:ks": "نٔو دلھی",
+    "name:ml": "ന്യൂ ഡെൽഹി",
+    "name:pa": "ਨਵੀਂ ਦਿੱਲੀ",
+    "name:ru": "Нью-Дели",
+    "name:ug": "يېڭى دېھلى",
+    "name:ur": "نئی دہلی",
+    "name:zh": "新德里",
+    "name:zh-Hans": "新德里",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "NDLS",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q3634456",
+    "wikipedia": "en:New Delhi metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 938409510,
+  "lat": 28.6425540,
+  "lon": 77.2239608,
+  "tags": {
+    "colour": "orange",
+    "name": "New Delhi Metro Station Airport Line",
+    "network": "Delhi Metro",
+    "network:wikidata": "Q271195",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "operator:wikidata": "Q1029339",
+    "railway": "subway_entrance",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 3560199031,
+  "lat": 28.6446782,
+  "lon": 77.2234077,
+  "tags": {
+    "colour": "yellow",
+    "name": "New Delhi Metro Station Gate 3",
+    "network": "Delhi Metro",
+    "network:wikidata": "Q271195",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "operator:wikidata": "Q1029339",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 3572572200,
+  "lat": 28.6436415,
+  "lon": 77.2217373,
+  "tags": {
+    "colour": "yellow",
+    "level": "0",
+    "name": "New Delhi Metro Station Gate No 2",
+    "network": "Delhi Metro",
+    "network:wikidata": "Q271195",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "operator:wikidata": "Q1029339",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes",
+    "wheelchair": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 3572572201,
+  "lat": 28.6435850,
+  "lon": 77.2236228,
+  "tags": {
+    "colour": "yellow",
+    "name": "New Delhi Metro Station Gate 4",
+    "network": "Delhi Metro",
+    "network:wikidata": "Q271195",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "operator:wikidata": "Q1029339",
+    "railway": "subway_entrance",
+    "ref": "4",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 3572572202,
+  "lat": 28.6427375,
+  "lon": 77.2232711,
+  "tags": {
+    "colour": "orange",
+    "name": "New Delhi Metro Station Airport Line",
+    "network": "Delhi Metro",
+    "network:wikidata": "Q271195",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "operator:wikidata": "Q1029339",
+    "railway": "subway_entrance",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5721282022,
+  "lat": 28.6482839,
+  "lon": 77.2258492,
+  "tags": {
+    "addr:postcode": "110006",
+    "level": "0",
+    "name": "Chawri Bazaar Gate No 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11123345916,
+  "lat": 28.6432957,
+  "lon": 77.2232493,
+  "tags": {
+    "colour": "yellow",
+    "name": "New Delhi Metro Station",
+    "network": "Delhi Metro",
+    "network:wikidata": "Q271195",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "operator:wikidata": "Q1029339",
+    "railway": "subway_entrance",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 2592537222,
+  "lat": 28.6493157,
+  "lon": 77.2267525,
+  "tags": {
+    "addr:postcode": "110006",
+    "colour": "yellow",
+    "level": "0",
+    "name": "Chawri Bazaar Gate Number 3",
+    "name:en": "Chawri Bazaar Gate Number 3",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "subway": "yes",
+    "wheelchair": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 7018886725,
+  "lat": 28.6492649,
+  "lon": 77.2265153,
+  "tags": {
+    "addr:postcode": "110006",
+    "name": "Chawri Bazaar",
+    "name:fa": "چاوری بازار",
+    "name:hi": "चावड़ी बाज़ार",
+    "name:ru": "Чаури-Базар",
+    "name:ur": "چاؤڑی بازار",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "CWBR",
+    "station": "subway",
+    "subway": "yes",
+    "wheelchair": "no",
+    "wikidata": "Q5088577",
+    "wikipedia": "en:Chawri Bazar metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 12588445751,
+  "lat": 28.6494924,
+  "lon": 77.2264239,
+  "tags": {
+    "access": "no",
+    "addr:postcode": "110006",
+    "barrier": "gate",
+    "description": "This gate has been sealed. Please use gate number 1.",
+    "entrance": "staircase",
+    "level": "0",
+    "locked": "yes",
+    "name": "Chawri Bazaar Metro Gate Number 2",
+    "name:en": "Chawri Bazaar Metro Gate Number 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes",
+    "vehicle": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 12588445755,
+  "lat": 28.6492344,
+  "lon": 77.2262903,
+  "tags": {
+    "access": "yes",
+    "addr:postcode": "110006",
+    "entrance": "exit",
+    "level": "0",
+    "name": "Chawri Bazaar Metro Gate Number 2",
+    "name:en": "Chawri Bazaar Metro Gate Number 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes",
+    "wheelchair": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 6166529732,
+  "lat": 28.6494912,
+  "lon": 77.2375634,
+  "tags": {
+    "addr:postcode": "110006",
+    "name": "Jama Masjid Metro Gate No. 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9943458603,
+  "lat": 28.6507040,
+  "lon": 77.2380872,
+  "tags": {
+    "name": "Jama Masjid Metro Gate No. 4",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "4",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9943458604,
+  "lat": 28.6506159,
+  "lon": 77.2371064,
+  "tags": {
+    "addr:postcode": "110006",
+    "name": "Jama Masjid Metro Gate No. 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9943458608,
+  "lat": 28.6514830,
+  "lon": 77.2381760,
+  "tags": {
+    "name": "Jama Masjid Metro Gate No. 3",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 728128617,
+  "lat": 28.6580280,
+  "lon": 77.2302318,
+  "tags": {
+    "addr:postcode": "110006",
+    "colour": "yellow",
+    "level": "0",
+    "name": "Chandni Chowk Metro Gate No. 1",
+    "name:ur": "چاندنی چوک میٹرو گیٹ 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 913095905,
+  "lat": 28.6609320,
+  "lon": 77.2276494,
+  "tags": {
+    "alt_name": "Old Delhi Railway Station",
+    "alt_name:ur": "پرانی دہلی ریلوے اسٹیشن;دلی جنکشن;دِلّی جنکشن;پرانی دلی",
+    "internet_access": "wlan",
+    "long_name": "دہلی جنکشن ریلوے اسٹیشن",
+    "long_name:ur": "دہلی جنکشن ریلوے اسٹیشن",
+    "name": "Delhi Junction",
+    "name:hi": "दिल्ली जंक्शन",
+    "name:ur": "دہلی جنکشن",
+    "network": "IR",
+    "operator": "NR",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "DLI",
+    "wikidata": "Q3633132"
+  }
+},
+{
+  "type": "node",
+  "id": 4594376833,
+  "lat": 28.6605039,
+  "lon": 77.2297797,
+  "tags": {
+    "name": "Chandni Chowk Metro Gate No. 3",
+    "name:ur": "چاندنی چوک میٹرو",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "subway": "yes",
+    "wheelchair": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 7018886724,
+  "lat": 28.6584227,
+  "lon": 77.2303375,
+  "tags": {
+    "addr:postcode": "110006",
+    "name": "Chandni Chowk",
+    "name:fa": "چاندنی چوک",
+    "name:hi": "चाँदनी चौक",
+    "name:ru": "Чандни Чоук",
+    "name:ur": "چاندنی چوک",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "operator:ur": "دہلی میٹرو",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "CHK",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q5071227",
+    "wikipedia": "en:Chandni Chowk metro station (Delhi)"
+  }
+},
+{
+  "type": "node",
+  "id": 9956086291,
+  "lat": 28.6599591,
+  "lon": 77.2303187,
+  "tags": {
+    "name": "Chandni Chowk Metro Gate No. 2",
+    "name:en": "Chandni Chowk Metro Gate No. 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10969310413,
+  "lat": 28.6570533,
+  "lon": 77.2301955,
+  "tags": {
+    "addr:postcode": "110006",
+    "name": "Chandni Chowk Gate 5",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "5",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 7242638952,
+  "lat": 28.6586999,
+  "lon": 77.2371695,
+  "tags": {
+    "addr:postcode": "110006",
+    "name": "Lal Quila Metro Station",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "wheelchair": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 7282286730,
+  "lat": 28.6574830,
+  "lon": 77.2366607,
+  "tags": {
+    "addr:postcode": "110006",
+    "name": "Lal Quila",
+    "name:hi": "लाल किला",
+    "name:ru": "Красный Форт",
+    "name:ur": "لال قلعہ",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "LLQA",
+    "station": "subway",
+    "subway": "yes",
+    "toilets:wheelchair": "no",
+    "wheelchair": "yes",
+    "wikidata": "Q19581000",
+    "wikipedia": "en:Lal Qila metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 9078868493,
+  "lat": 28.6567980,
+  "lon": 77.2370315,
+  "tags": {
+    "addr:postcode": "110006",
+    "name": "Lal Quila Gate Number 4",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "4",
+    "wheelchair": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 9100588455,
+  "lat": 28.6584922,
+  "lon": 77.2365752,
+  "tags": {
+    "addr:postcode": "110006",
+    "name": "Lal Quila Metro Gate Number 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "wheelchair": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 9100600429,
+  "lat": 28.6563772,
+  "lon": 77.2364519,
+  "tags": {
+    "addr:postcode": "110006",
+    "name": "Lal Quila Metro Gate Number 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "wheelchair": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 12753522220,
+  "lat": 28.6573937,
+  "lon": 77.2365208,
+  "tags": {
+    "access": "yes",
+    "addr:postcode": "110006",
+    "capacity:persons": "10",
+    "fee": "no",
+    "handrail": "yes",
+    "highway": "elevator",
+    "indoor": "no",
+    "level": "0;1",
+    "name": "Lal Quila Metro Lift Number 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "surveillance": "outdoor",
+    "wheelchair": "designated"
+  }
+},
+{
+  "type": "node",
+  "id": 12753522238,
+  "lat": 28.6583812,
+  "lon": 77.2372216,
+  "tags": {
+    "access": "yes",
+    "addr:postcode": "110006",
+    "capacity:persons": "10",
+    "fee": "no",
+    "handrail": "yes",
+    "highway": "elevator",
+    "indoor": "no",
+    "level": "0;1",
+    "name": "Lal Quila Metro Lift Number 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "surveillance": "outdoor",
+    "wheelchair": "designated"
+  }
+}
+
+  ]
+}

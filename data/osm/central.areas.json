@@ -1,0 +1,207 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-19T17:07:35Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 2729066792,
+  "lat": 28.6141508,
+  "lon": 77.2040452,
+  "tags": {
+    "name": "Raisina Hill",
+    "name:ar": "تلة رايسينا",
+    "name:fa": "تپه رایسینا",
+    "name:hi": "रायसीना की पहाड़ी",
+    "place": "suburb",
+    "postal_code": "110001",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q3630462",
+    "wikimedia_commons": "Category:Raisina Hill",
+    "wikipedia": "en:Raisina Hill"
+  }
+},
+{
+  "type": "node",
+  "id": 6666318646,
+  "lat": 28.6134493,
+  "lon": 77.2185276,
+  "tags": {
+    "name": "Central Vista",
+    "official_name": "Kartavya Bhavan Complex",
+    "place": "suburb"
+  }
+},
+{
+  "type": "node",
+  "id": 7837031930,
+  "lat": 28.6196604,
+  "lon": 77.2037943,
+  "tags": {
+    "name": "Rakab Ganj",
+    "name:hi": "रकाब गंज",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 13447426287,
+  "lat": 28.6269047,
+  "lon": 77.2066571,
+  "tags": {
+    "name": "Ashok Place",
+    "name:hi": "अशोक प्लेस",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 410058536,
+  "lat": 28.6414989,
+  "lon": 77.2140607,
+  "tags": {
+    "name": "Paharganj",
+    "name:ar": "بهار غنج",
+    "name:hi": "पहाड़गंज",
+    "name:ur": "پہاڑ گنج",
+    "place": "suburb",
+    "postal_code": "110055",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 12896403099,
+  "lat": 28.6369622,
+  "lon": 77.2088179,
+  "tags": {
+    "name": "Palika Niketan",
+    "name:hi": "पालिका निकेतन",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 561299050,
+  "lat": 28.6317695,
+  "lon": 77.2193804,
+  "tags": {
+    "name": "Connaught Place",
+    "name:ar": "ميدان كونوت",
+    "name:en": "Connaught Place",
+    "name:hi": "कनॉट प्लेस",
+    "name:ur": "کناٹ پلیس",
+    "official_name": "Rajiv Chowk",
+    "place": "suburb",
+    "postal_code": "110001",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q2341950",
+    "wikimedia_commons": "Category:Connaught Place, New Delhi",
+    "wikipedia": "en:Connaught Place, New Delhi"
+  }
+},
+{
+  "type": "node",
+  "id": 6161987875,
+  "lat": 28.6339663,
+  "lon": 77.2237426,
+  "tags": {
+    "name": "Shankar Market",
+    "name:hi": "शंकर मार्केट",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 13447649959,
+  "lat": 28.6335293,
+  "lon": 77.2236268,
+  "tags": {
+    "name": "Kashmiri Market",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 938622749,
+  "lat": 28.6016454,
+  "lon": 77.2421181,
+  "tags": {
+    "name": "Sunder Nagar",
+    "name:hi": "सुंदर नगर",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 3746071223,
+  "lat": 28.6067737,
+  "lon": 77.2294161,
+  "tags": {
+    "name": "Pandara Park",
+    "name:fa": "پاندارا پارک",
+    "name:hi": "पंडारा पार्क",
+    "place": "neighbourhood",
+    "postal_code": "110003",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 6351658123,
+  "lat": 28.6053043,
+  "lon": 77.2344193,
+  "tags": {
+    "name": "Cornwallis Colony",
+    "name:hi": "कार्नवालिस कॉलोनी",
+    "place": "neighbourhood",
+    "postal_code": "110003",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 938409470,
+  "lat": 28.6401538,
+  "lon": 77.2291144,
+  "tags": {
+    "name": "Hazrat Khwaja Mir Dard Colony",
+    "name:hi": "हज़रत ख्वाजा मीर दर्द कॉलोनी",
+    "place": "neighbourhood",
+    "postal_code": "110002",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "way",
+  "id": 80957028,
+  "center": {
+    "lat": 28.6148406,
+    "lon": 77.1969401
+  },
+  "tags": {
+    "name": "Presidential Estate",
+    "name:hi": "राष्ट्रपति संपत्ति",
+    "place": "locality",
+    "wikipedia": "en:Rashtrapati Bhavan"
+  }
+},
+{
+  "type": "way",
+  "id": 1393241553,
+  "center": {
+    "lat": 28.6316825,
+    "lon": 77.2094394
+  },
+  "tags": {
+    "name": "Sector 4",
+    "place": "neighbourhood"
+  }
+}
+
+  ]
+}

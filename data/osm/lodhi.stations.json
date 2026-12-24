@@ -1,0 +1,485 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-19T12:38:20Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 1665799172,
+  "lat": 28.5796637,
+  "lon": 77.2134862,
+  "tags": {
+    "amenity": "bus_station",
+    "bus": "yes",
+    "name": "Safdarjung Terminal",
+    "name:ur": "صفدر جنگ ٹرمینل",
+    "public_transport": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 5498959373,
+  "lat": 28.5856537,
+  "lon": 77.2128138,
+  "tags": {
+    "name": "Jor Bagh Metro Gate No. 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5715382919,
+  "lat": 28.5862085,
+  "lon": 77.2122484,
+  "tags": {
+    "name": "Jor Bagh Metro Gate No. 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5715392711,
+  "lat": 28.5851527,
+  "lon": 77.2121761,
+  "tags": {
+    "name": "Jor Bagh Metro Gate No. 3",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5715392713,
+  "lat": 28.5866609,
+  "lon": 77.2123138,
+  "tags": {
+    "elevator": "yes",
+    "name": "Jor Bagh (Elevator)",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5715392990,
+  "lat": 28.5854627,
+  "lon": 77.2127228,
+  "tags": {
+    "elevator": "yes",
+    "elevator:ref": "3",
+    "name": "Jor Bagh (Elevator)",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 7018886729,
+  "lat": 28.5865094,
+  "lon": 77.2125273,
+  "tags": {
+    "name": "Jor Bagh",
+    "name:fa": "جور باغ",
+    "name:hi": "जोर बाग",
+    "name:kn": "ಜೋರ್ ಭಾಗ್",
+    "name:ru": "Джор Бах",
+    "name:ur": "جور باغ",
+    "network": "Delhi Metro",
+    "network:wikidata": "Q271195",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "operator:wikidata": "Q1029339",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "JB",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q6276226",
+    "wikipedia": "en:Jor Bagh metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 1988513582,
+  "lat": 28.5797537,
+  "lon": 77.2168728,
+  "tags": {
+    "internet_access": "no",
+    "name": "Lodhi Colony",
+    "name:hi": "लोधी कॉलोनी",
+    "name:ur": "لودھی کالنی",
+    "network": "IR",
+    "operator": "NR",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "LDCY",
+    "train": "yes",
+    "wikidata": "Q12451780"
+  }
+},
+{
+  "type": "node",
+  "id": 910356522,
+  "lat": 28.5789548,
+  "lon": 77.2276886,
+  "tags": {
+    "internet_access": "no",
+    "name": "Sewa Nagar",
+    "name:hi": "सेवा नगर",
+    "name:ur": "سیوا نگر",
+    "network": "IR",
+    "operator": "NR",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "SWNR",
+    "train": "yes",
+    "wikidata": "Q12458603"
+  }
+},
+{
+  "type": "node",
+  "id": 9584236505,
+  "lat": 28.5830386,
+  "lon": 77.2393151,
+  "tags": {
+    "name": "Jangpura",
+    "name:fa": "جنگ پورہ",
+    "name:hi": "जंगपुरा",
+    "name:ru": "Джангпура",
+    "name:ur": "جنگ پورہ",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "opening_hours": "Mo-Su 06:00-23:15",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "JGPA",
+    "station": "subway",
+    "subway": "yes",
+    "wheelchair": "yes",
+    "wikidata": "Q6154100",
+    "wikipedia": "en:Jangpura metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 10721866293,
+  "lat": 28.5831816,
+  "lon": 77.2395341,
+  "tags": {
+    "name": "Gate 2",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6563096443,
+  "lat": 28.5886102,
+  "lon": 77.2330167,
+  "tags": {
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "4",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 6563096681,
+  "lat": 28.5890035,
+  "lon": 77.2338031,
+  "tags": {
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9584236506,
+  "lat": 28.5882347,
+  "lon": 77.2337833,
+  "tags": {
+    "name": "Jawaharlal Nehru Stadium",
+    "name:fa": "ورزشگاه جواهر لعل نهرو",
+    "name:hi": "जवाहर लाल नेहरू स्टेडियम",
+    "name:ru": "Стадион имени Джавахарлала Неру",
+    "network": "Delhi Metro",
+    "network:wikidata": "Q271195",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "operator:wikidata": "Q1029339",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "JLNS",
+    "station": "subway",
+    "subway": "yes",
+    "wikidata": "Q6165993",
+    "wikipedia": "en:Jawaharlal Nehru Stadium metro station"
+  }
+},
+{
+  "type": "node",
+  "id": 6128609981,
+  "lat": 28.5843922,
+  "lon": 77.2392860,
+  "tags": {
+    "name": "Gate 1",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10583235918,
+  "lat": 28.5843334,
+  "lon": 77.2382900,
+  "tags": {
+    "name": "Gate 3",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 1988513581,
+  "lat": 28.5792815,
+  "lon": 77.2440352,
+  "tags": {
+    "internet_access": "no",
+    "name": "Lajpat Nagar",
+    "name:ar": "لاجبت نغر",
+    "name:fa": "لاجپت نگر",
+    "name:hi": "लाजपत नगर",
+    "name:ur": "لاجپت نگر",
+    "network": "IR",
+    "operator": "NR",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "LPNR",
+    "train": "yes",
+    "wikidata": "Q12451209"
+  }
+},
+{
+  "type": "node",
+  "id": 1988585233,
+  "lat": 28.5889646,
+  "lon": 77.2535202,
+  "tags": {
+    "alt_name:hi": "हजरत निजामुद्दीन जंक्शन",
+    "internet_access": "wlan",
+    "name": "Hazrat Nizamuddin Junction",
+    "name:hi": "हज़रत निज़ामुद्दीन जंक्शन",
+    "name:ml": "ഹസ്രത്ത് നിസാമുദ്ദീൻ ജംഗ്ഷൻ",
+    "name:ur": "حضرت نظام الدین جنکشن",
+    "network": "IR",
+    "operator": "NR",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "NZM",
+    "train": "yes",
+    "wheelchair": "yes",
+    "wikidata": "Q2723139",
+    "wikipedia": "en:Hazrat Nizamuddin railway station"
+  }
+},
+{
+  "type": "node",
+  "id": 6563097900,
+  "lat": 28.5905765,
+  "lon": 77.2335728,
+  "tags": {
+    "barrier": "gate",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "opening_hours": "Mo-Su 07:00-21:00",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9967796789,
+  "lat": 28.5906056,
+  "lon": 77.2330195,
+  "tags": {
+    "name": "Jawaharlal Nehru Stadium",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "opening_hours": "Mo-Su 07:00-21:00",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "5",
+    "subway": "yes",
+    "wheelchair": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 11304936420,
+  "lat": 28.5903794,
+  "lon": 77.2335420,
+  "tags": {
+    "highway": "elevator",
+    "level": "0;-1",
+    "opening_hours": "Mo-Su 07:00-21:00",
+    "railway": "subway_entrance"
+  }
+},
+{
+  "type": "node",
+  "id": 3746071221,
+  "lat": 28.6020376,
+  "lon": 77.2291791,
+  "tags": {
+    "colour": "blue",
+    "name": "Khan Market",
+    "name:ur": "خان بازار",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "3",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 3746071222,
+  "lat": 28.6023792,
+  "lon": 77.2293582,
+  "tags": {
+    "colour": "blue",
+    "name": "Khan Market",
+    "name:hi": "खान मार्किट",
+    "name:ur": "خان بازار",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "2",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 7282286731,
+  "lat": 28.6022446,
+  "lon": 77.2291281,
+  "tags": {
+    "name": "Khan Market",
+    "name:fa": "خان بازار",
+    "name:hi": "खान मार्किट",
+    "name:ru": "Рынок Хан",
+    "name:ur": "خان بازار",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/22)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "public_transport": "station",
+    "railway": "station",
+    "ref": "KM",
+    "station": "subway",
+    "subway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 10597908285,
+  "lat": 28.6024203,
+  "lon": 77.2278222,
+  "tags": {
+    "colour": "blue",
+    "name": "Khan Market",
+    "name:en": "Khan Market",
+    "name:ur": "خان بازار",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "4",
+    "subway": "yes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4700705789,
+  "lat": 28.6086972,
+  "lon": 77.2302094,
+  "tags": {
+    "amenity": "bus_station",
+    "bus": "yes",
+    "check_date": "2026-03-14",
+    "name": "Bikaner Bus Depot",
+    "name:hi": "Bikaner Bus Depot",
+    "public_transport": "station"
+  }
+},
+{
+  "type": "node",
+  "id": 10221267678,
+  "lat": 28.6032031,
+  "lon": 77.2277244,
+  "tags": {
+    "name": "Khan Market",
+    "name:hi": "खान मार्किट",
+    "network": "Delhi Metro",
+    "note": "Contributors are requested to not edit the \"network\" and the \"operator\" tags. (2023/06/23)",
+    "operator": "Delhi Metro Rail Corporation Limited",
+    "railway": "subway_entrance",
+    "ref": "1",
+    "subway": "yes"
+  }
+}
+
+  ]
+}

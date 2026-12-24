@@ -1,0 +1,250 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-19T17:05:36Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 10823999061,
+  "lat": 28.5876212,
+  "lon": 77.2143495,
+  "tags": {
+    "name": "Jor Bagh",
+    "name:hi": "जोर बाग़",
+    "place": "neighbourhood",
+    "postal_code": "110003",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 2805237423,
+  "lat": 28.5785161,
+  "lon": 77.2195112,
+  "tags": {
+    "name": "Prem Nagar",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2805237424,
+  "lat": 28.5777561,
+  "lon": 77.2193941,
+  "tags": {
+    "name": "Tyagraj Nagar",
+    "name:hi": "त्यागराज नगर",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 2715163824,
+  "lat": 28.5774817,
+  "lon": 77.2256295,
+  "tags": {
+    "alt_name": "Sewa Nagar",
+    "name": "Kasturba Nagar",
+    "place": "neighbourhood",
+    "postal_code": "110003",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 939107101,
+  "lat": 28.5862030,
+  "lon": 77.2268576,
+  "tags": {
+    "name": "Lodhi Colony",
+    "name:hi": "लोदी कॉलोनी",
+    "name:ur": "لودھی کالونی",
+    "place": "suburb",
+    "wikidata": "Q13644977",
+    "wikimedia_commons": "Category:Lodhi Colony",
+    "wikipedia": "en:Lodhi Colony"
+  }
+},
+{
+  "type": "node",
+  "id": 10823999060,
+  "lat": 28.5840648,
+  "lon": 77.2213286,
+  "tags": {
+    "name": "Lodhi Art District",
+    "place": "neighbourhood",
+    "postal_code": "110003",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "tourism": "attraction",
+    "wikidata": "Q113426962",
+    "wikimedia_commons": "Category:Lodhi Art District",
+    "wikipedia": "en:Lodhi Art District"
+  }
+},
+{
+  "type": "node",
+  "id": 938635525,
+  "lat": 28.5883650,
+  "lon": 77.2449546,
+  "tags": {
+    "name": "Nizamuddin West",
+    "name:ar": "نظام الدين الغربية",
+    "name:hi": "निज़ामुद्दीन पश्चिम",
+    "name:ur": "نظام الدین غربی",
+    "place": "neighbourhood",
+    "wikidata": "Q17079862",
+    "wikipedia": "en:Nizamuddin West"
+  }
+},
+{
+  "type": "node",
+  "id": 938635580,
+  "lat": 28.5896671,
+  "lon": 77.2503854,
+  "tags": {
+    "name": "Nizamuddin East",
+    "name:hi": "निज़ामुद्दीन पूर्व",
+    "place": "neighbourhood",
+    "wikidata": "Q7042158",
+    "wikipedia": "en:Nizamuddin East"
+  }
+},
+{
+  "type": "node",
+  "id": 2723877684,
+  "lat": 28.5878849,
+  "lon": 77.2519283,
+  "tags": {
+    "name": "Jaipur Estate",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 561306743,
+  "lat": 28.5929662,
+  "lon": 77.2109030,
+  "tags": {
+    "alt_name:ur": "صفدرجنگ",
+    "name": "Safdarjung",
+    "name:hi": "सफ़दरजंग",
+    "name:ur": "صفدر جنگ",
+    "place": "neighbourhood",
+    "postal_code": "110003",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q7398433",
+    "wikimedia_commons": "Category:Safdarjung (Delhi)",
+    "wikipedia": "en:Safdarjung (Delhi)"
+  }
+},
+{
+  "type": "node",
+  "id": 10811694971,
+  "lat": 28.5952424,
+  "lon": 77.2262907,
+  "tags": {
+    "name": "Lodhi Estate",
+    "name:hi": "लोधी एस्टेट",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 938641801,
+  "lat": 28.5990034,
+  "lon": 77.2238326,
+  "tags": {
+    "name": "Rabindra Nagar",
+    "name:hi": "रवीन्द्र नगर",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 938641774,
+  "lat": 28.5959698,
+  "lon": 77.2311628,
+  "tags": {
+    "name": "Golf Links",
+    "name:hi": "गोल्फ़ लिंक्स",
+    "place": "neighbourhood",
+    "postal_code": "110003",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month",
+    "wikidata": "Q5580594",
+    "wikipedia": "en:Golf Links, New Delhi"
+  }
+},
+{
+  "type": "node",
+  "id": 2729140410,
+  "lat": 28.5909417,
+  "lon": 77.2423341,
+  "tags": {
+    "name": "Nizamuddin",
+    "name:en": "Nizamuddin",
+    "name:hi": "निज़ामुद्दीन",
+    "name:ur": "نظام الدین",
+    "place": "suburb",
+    "postal_code": "110013",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 938622749,
+  "lat": 28.6016454,
+  "lon": 77.2421181,
+  "tags": {
+    "name": "Sunder Nagar",
+    "name:hi": "सुंदर नगर",
+    "place": "neighbourhood"
+  }
+},
+{
+  "type": "node",
+  "id": 3746071223,
+  "lat": 28.6067737,
+  "lon": 77.2294161,
+  "tags": {
+    "name": "Pandara Park",
+    "name:fa": "پاندارا پارک",
+    "name:hi": "पंडारा पार्क",
+    "place": "neighbourhood",
+    "postal_code": "110003",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "node",
+  "id": 6351658123,
+  "lat": 28.6053043,
+  "lon": 77.2344193,
+  "tags": {
+    "name": "Cornwallis Colony",
+    "name:hi": "कार्नवालिस कॉलोनी",
+    "place": "neighbourhood",
+    "postal_code": "110003",
+    "source": "https://www.data.gov.in/resource/all-india-pincode-directory-till-last-month"
+  }
+},
+{
+  "type": "relation",
+  "id": 18092543,
+  "center": {
+    "lat": 28.5685499,
+    "lon": 77.2411261
+  },
+  "tags": {
+    "boundary": "place",
+    "name": "Lajpat Nagar",
+    "place": "quarter",
+    "type": "boundary"
+  }
+}
+
+  ]
+}
