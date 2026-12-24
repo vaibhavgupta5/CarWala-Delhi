@@ -29,6 +29,8 @@ export interface Wheel {
   rough?: number;
   /** A second, accent-coloured disc behind the face (diamond-cut alloys: bright spokes over a dark wheel): how far behind (m), and its own windows. */
   back?: { drop: number; windows: [number, number, number?][][] };
+  /** Flat patches of another colour let into the dark disc behind the face (`back` is needed): corners of [angle, radius], per repeat. */
+  inlay?: { colour: number; shapes: [number, number][][] };
   /** The hub cap's colour (default: the accent on steel wheels, else the face). */
   capColour?: 'face' | 'accent';
   /** Hub cap radius (fraction), and lug nuts: how many, on what radius, showing or not. */
@@ -107,6 +109,38 @@ function parse(buf: ArrayBuffer): Baked {
       return { m: g.m, single: g.single, pos, nor, idx };
     }),
   };
+}
+
+/**
+ * The outline of a car on the road below it, as triangles facing down (x, y, z each), at height y or where the body's own lower edge is higher.
+ * Bodies are open underneath, and only faces turned away from the sun cast shadows: without a belly
+ * the sun would shine in through the roof and out on to the road, in bright patches.
+ * `points`: x, y, z of the body's left half (those above `top` are left out: mirrors, roof).
+ */
+export function belly(points: ArrayLike<number>[], y: number, top = 0.9): number[] {
+  const l: [number, number][] = [];
+  for (const p of points) for (let i = 0; i < p.length; i += 3) if (p[i + 1] < top) l.push([p[i], p[i + 2]], [-p[i], p[i + 2]]);
+  l.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const run = (q: [number, number][]) => {
+    const h: [number, number][] = [];
+    for (const p of q) {
+      while (h.length > 1) {
+        const [a, b] = [h[h.length - 2], h[h.length - 1]];
+        if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 1e-4) break;
+        h.pop();
+      }
+      h.push(p);
+    }
+    return h.slice(0, -1);
+  };
+  // A little above the body's edge and just inside it, so no light gets between the two.
+  const h = [...run(l), ...run([...l].reverse())].map(([x, z]) => {
+    let edge = 9;
+    for (const p of points) for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i] - Math.abs(x)) < 0.1 && Math.abs(p[i + 2] - z) < 0.1) edge = Math.min(edge, p[i + 1]);
+    return [x * 0.992, Math.max(y, Math.min(y + 0.3, edge)) + 0.04, z];
+  }), out: number[] = [];
+  for (let i = 1; i + 1 < h.length; i++) out.push(...h[0], ...h[i], ...h[i + 1]);
+  return out;
 }
 
 /** Bilinear lookup (m); -9 where the car isn't. */

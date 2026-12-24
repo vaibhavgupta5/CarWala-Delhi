@@ -446,5 +446,7 @@ export class SkidMarks {
       this.puffAttr.needsUpdate = true;
     }
     this.anyPuff = any;
+    // Nothing in the air: not drawn at all (it is 42,000 triangles even at zero size).
+    this.smoke.visible = any;
   }
 }

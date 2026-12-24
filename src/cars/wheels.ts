@@ -56,6 +56,8 @@ function tyreGeometry(r: number, rimR: number, w: number, side = 1) {
   const h = w / 2;
   const pts: THREE.Vector2[] = [];
   const push = (rad: number, y: number) => pts.push(new THREE.Vector2(rad, y));
+  // Closed towards the car (never seen from outside): an open tyre would cast a ring of a shadow.
+  push(0.001, -h * 0.8);
   // Inner bead → inner sidewall → crown → outer sidewall → outer bead (y = axle).
   push(rimR * 0.99, -h * 0.86);
   push(rimR + (r - rimR) * 0.35, -h * 1.0);
@@ -200,6 +202,8 @@ function rimGeometry(style: number, r: number, tireW: number): RimPart[] {
 }
 
 const steelMats = new Map<string, THREE.Material>();
+let patched: THREE.Material | null = null;
+const inlaidMat = () => (patched ??= reflect(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.3, roughness: 0.4 }), 0.7));
 
 /** The wheel a car left the factory with, from its drawing in the car's spec. */
 function factoryWheels(root: THREE.Group, look: CarLook, mounts: [number, number, number][], r: number, w: Wheel) {
@@ -293,10 +297,26 @@ function factoryWheels(root: THREE.Group, look: CarLook, mounts: [number, number
     return { face: whole, wall: geo(wall) };
   };
   const { face: faceGeo, wall: wallGeo } = layer(w.windows, 0), behind = w.back ? layer(w.back.windows, -w.back.drop) : null;
+  /** The disc behind with the patches lying on it, coloured by vertex: still one draw. */
+  const inlaid = (disc: THREE.BufferGeometry, drop: number) => {
+    const p: number[] = [], nor: number[] = [], up = drop * 0.55;
+    for (let k = 0; k < w.n; k++)
+      for (const s of w.inlay!.shapes) {
+        const q = s.map(([a, b]) => { const t = rad(a + (360 / w.n) * k); return [face - drop + up + depth(b), Math.cos(t) * b * R, Math.sin(t) * b * R]; });
+        for (let i = 1; i + 1 < q.length; i++) {
+          const [a, b, c] = [q[0], q[i], q[i + 1]], turn = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]);
+          for (const v of turn > 0 ? [a, b, c] : [a, c, b]) p.push(...v), nor.push(1, 0, 0);
+        }
+      }
+    const all = mergeGeometries([disc, geo(p, nor)]), n = all.attributes.position.count, m = disc.attributes.position.count, col = new Float32Array(n * 3);
+    const dark = new THREE.Color(w.accent ?? w.colour ?? 0x9a9ea2), bright = new THREE.Color(w.inlay!.colour);
+    for (let i = 0; i < n; i++) (i < m ? dark : bright).toArray(col, i * 3);
+    return all.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  };
   const edge = face + depth(0.95), lip = lathe([[R * 0.95, edge], [R * 0.975, half * 0.98 - 0.002], [R * 1.0, half * 0.99], [R * 1.012, half * 0.97], [R * 1.012, half * 0.86]].reverse() as [number, number][]);
   const barrel = lathe([[R * 0.99, -half * 0.9], [R * 0.9, -half * 0.55], [R * 0.9, edge - thick - 0.01], [R * 0.95, edge - 0.001]].reverse() as [number, number][], 32);
   const bits: [THREE.BufferGeometry, THREE.Material, boolean][] = [[faceGeo, mat, true], [lip, mat, false], [wallGeo, side, false], [barrel, side, false]];
-  if (behind) bits.push([behind.face, side, false], [behind.wall, side, false]);
+  if (behind) bits.push(w.inlay ? [inlaid(behind.face, w.back!.drop), inlaidMat(), false] : [behind.face, side, false], [behind.wall, side, false]);
   if (w.cap) {
     const q = w.cap * R, x = face + depth(0);
     bits.push([lathe([[q, x - 0.004], [q * 0.97, x + 0.006], [q * 0.75, x + 0.009], [0, x + 0.01]], 20), (w.capColour ? w.capColour === 'accent' : w.steel) ? side : mat, false]);

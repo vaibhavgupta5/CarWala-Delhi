@@ -23,6 +23,8 @@ const c = quick(new Car({
     // One dark field per quarter: it leaves a bright shard hanging from the rim (on a thin rib) and a grey one standing on the hub.
     windows: [[[35, 0.945], [43, 0.945], [55, 0.945], [68, 0.945], [81, 0.945], [94, 0.945], [104.5, 0.945], [103.5, 0.63], [94, 0.415], [75, 0.41], [57, 0.41], [40, 0.9], [30.5, 0.415], [10, 0.41], [17.5, 0.61], [28.5, 0.82]]],
     back: { drop: 0.02, windows: [[[-17, 0.9, 0.03], [13, 0.9, 0.03], [11, 0.55, 0.03], [-14, 0.55, 0.03]]] },
+    // Its blue triangles, one by each hole, at the rim.
+    inlay: { colour: 0x10a9dc, shapes: [[[55, 0.945], [67, 0.945], [62, 0.79]]] },
     dish: [[0, 0.002], [0.4, 0.002], [0.8, -0.004], [1, -0.006]],
   },
   aero: 'roof',

@@ -2,12 +2,13 @@ import * as THREE from 'three/webgpu';
 import { fwidth, mix, positionView, uniform, vec3 } from 'three/tsl';
 import { canvasTex, paintMaterial, plateTexture, reflect, shared, type BuiltCar, type CarLook } from './CarModel';
 import type { CarDef } from './catalog';
-import { look as at, type Baked } from './baked';
+import { belly, look as at, type Baked } from './baked';
 import { buildAero } from './aero';
 import { buildWheels } from './wheels';
 import { buildUnderglow } from './underglow';
 import { rider } from './Rides';
 import { SHADOW_LAYER } from '../render/layers';
+import { bakedSeat, crew, recline } from '../car/Seat';
 
 let blob: THREE.Texture | null = null;
 
@@ -118,6 +119,13 @@ export function buildReal(def: CarDef, look: CarLook, mounts: [number, number, n
     dentable.push(m);
   }
 
+  // Underside: the lowest height the flank still has body at.
+  const low = (s: number) => {
+    const T = baked.tables;
+    if (T) for (let y = 0.15; y < 0.7; y += 0.02) if (at(T.side, s, y) > W * 0.25) return y;
+    return 0.3;
+  };
+
   // The shadow comes from a coarse shell only shadow cameras see.
   {
     const list = baked.groups.filter((g) => g.m.startsWith('shadow:')), pos: number[] = [], idx: number[] = [];
@@ -127,6 +135,10 @@ export function buildReal(def: CarDef, look: CarLook, mounts: [number, number, n
         for (let i = 0; i < g.pos.length; i += 3) pos.push(g.pos[i] * sx, g.pos[i + 1], g.pos[i + 2] + zF);
         for (let i = 0; i < g.idx.length; i += 3) idx.push(g.idx[i] + base, g.idx[i + (sx > 0 ? 1 : 2)] + base, g.idx[i + (sx > 0 ? 2 : 1)] + base);
       }
+    // Closed underneath, at the sills.
+    const base = pos.length / 3, under = belly(list.map((g) => g.pos), low(M.L * 0.5)).map((v, i) => (i % 3 === 2 ? v + zF : v));
+    for (const v of under) pos.push(v);
+    for (let i = 0; i < under.length / 3; i++) idx.push(base + i);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setIndex(idx);
@@ -168,36 +180,38 @@ export function buildReal(def: CarDef, look: CarLook, mounts: [number, number, n
   }
 
   // ---- The driver (right-hand drive) ----
+  let seat: BuiltCar['seat'];
   if (!coarse) {
+    const lean = recline(baked), sleeve = [0xe8e4da, 0x24344f, 0x6b1f2a, 0x3d4a3a, 0xd0d6de][Math.floor(Math.abs(Math.sin(look.color * 0.37)) * 5)];
     const d = M.driver, v = (q: V3L) => new THREE.Vector3(q[0], q[1], Z(q[2])), w = v(d.wheel), hip = v(d.hip), ped = v(d.pedals);
     const drv = rider({
-      hip, lean: d.lean, hands: [new THREE.Vector3(w.x + 0.15, w.y + 0.06, w.z - 0.03), new THREE.Vector3(w.x - 0.15, w.y + 0.06, w.z - 0.03)],
+      hip, lean: -lean, hands: [new THREE.Vector3(w.x + 0.15, w.y + 0.06, w.z - 0.03), new THREE.Vector3(w.x - 0.15, w.y + 0.06, w.z - 0.03)],
       feet: [new THREE.Vector3(hip.x + 0.1, ped.y, ped.z), new THREE.Vector3(hip.x - 0.12, ped.y, ped.z)],
-      shirt: [0xe8e4da, 0x24344f, 0x6b1f2a, 0x3d4a3a, 0xd0d6de][Math.floor(Math.abs(Math.sin(look.color * 0.37)) * 5)], pants: 0x2a2c32, helmet: null,
+      shirt: sleeve, pants: 0x2a2c32, helmet: null,
     });
     drv.traverse((m) => {
       if (m instanceof THREE.Mesh) m.castShadow = false;
     });
-    body.add(drv);
+    body.add(crew(drv));
+    seat = () => bakedSeat({
+      M, groups: baked.groups, sport: ['coupe', 'muscle', 'super'].includes(def.style) || def.id === 'toofan', old: def.id === 'chhotu' || def.id === 'dabba', lean, groundY, zF, sleeve,
+      part: (k) => dentable.find((m) => m.material === mats[k]),
+    });
   }
 
   const f = Z(0), r = Z(L);
-  // Underside: the lowest height the flank still has body at.
-  const low = (s: number) => {
-    const T = baked.tables;
-    if (T) for (let y = 0.15; y < 0.7; y += 0.02) if (at(T.side, s, y) > W * 0.25) return y;
-    return 0.3;
-  };
   if (baked.tables && (look.spoiler || look.bumper || look.skirts)) fitAero(baked.tables);
 
   // ---- Contact shadow and underglow ----
   blob ??= canvasTex(128, 128, (g) => {
-    const grad = g.createRadialGradient(64, 64, 10, 64, 64, 64);
-    grad.addColorStop(0, 'rgba(255,255,255,1)');
-    grad.addColorStop(0.6, 'rgba(255,255,255,0.6)');
-    grad.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 128, 128);
+    // A soft-edged rounded box, dark right out to the tyres. (In greys: an alpha map is read from its colour, so fading the alpha would leave a hard edge.)
+    const d = g.createImageData(128, 128);
+    for (let i = 0; i < 128 * 128; i++) {
+      const r = (((i % 128) / 63.5 - 1) ** 4 + (((i >> 7) / 63.5 - 1) ** 4)) ** 0.25, k = Math.min(1, Math.max(0, (1 - r) / 0.42));
+      d.data.set([0, 1, 2].map(() => 255 * k * k * (3 - 2 * k)), i * 4);
+      d.data[i * 4 + 3] = 255;
+    }
+    g.putImageData(d, 0, 0);
   }, false);
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.25, L * 1.08).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, alphaMap: blob, transparent: true, opacity: 0.55, depthWrite: false }));
   sh.position.set(0, groundY + 0.025, (f + r) / 2);
@@ -212,7 +226,7 @@ export function buildReal(def: CarDef, look: CarLook, mounts: [number, number, n
   return {
     root, pivots, spinners, paint, dentable, headLamp, tailLamp, stopLamp, reverseLamp, indL, indR, glow,
     headPos: [1, -1].map((sx) => new THREE.Vector3(sx * M.head[0], M.head[1] + groundY, Z(M.head[2]))),
-    exhaust: new THREE.Vector3(ex[0], groundY + ex[1], Z(ex[2]) - 0.05), groundY,
+    exhaust: new THREE.Vector3(ex[0], groundY + ex[1], Z(ex[2]) - 0.05), groundY, seat,
   };
 
   /** Bolts on what the garage fitted, bent to the body's own surfaces. */

@@ -14,6 +14,15 @@ const br = (b: Buffer, quality: number) =>
 
 /** Files worth compressing on the wire (images and audio are compressed already). */
 const COMPRESSIBLE = /\.(js|mjs|css|html|json|bin|wasm|svg)$/;
+/**
+ * `CARWALA_PACK=inplace` (set by vercel.json) is for hosts that ignore `.br` / `.gz` copies and
+ * don't compress `.bin` files themselves: the build writes no copies, and the maps, cars, people
+ * and traffic `.bin` files hold brotli data under their own names, so the host must send
+ * `Content-Encoding: br` for them (vercel.json does). Unset: a `.br` and a `.gz` next to each file.
+ * The voice pack stays as it is: its chunks are compressed audio, fetched by byte range.
+ */
+const INPLACE = process.env.CARWALA_PACK === 'inplace';
+const PACKED = /^\/(?:maps\/[\w-]+\/[\w.-]+|cars\/[\w.-]+|people|traffic)\.bin$/;
 const TYPES: Record<string, string> = { json: 'application/json', bin: 'application/octet-stream', wasm: 'application/wasm' };
 
 /**
@@ -69,6 +78,14 @@ function compressedAssets(): Plugin {
       s.middlewares.use(serve(join(s.config.root, 'public'), false));
     },
     configurePreviewServer(s) {
+      if (INPLACE) {
+        // What vercel.json's headers do on Vercel.
+        s.middlewares.use((req, res, next) => {
+          if (PACKED.test((req.url ?? '').split('?')[0])) res.setHeader('Content-Encoding', 'br');
+          next();
+        });
+        return;
+      }
       s.middlewares.use(serve(resolve(s.config.root, s.config.build.outDir), true));
     },
   };
@@ -81,6 +98,7 @@ function compressedAssets(): Plugin {
  *   (nginx `brotli_static`/`gzip_static`, Caddy `precompressed`, Netlify, Cloudflare) can send them
  *   without compressing on each request. Code gets the slowest, smallest brotli level; map tiles
  *   a slightly faster one, since there are 660 of them.
+ * With `CARWALA_PACK=inplace` the `.bin` files are replaced by their brotli data instead (above).
  */
 function precompress(): Plugin {
   let outDir = 'dist';
@@ -100,12 +118,22 @@ function precompress(): Plugin {
           else if (COMPRESSIBLE.test(p)) files.push(p);
         }
       };
+      // A failed build leaves no dist: stay quiet so its own error is the one shown.
+      if (!(await stat(outDir).catch(() => null))) return;
       await walk(outDir);
       let raw = 0, brBytes = 0, gzBytes = 0;
       const work = files.slice();
       const one = async () => {
         for (let p = work.pop(); p; p = work.pop()) {
           const b = await readFile(p);
+          if (INPLACE) {
+            if (!PACKED.test(p.slice(outDir.length).replaceAll('\\', '/'))) continue;
+            const packed = await br(b, 9);
+            raw += b.length;
+            brBytes += packed.length;
+            await writeFile(p, packed);
+            continue;
+          }
           if (b.length < 1024) continue;
           const code = !p.endsWith('.bin');
           const [b1, b2] = await Promise.all([br(b, code ? 11 : 9), zip(b, { level: 9 })]);
@@ -117,6 +145,7 @@ function precompress(): Plugin {
       };
       await Promise.all(Array.from({ length: 8 }, one));
       const mb = (n: number) => `${(n / 1048576).toFixed(1)} MB`;
+      if (INPLACE) return console.log(`packed .bin files in place: ${mb(raw)} → brotli ${mb(brBytes)}`);
       console.log(`precompressed ${files.length} files: ${mb(raw)} → brotli ${mb(brBytes)}, gzip ${mb(gzBytes)}`);
     },
   };

@@ -95,7 +95,7 @@ export class RainFX {
     const beam = cone.mul(float(1).sub(smoothstep(4, 32, hd))).mul(u.head);
     const near = float(1).sub(smoothstep(BOX * 0.55, BOX, dist));
     const vLight = varying(vec3(u.light as never).add(vec3(1.0, 0.95, 0.85).mul(beam.mul(2.6))).add(vec3(u.glow as never).mul(r2.mul(0.6).add(0.4))));
-    const vAlpha = varying(w0.div(w).sqrt().mul(near).mul(r3.mul(0.5).add(0.5)).mul(beam.mul(0.8).add(1)).mul(smoothstep(0.4, 1.5, dist)));
+    const vAlpha = varying(w0.div(w).sqrt().mul(near).mul(r3.mul(0.5).add(0.5)).mul(beam.mul(0.8).add(1)).mul(smoothstep(wetU.inside.mul(1.6).add(0.4), wetU.inside.mul(1.6).add(1.5), dist)));
     sm.colorNode = Fn(() => {
       const q = uv();
       // Round cross-section, tapered ends (a little heavier at the leading end).

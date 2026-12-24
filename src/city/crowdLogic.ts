@@ -6,9 +6,22 @@
  * start, what happens next, when it breaks up).
  */
 
-/** Joint indices: hips, knees, leg splay, shoulders, arm splay, elbows (L, R), then head yaw and pitch. */
-export const J = { hipL: 0, hipR: 1, kneeL: 2, kneeR: 3, lsL: 4, lsR: 5, shL: 6, shR: 7, asL: 8, asR: 9, elL: 10, elR: 11, headY: 12, headP: 13 } as const;
-export const NJ = 14;
+/** Joint indices: hips, knees, leg splay, shoulders, arm splay, elbows (L, R), head yaw and pitch, then how far folded arms bring the forearms in across the chest. */
+export const J = { hipL: 0, hipR: 1, kneeL: 2, kneeR: 3, lsL: 4, lsR: 5, shL: 6, shR: 7, asL: 8, asR: 9, elL: 10, elR: 11, headY: 12, headP: 13, fold: 14 } as const;
+export const NJ = 15;
+
+/**
+ * Arms folded: the left forearm flat on the chest, the right one over it, hands at the other elbow. One set of angles
+ * [joint, rad] for each build of body, so that they rest on it: men, women, the posh gang's dinner suit, the street gang.
+ */
+const folded = (shL: number, elL: number, asL: number, shR: number, elR: number, asR: number, fold: number): [number, number][] =>
+  [[J.shL, shL], [J.elL, elL], [J.asL, asL], [J.shR, shR], [J.elR, elR], [J.asR, asR], [J.fold, fold]];
+export const FOLDED = {
+  man: folded(-0.54, -1.92, 0.12, -0.51, -1.7, 0.12, 0.46),
+  woman: folded(-0.41, -1.94, 0.11, -0.3, -1.74, 0.1, 0.34),
+  posh: folded(-0.72, -1.87, 0.06, -0.46, -1.61, 0.11, 0.52),
+  street: folded(-0.65, -1.87, 0.09, -0.46, -1.64, 0.08, 0.48),
+};
 
 /** Hip height of a size-1 person, and the leg segments (hip → knee → sole), m. */
 export const LEG = 0.86;

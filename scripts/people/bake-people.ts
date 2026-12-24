@@ -51,22 +51,37 @@ interface Made {
   nor: Float32Array;
   rig: Rigged[];
   lods: Uint32Array[];
+  /** The fine mesh they come from. */
+  all: Uint32Array;
+  /** Normals of each level. */
+  nors: Float32Array[];
 }
 
-function normals(p: Float32Array, t: ArrayLike<number>) {
-  const n = new Float32Array(p.length);
+/**
+ * Smooth normals. Faces looking straight down (the closed ends of shirts, kurtas and sleeves) hardly count: they are
+ * never seen, but they would turn the whole hem away from the light, and on the far meshes, where one triangle runs
+ * from hem to chest, most of the garment with it. `fine`: what to use where the faces round a corner cancel out.
+ */
+function normals(p: Float32Array, t: ArrayLike<number>, fine?: Float32Array) {
+  const n = new Float32Array(p.length), area = new Float32Array(p.length);
   for (let i = 0; i < t.length; i += 3) {
     const a = t[i] * 3, b = t[i + 1] * 3, c = t[i + 2] * 3;
     const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
     const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    const size = Math.hypot(x, y, z), w = lerp(1, 0.02, ramp(-y / (size || 1), 0.6, 0.9));
     for (const k of [a, b, c]) {
-      n[k] += x;
-      n[k + 1] += y;
-      n[k + 2] += z;
+      area[k] += size * w;
+      n[k] += x * w;
+      n[k + 1] += y * w;
+      n[k + 2] += z * w;
     }
   }
   for (let i = 0; i < n.length; i += 3) {
     const l = Math.hypot(n[i], n[i + 1], n[i + 2]) || 1;
+    if (fine && l < area[i] * 0.35) {
+      for (let k = i; k < i + 3; k++) n[k] = fine[k];
+      continue;
+    }
     n[i] /= l;
     n[i + 1] /= l;
     n[i + 2] /= l;
@@ -131,7 +146,7 @@ function make(body: Body, piece: Piece, solids: Piece[]): Made {
   // Drop what lies inside another piece.
   let close: Uint32Array | null = null;
   if (!held) {
-    const others = solids.filter((s) => s !== piece), deep = new Uint8Array(n);
+    const others = solids.filter((s) => s !== piece), deep = new Uint8Array(n), cover = new Float32Array(n).fill(1);
     for (let i = 0; i < n; i++) {
       const [x, y, z] = [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]];
       for (const o of others) {
@@ -139,9 +154,16 @@ function make(body: Body, piece: Piece, solids: Piece[]): Made {
         if (piece.keep && y < piece.keep && (o.rig === 'skirt' || o.rig === 'wrap')) continue;
         const d = o.f(x, y, z);
         if (d < -0.006) deep[i] = Math.max(deep[i], d < -0.012 ? 2 : 1);
+        cover[i] = Math.min(cover[i], d);
         if (deep[i] === 2) break;
       }
     }
+    // What goes on just under a shirt or a vest is drawn in a little, or it would show through where the coarser cloth cuts corners.
+    if (piece.rig === 'body')
+      for (let i = 0; i < n; i++) {
+        const k = rig[i].g === ARMS ? 0 : 0.014 * ramp(cover[i], 0.003, -0.008);
+        if (k) for (let c = i * 3; c < i * 3 + 3; c++) bind[c] = rest[c] = rest[c] - nor[c] * k;
+      }
     const kept = (min: number) => {
       const k: number[] = [];
       for (let i = 0; i < t.length; i += 3) if (Math.min(deep[t[i]], deep[t[i + 1]], deep[t[i + 2]]) < min) k.push(t[i], t[i + 1], t[i + 2]);
@@ -164,7 +186,36 @@ function make(body: Body, piece: Piece, solids: Piece[]): Made {
     if (piece.boxes) return T.slice(0, target);
     return MeshoptSimplifier.simplifyWithAttributes(T, rest, 3, attr, 5, [nw / scale, nw / scale, nw / scale, 0.02 / scale, 0.02 / scale], null, target, 1, ['Prune'])[0];
   });
-  return { piece, bind, rest, nor, rig, lods };
+  // Near, the fine mesh's own normals; further off, those of the few big triangles that are left (but where a thin
+  // sheet's two sides share a corner those cancel out: there the fine ones again).
+  const nors = lods.map((T, L) => (L && !held && T.length ? normals(rest, T, nor) : nor));
+  return { piece, bind, rest, nor, rig, lods, all, nors };
+}
+
+/**
+ * open() for each vertex of a coarser level: the average over the part of the fine mesh it stands for (8 samples).
+ * Those vertices mostly sit on hems, armholes and necklines, the darkest places, and would darken the whole garment.
+ */
+function openAround(solids: Piece[], m: Made, L: number) {
+  const own = [...new Set(m.lods[L])], near = own.map((): number[] => []), P = m.bind, N = m.nor;
+  for (const f of new Set(m.all)) {
+    const i = f * 3;
+    let best = 0, bd = Infinity;
+    own.forEach((v, k) => {
+      const j = v * 3, d = (P[i] - P[j]) ** 2 + (P[i + 1] - P[j + 1]) ** 2 + (P[i + 2] - P[j + 2]) ** 2 + 0.01 * (1 - N[i] * N[j] - N[i + 1] * N[j + 1] - N[i + 2] * N[j + 2]);
+      if (d < bd) [bd, best] = [d, k];
+    });
+    near[best].push(i);
+  }
+  return new Map(own.map((v, k) => {
+    const all = near[k].length ? near[k] : [v * 3], n = Math.min(8, all.length);
+    let sum = 0;
+    for (let q = 0; q < n; q++) {
+      const i = all[Math.floor(((q + 0.5) * all.length) / n)];
+      sum += open(solids, P[i], P[i + 1], P[i + 2], [N[i], N[i + 1], N[i + 2]]);
+    }
+    return [v, sum / n];
+  }));
 }
 
 /** Vertices of one level of detail. */
@@ -218,7 +269,7 @@ function hit(m: Made, L: number, o: number[], d: number[]) {
     const t = (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) / det;
     if (t < 0 || (best && t >= best.t)) continue;
     const w = 1 - u - v;
-    best = { t, n: [0, 1, 2].map((k) => m.nor[a + k] * w + m.nor[b + k] * u + m.nor[c + k] * v) };
+    best = { t, n: [0, 1, 2].map((k) => m.nors[L][a + k] * w + m.nors[L][b + k] * u + m.nors[L][c + k] * v) };
   }
   return best;
 }
@@ -244,13 +295,14 @@ function bake(which: number) {
     const { piece } = m;
     tally.push(`${piece.name} ${m.lods.map((l) => l.length / 3).join('/')}`);
     m.lods.forEach((T, L) => {
-      const o = levels[L], map = new Map<number, number>();
+      const o = levels[L], map = new Map<number, number>(), held = piece.rig === 'hand' || piece.rig === 'pole';
+      const light = L && !held && T.length ? openAround(solids, m, L) : null;
       for (const v of T) {
         let k = map.get(v);
         if (k === undefined) {
-          const i = v * 3, b = [m.bind[i], m.bind[i + 1], m.bind[i + 2]], n = [m.nor[i], m.nor[i + 1], m.nor[i + 2]];
+          const i = v * 3, b = [m.bind[i], m.bind[i + 1], m.bind[i + 2]], n = [m.nors[L][i], m.nors[L][i + 1], m.nors[L][i + 2]];
           const c = piece.shade?.(b[0], b[1], b[2]) ?? [1, 1, 1];
-          const g = piece.rig === 'hand' || piece.rig === 'pole' ? 1 : Math.sqrt(lerp(1, open(solids, b[0], b[1], b[2], n), (piece.rig === 'head' ? 0.6 : 1) * (L ? 0.45 : 1)));
+          const g = held ? 1 : Math.sqrt(lerp(1, light?.get(v) ?? open(solids, b[0], b[1], b[2], n), piece.rig === 'head' ? 0.6 : 1));
           k = o.add([m.rest[i], m.rest[i + 1], m.rest[i + 2]], n, m.rig[v], c.map((q) => q * g), piece.slot, piece.rough, piece.part ?? 0);
           map.set(v, k);
         }

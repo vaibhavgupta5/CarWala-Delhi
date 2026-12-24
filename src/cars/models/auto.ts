@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { CarDef } from '../catalog';
 import { paintMaterial, reflect, shared, type BuiltCar, type CarLook } from '../CarModel';
 import { buildUnderglow } from '../underglow';
+import { crew } from '../../car/Seat';
 import { driveArms, figure, type Arm } from './figure';
 import { contactShadow, rideRig, squarePlate, steerRig } from './rideRig';
 import {
@@ -487,6 +488,7 @@ export function buildAuto(def: CarDef, look: CarLook, mounts: [number, number, n
     pivots[0].add(a.upper, a.fore);
   }
   driveArms(arms, rig.steer, rig.intoPivot);
+  crew(man);
 
   const w = new THREE.Group();
   p.wheel.flush(w, { ink: true });
@@ -506,6 +508,11 @@ export function buildAuto(def: CarDef, look: CarLook, mounts: [number, number, n
     root, pivots, spinners, paint, dentable: dent, headLamp, tailLamp, reverseLamp, indL, indR, glow,
     headPos: [1, -1].map((sx) => new THREE.Vector3(sx * 0.272, groundY + 0.888, 1.02 + dz)),
     exhaust: new THREE.Vector3(0.24, groundY + 0.24, -1.38 + dz), groundY,
+    seat: () => ({
+      kind: 'auto', eye: new THREE.Vector3(0, groundY + 1.43, 0.2 + dz), back: new THREE.Vector3(0.3, groundY + 1.42, 0.24 + dz), pitch: 0.23,
+      dials: { p: new THREE.Vector3(0, BY + 0.045 + 0.0222 * 0.8645, BZ + 0.018 - 0.0222 * 0.5026), tilt: Math.atan2(0.86, 0.5), w: 0.084, h: 0.084, hood: false },
+      bars: { turn: rig.steer, off: body.position }, hide: arms.map((a) => a.upper),
+    }),
   };
 }
 /** Front mudguard's half width by angle (degrees up from straight ahead): a rounded beak widening over the tyre. */

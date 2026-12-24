@@ -138,13 +138,19 @@ for (const y of [0.925, 0.855, 0.775, 0.7]) c.strip('trim@near', 'front', [[0, y
 for (let i = 0; i < 12; i++) c.strip('smoke@near', 'front', [[0, 0.68 + i * 0.022], [0.245, 0.68 + i * 0.022]], 0.006, 0.004, { lift: -0.056, axis: true, only: 'nose', step: 0.3 });
 c.box('chrome', 0.27, 0.024, 0.006, [0, 1.012, c.hit('front', 0, 1.012)!.p[2] - 0.001], { r: 0.003, single: true, rot: [-0.2, 0, 0] });
 // Closes the slot between the grille shell and the wing.
-c.plate('paint', 'front', [[0.55, 0.74], [0.665, 0.74], [0.665, 0.955], [0.55, 0.985]], 0.272, 0.28);
-// Round lamps deep in a painted dish.
+c.plate('paint', 'front', [[0.588, 0.74], [0.665, 0.74], [0.665, 0.955], [0.588, 0.975]], 0.272, 0.28);
+// Round lamps at the bottom of a painted dish half as wide again, which sits a little low and towards the grille.
 const disc = (x: number, y: number, r: number) => (a: number, b: number) => Math.hypot(Math.abs(a) - x, b - y) - r;
 {
-  const X = 0.478, Y = 0.885, s0 = c.hit('front', X, Y, 'nose')!.p[2] + 0.036;
-  c.cut('nose', { view: 'front', shape: disc(X, Y, 0.12), to: '=', wall: 'paint', depth: 0.03, from: ['paint'], res: 0.012 });
-  c.cut('nose', { view: 'front', shape: disc(X, Y, 0.094), to: null, from: ['paint'], res: 0.012 });
+  const X = 0.478, Y = 0.885, s0 = c.hit('front', X, Y, 'nose')!.p[2] + 0.06;
+  const dx = 0.464, dy = 0.878, R = 0.131, n = 44, rows: V3[][] = [];
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n - 0.25) * Math.PI * 2, x = dx + Math.cos(a) * (R + 0.002), y = dy + Math.sin(a) * (R + 0.002), s = c.hit('front', x, y, 'nose')!.p[2] + 0.001, x1 = X + Math.cos(a) * 0.1, y1 = Y + Math.sin(a) * 0.1;
+    // Rolled over at the rim, then a slope down to the lamp.
+    rows.push([[0, 0], [0.06, 0.03], [0.14, 0.12], [0.3, 0.32], [0.6, 0.66], [1, 1]].map(([k, d]): V3 => [x + (x1 - x) * k, y + (y1 - y) * k, s + (s0 + 0.004 - s) * d]));
+  }
+  c.cut('nose', { view: 'front', shape: disc(dx, dy, R), to: null, from: ['paint'], res: 0.01 });
+  loft(c, 'paint', rows, { away: [0, 0, -1] });
   const at: V3 = [X, Y, s0];
   c.lathe('gloss', at, [0, 0, -1], [[0.086, -0.002], [0.088, 0.016], [0.1, 0.014], [0.104, -0.012]], { seg: 32 });
   c.lathe('bowl', at, [0, 0, -1], [[0.012, -0.06], [0.03, -0.055], [0.052, -0.042], [0.07, -0.024], [0.087, 0.002]], { seg: 30 });

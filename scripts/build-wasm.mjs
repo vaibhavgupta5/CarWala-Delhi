@@ -1,12 +1,15 @@
 // Builds the Rust simulation crate to WASM and copies it where Vite imports it from.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const crate = join(root, 'crates', 'carwala-sim');
-execFileSync('cargo', ['build', '--release', '--target', 'wasm32-unknown-unknown'], {
+// The file is committed (Vercel can't build Rust), so keep this machine's folder names out of its panic messages.
+const rustflags = `target.wasm32-unknown-unknown.rustflags=[${JSON.stringify(`--remap-path-prefix=${homedir()}=~`)}]`;
+execFileSync('cargo', ['build', '--release', '--target', 'wasm32-unknown-unknown', '--config', rustflags], {
   cwd: crate,
   stdio: 'inherit',
 });

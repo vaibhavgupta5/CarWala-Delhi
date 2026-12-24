@@ -11,7 +11,7 @@ const stub = new URL('./traffic-sim-meshes.ts', import.meta.url).href;
 registerHooks({
   resolve(spec, ctx, next) {
     // Race rivals (scripts/race-bots.ts): no car models.
-    if (ctx.parentURL?.includes('/src/game/RaceBots') && (spec === '../net/VisualCar' || spec === '../car/CarView')) return { url: new URL('./race-bots-stub.ts', import.meta.url).href, shortCircuit: true, format: 'module' };
+    if (ctx.parentURL?.includes('/src/game/RaceBots') && (spec === '../net/VisualCar' || spec === '../car/CarView' || spec === '../city/Gangs')) return { url: new URL('./race-bots-stub.ts', import.meta.url).href, shortCircuit: true, format: 'module' };
     if (spec.endsWith('.wasm?url')) return { url: `data:text/javascript,export default ''`, shortCircuit: true, format: 'module' };
     if (ctx.parentURL?.includes('/src/city/') && (spec === './meshes' || spec === './meshes.ts')) return { url: stub, shortCircuit: true, format: 'module' };
     if ((spec.startsWith('./') || spec.startsWith('../')) && !/\.[cm]?[jt]s$/.test(spec) && ctx.parentURL) {

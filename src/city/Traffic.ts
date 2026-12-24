@@ -534,6 +534,7 @@ export class Traffic implements HitTaker {
       if (d < minD || d > SPAWN_MAX) continue;
       let crowded = false;
       for (const o of this.agents) if ((o.x - x) ** 2 + (o.z - z) ** 2 < 81) { crowded = true; break; }
+      for (const o of this.others) if ((o.x - x) ** 2 + (o.z - z) ** 2 < 144) { crowded = true; break; }
       if (crowded) continue;
       // Not on a one-way into a dead end.
       if (e.oneway && g.adj[e.b].length === 1 && !g.seamNodes.has(e.b)) continue;

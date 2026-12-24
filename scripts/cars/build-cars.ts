@@ -3,10 +3,12 @@
  * Reads scripts/cars/specs/<id>.ts, writes public/cars/<id>.bin and the traffic version <id>.far.bin
  * (format: src/cars/baked.ts).
  */
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { MeshoptSimplifier } from 'three/examples/jsm/libs/meshopt_simplifier.module.js';
 import { Mesh, mid, nrm } from './engine.ts';
+import { far, HIDDEN, only } from './far.ts';
+import { Pack, Q } from './pack.ts';
 import type { Car } from './parts.ts';
 
 const args = process.argv.slice(2), oi = args.indexOf('--out');
@@ -16,25 +18,12 @@ const ids = args.length ? args : readdirSync(dir).filter((f) => f.endsWith('.ts'
 await MeshoptSimplifier.ready;
 mkdirSync(out, { recursive: true });
 
-/** Positions are stored in steps of 1/8000 m. */
-const Q = 8000;
 /** Panels keep edges shorter than this, so they can still dent. */
 const DENT = 0.17;
-
-interface Group { m: string; single: boolean; v0: number; v: number; i0: number; i: number }
 
 /** Things seen only through glass or in shadow take a coarser finish. */
 const INSIDE = new Set(['lining', 'dash', 'seat', 'under', 'liner', 'soot']);
 
-/** The part of a mesh in a class of regions. */
-function only(m: Mesh, keep: (r: string) => boolean) {
-  const o = new Mesh();
-  o.p = m.p;
-  o.n = m.n;
-  o.q = m.q;
-  for (let i = 0; i < m.r.length; i++) if (keep(m.r[i])) o.tri(m.t[i * 3], m.t[i * 3 + 1], m.t[i * 3 + 2], m.r[i]);
-  return o;
-}
 /** Finishes that mirror their surroundings: their shading has to be exact. */
 const SHINY = new Set(['paint', 'glass', 'screen', 'lens', 'lensRed', 'lensAmber', 'chrome', 'gloss', 'bowl', 'silver']);
 /** "trim@near": fine detail that only the full model has. */
@@ -84,98 +73,11 @@ function simplify(m: Mesh, error: number, coarse = false): Mesh {
   return o;
 }
 
-/** Coarse finishes of the far-away model: what the region looks like from across the road. */
-const FAR: Record<string, string> = {
-  gap: 'paint', glass: 'glass', screen: 'glass', lens: 'lamp', head: 'lamp', drl: 'lamp', reverse: 'lamp', lensRed: 'tail', tail: 'tail', stop: 'tail', reflector: 'tail', lensAmber: 'amber', ind: 'amber',
-  chrome: 'chrome', silver: 'chrome', mirror: 'dark', paint: 'paint', accent: 'paint',
-};
-const HIDDEN = new Set(['lining', 'dash', 'seat', 'liner', 'bowl', 'soot', 'exhaust', 'head', 'reverse', 'stop', 'tail', 'ind', 'drl']);
-
-/** The car as traffic and shadows see it: the skin alone, everything small gone. */
-function far(m: Mesh, error: number, shadow = false) {
-  // (Without red lenses the tail lamps themselves are what one sees.)
-  const bare = !shadow && !m.r.includes('lensRed');
-  const o = only(m, (r) => !r.endsWith('@near') && ((bare && r === 'tail') || !HIDDEN.has(r.split('@')[0])));
-  if (!shadow) smoked(m, o);
-  o.r = o.r.map((r) => FAR[r.split('@')[0]] ?? 'dark');
-  if (shadow) {
-    o.r.fill('dark');
-    return simplify(o, error, true);
-  }
-  // Wheel arch linings, very roughly: without them daylight shows above the tyres.
-  const arch = only(m, (r) => r === 'liner');
-  arch.r.fill('dark');
-  // Each surface on its own: together, the simplifier smears dark trim into the paint beside it, and
-  // leaves edges that three surfaces share (glass, frame, paint) as fine as they were.
-  const parts = new Mesh().append(simplify(arch, 0.03, true));
-  for (const g of new Set(o.r)) {
-    const s = simplify(only(o, (r) => r === g), error, true);
-    // Simplified paint closes over narrow lamps: bring them out in front of it.
-    if (g === 'tail' || g === 'lamp' || g === 'amber') for (let i = 0; i < s.p.length; i++) s.p[i] += s.n[i] * (bare && g === 'tail' ? 0.035 : 0.012);
-    parts.append(s);
-  }
-  return parts;
-}
-
-/** From afar a smoked lens (in `o`) is the lamp burning behind it (in `m`): red over a tail lamp, white over a headlamp. */
-function smoked(m: Mesh, o: Mesh) {
-  const panes = o.r.flatMap((r, i) => (r.split('@')[0] === 'lensDark' ? [i] : []));
-  if (!panes.length) return;
-  const mids = panes.map((i) => mid(mid(o.P(o.t[i * 3]), o.P(o.t[i * 3 + 1])), o.P(o.t[i * 3 + 2])));
-  m.r.forEach((role, i) => {
-    const r = role.split('@')[0], to = r === 'tail' || r === 'stop' ? 'tail' : r === 'head' || r === 'drl' ? 'lens' : null;
-    if (!to) return;
-    const c = mid(mid(m.P(m.t[i * 3]), m.P(m.t[i * 3 + 1])), m.P(m.t[i * 3 + 2]));
-    let best = -1, bd = 0.09;
-    mids.forEach((q, k) => {
-      const d = Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]);
-      if (d < bd) (bd = d), (best = k);
-    });
-    if (best >= 0) o.r[panes[best]] = to;
-  });
-}
-
-/** Collects meshes, one group per material, and writes the file (layout: src/cars/baked.ts). */
-class Pack {
-  groups: Group[] = [];
-  pos: number[] = [];
-  nor: number[] = [];
-  ind: number[] = [];
-  put(src: Mesh, single: boolean, prefix = '') {
-    let tris = 0;
-    for (const name of [...new Set(src.r)].sort()) {
-      const g: Group = { m: prefix + name, single, v0: this.pos.length / 3, v: 0, i0: this.ind.length, i: 0 }, map = new Map<number, number>();
-      for (let i = 0; i < src.r.length; i++) {
-        if (src.r[i] !== name) continue;
-        for (let k = 0; k < 3; k++) {
-          const j = src.t[i * 3 + k];
-          let v = map.get(j);
-          if (v === undefined) {
-            map.set(j, (v = g.v++));
-            const n = nrm(src.N(j));
-            for (let c = 0; c < 3; c++) {
-              this.pos.push(Math.max(-32767, Math.min(32767, Math.round(src.p[j * 3 + c] * Q) - (c === 2 ? 4 * Q : 0))));
-              this.nor.push(Math.round(n[c] * 32767));
-            }
-          }
-          this.ind.push(v);
-        }
-        g.i += 3;
-      }
-      if (g.v > 65535) throw new Error(`${name}: more than 65535 vertices`);
-      tris += (g.i / 3) * (single ? 1 : 2);
-      this.groups.push(g);
-    }
-    return tris;
-  }
-  write(file: string, extra: object) {
-    const head = Buffer.from(JSON.stringify({ ...extra, q: Q, groups: this.groups, nv: this.pos.length / 3, ni: this.ind.length }));
-    const h = Buffer.concat([head, Buffer.alloc((4 - ((head.length + 4) % 4)) % 4, 32)]), len = Buffer.alloc(4);
-    len.writeUInt32LE(h.length);
-    const buf = Buffer.concat([len, h, Buffer.from(Int16Array.from(this.pos).buffer), Buffer.from(Int16Array.from(this.nor).buffer), Buffer.from(Uint16Array.from(this.ind).buffer)]);
-    writeFileSync(file, buf);
-    return Math.round(buf.length / 1024);
-  }
+/** The coarse shell that casts the car's shadow. */
+function shade(m: Mesh, error: number) {
+  const o = only(m, (r) => !r.endsWith('@near') && !HIDDEN.has(r.split('@')[0]));
+  o.r = o.r.map(() => 'dark');
+  return simplify(o, error, true);
 }
 
 function pack(car: Car) {
@@ -193,9 +95,9 @@ function pack(car: Car) {
     front: grid(0, hw, 12, 0.12, M.H * 0.7, 16, (x, y) => car.hit('front', x, y)?.p[2]),
     rear: grid(0, hw, 12, 0.12, M.H * 0.7, 16, (x, y) => car.hit('rear', x, y)?.p[2]),
   };
-  const near = new Pack(), tris = near.put(finish(half), false) + near.put(finish(single), true), shadow = near.put(far(half, 0.015, true), false, 'shadow:');
+  const near = new Pack(), tris = near.put(finish(half), false) + near.put(finish(single), true), shadow = near.put(shade(half, 0.015), false, 'shadow:');
   const kb = near.write(join(out, `${M.id}.bin`), { meta: M, tables });
-  const lo = new Pack(), loTris = lo.put(far(half, 0.008), false) + lo.put(far(single, 0.008), true), loKb = lo.write(join(out, `${M.id}.far.bin`), { meta: M });
+  const lo = new Pack(), skin = far(half, single), loTris = lo.put(skin.half, false) + lo.put(skin.single, true), loKb = lo.write(join(out, `${M.id}.far.bin`), { meta: M });
   return { raw: half.r.length * 2 + single.r.length, tris, shadow, kb, loTris, loKb, groups: near.groups.filter((g) => !g.m.startsWith('shadow')).map((g) => `${g.m}${g.single ? '*' : ''} ${(g.i / 3) * (g.single ? 1 : 2)}`) };
 }
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { float, instancedDynamicBufferAttribute, mix, smoothstep, texture, uniform, uv, vec3, vec4 } from 'three/tsl';
 import { flushInstances } from '../render/instancing';
+import { wetU } from '../env/Wet';
 
 /**
  * Pooled gunfire and explosion effects: camera-facing smoke that can burn (fireballs cool into
@@ -433,7 +434,7 @@ class Sprites {
       mat[M + 14] = d[o + 2] + ez * near;
       mat[M + 15] = 1;
       // Fades in over the first few hundredths, out over the back half; thin right at the lens.
-      const fade = this.additive ? (1 - t) * (1 - t) : Math.min(1, t * 14 + 0.35) * Math.min(1, (1 - t) * 1.9) * Math.max(0, Math.min(1, (dep[i] - 0.6) / 2.5));
+      const fade = this.additive ? (1 - t) * (1 - t) : Math.min(1, t * 14 + 0.35) * Math.min(1, (1 - t) * 1.9) * Math.max(0, Math.min(1, (dep[i] - 0.6 - 2 * wetU.inside.value) / 2.5));
       const c = w * 4;
       col[c] = d[o + 12];
       col[c + 1] = d[o + 13];

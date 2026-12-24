@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { carById } from '../cars/catalog';
-import { buildCar, defaultLook, type BuiltCar } from '../cars/CarModel';
+import { buildCar, defaultLook, type BuiltCar, type CarLook } from '../cars/CarModel';
 import { bakedCar, loadCar } from '../cars/baked';
 import { Distant } from '../cars/distant';
 
@@ -18,7 +18,8 @@ export class VisualCar {
   carId = '';
   color = -1;
 
-  constructor(carId: string, color: number, private ghost = false) {
+  /** `extra`: anything else about its looks (a gang's tinted glass). */
+  constructor(carId: string, color: number, private ghost = false, private extra: Partial<CarLook> = {}) {
     this.set(carId, color);
   }
 
@@ -41,7 +42,7 @@ export class VisualCar {
       this.car.root.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
     }
     const def = carById(carId);
-    const look = { ...defaultLook(def), color };
+    const look = { ...defaultLook(def), color, ...this.extra };
     const wb = def.wheelbase;
     const my = -0.12 - (def.style === 'suv' ? 0.08 : 0);
     const t = def.track / 2;

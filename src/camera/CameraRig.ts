@@ -1,10 +1,12 @@
 import * as THREE from 'three/webgpu';
+import type { Seat } from '../car/Seat';
 
-export type CameraMode = 'chase' | 'far' | 'hood' | 'bumper' | 'cinematic';
-const MODES: CameraMode[] = ['chase', 'far', 'hood', 'bumper', 'cinematic'];
+export type CameraMode = 'chase' | 'far' | 'cockpit' | 'hood' | 'bumper' | 'cinematic';
+const MODES: CameraMode[] = ['chase', 'far', 'cockpit', 'hood', 'bumper', 'cinematic'];
 export const CAMERA_LABELS: Record<CameraMode, string> = {
   chase: 'Chase',
   far: 'Far chase',
+  cockpit: 'Driver\'s seat',
   hood: 'Bonnet',
   bumper: 'Bumper',
   cinematic: 'Cinematic',
@@ -14,7 +16,7 @@ export const CAMERA_LABELS: Record<CameraMode, string> = {
 const damp = (k: number, dt: number) => 1 - Math.exp(-k * dt);
 
 /**
- * Chase / far chase / bonnet / bumper / cinematic cameras. Chase cameras
+ * Chase / far chase / driver's seat / bonnet / bumper / cinematic cameras. Chase cameras
  * follow a smoothed, pitch- and roll-free heading so bumps and body roll
  * don't shake the view; they also swing toward the direction of travel
  * when the car slides, so a drift stays framed.
@@ -67,6 +69,15 @@ export class CameraRig {
   /** How far (0..1) of the way from the car to the chase camera is clear of buildings; asked only while the aim swings the view round. */
   clear: ((from: THREE.Vector3, to: THREE.Vector3) => number) | null = null;
   private room = 1;
+  /** Where the driver sits; null while nobody is in the seat (thrown off the bike): the chase view stands in. */
+  seat: (() => Seat | null) | null = null;
+  /** The camera is at the driver's eyes this frame. */
+  inside = false;
+  // The driver's head: speeds last frame, smoothed pulls (forwards, sideways, up) and the look into a bend.
+  private head = { v: 0, yaw: 0, y: 0, vy: 0, ax: 0, az: 0, lift: 0, liftV: 0, turn: 0 };
+  private q1 = new THREE.Quaternion();
+  private q2 = new THREE.Quaternion();
+  private eye = new THREE.Vector3();
 
   constructor(readonly camera: THREE.PerspectiveCamera) {}
 
@@ -98,6 +109,9 @@ export class CameraRig {
     const cam = this.camera;
     this.fwd.set(0, 0, 1).applyQuaternion(carQuat);
     const carHeading = Math.atan2(this.fwd.x, this.fwd.z);
+    const seat = this.mode === 'cockpit' && !this.showroom ? (this.seat?.() ?? null) : null;
+    if (!!seat !== this.inside) this.snapNext = true;
+    this.inside = !!seat;
 
     if (this.showroom) {
       const f = this.showroomFocus, c = this.sf;
@@ -151,7 +165,8 @@ export class CameraRig {
       this.wasShowroom = false;
       this.snapNext = true;
     }
-    if (this.tank && this.mode === 'hood') {
+    if (seat) this.sit(dt, seat, carPos, carQuat, carHeading, speed);
+    else if (this.tank && this.mode === 'hood') {
       // Over the gunner's sight, turning with the turret.
       const a = this.aimYaw, sa = Math.sin(a), ca = Math.cos(a);
       this.tmp.set(sa * 0.7, 2.15, -0.25 + ca * 0.7).applyQuaternion(carQuat);
@@ -216,17 +231,73 @@ export class CameraRig {
       cam.lookAt(this.look);
     }
     if (this.shake > 0.001) {
-      cam.position.x += (Math.random() - 0.5) * this.shake;
-      cam.position.y += (Math.random() - 0.5) * this.shake;
-      cam.position.z += (Math.random() - 0.5) * this.shake;
+      // (Strapped in: the cabin is a hand's breadth away, so a knock moves the head far less.)
+      const k = this.shake * (seat ? 0.16 : 1);
+      cam.position.x += (Math.random() - 0.5) * k;
+      cam.position.y += (Math.random() - 0.5) * k;
+      cam.position.z += (Math.random() - 0.5) * k;
       this.shake *= Math.exp(-dt * 7);
     }
 
     // Widen the field of view with speed for a sense of pace.
+    if (seat) {
+      const want = (seat.fov ?? 60) + Math.min(Math.abs(speed) / 50, 1) * 5 + this.fovBoost * 0.5;
+      cam.fov = this.snapNext ? want : cam.fov + (want - cam.fov) * damp(3, dt);
+      cam.updateProjectionMatrix();
+      this.snapNext = false;
+      return;
+    }
     const base = this.mode === 'hood' || this.mode === 'bumper' ? 70 : this.mode === 'cinematic' ? 45 : 62;
     const targetFov = base + Math.min(Math.abs(speed) / 50, 1) * (this.mode === 'cinematic' ? 0 : 14) + this.fovBoost;
     cam.fov = this.snapNext ? targetFov : cam.fov + (targetFov - cam.fov) * damp(3, dt);
     cam.updateProjectionMatrix();
     this.snapNext = false;
+  }
+
+  /**
+   * The driver's eyes. The view belongs to the car but the neck takes up part of its pitch and roll;
+   * the head gives a few centimetres to braking, cornering and bumps, and looks a little into a bend.
+   */
+  private sit(dt: number, seat: Seat, carPos: THREE.Vector3, carQuat: THREE.Quaternion, heading: number, speed: number) {
+    const h = this.head, cam = this.camera, lim = THREE.MathUtils.clamp, gun = seat.kind === 'tank' || seat.kind === 'truck';
+    if (this.snapNext) {
+      Object.assign(h, { v: speed, yaw: heading, y: carPos.y, vy: 0, ax: 0, az: 0, lift: 0, liftV: 0, turn: 0 });
+    } else if (dt > 1e-4) {
+      const t = Math.max(dt, 0.004), rate = Math.atan2(Math.sin(heading - h.yaw), Math.cos(heading - h.yaw)) / t, vy = (carPos.y - h.y) / t;
+      h.az += (lim((speed - h.v) / t, -14, 14) - h.az) * damp(5, dt);
+      h.ax += (lim(rate * speed, -12, 12) - h.ax) * damp(4, dt);
+      // Bumps: a soft spring, so a kerb is a nod and suspension chatter is nothing.
+      const push = lim((vy - h.vy) / t, -25, 25), step = Math.min(dt, 0.033);
+      h.liftV += (-push * 0.05 - h.lift * 160 - h.liftV * 20) * step;
+      h.lift = lim(h.lift + h.liftV * step, -0.03, 0.03);
+      const into = gun || this.lookBack || speed < 2 ? 0 : lim(rate * 0.3, -0.26, 0.26);
+      h.turn += (into - h.turn) * damp(3.2, dt);
+      h.v = speed;
+      h.yaw = heading;
+      h.y = carPos.y;
+      h.vy = vy;
+    }
+    // Neck: part of the way from the car's attitude to level (a bike's rider keeps his head up in a bend).
+    this.q1.copy(carQuat);
+    const up = 1 - 2 * (carQuat.x * carQuat.x + carQuat.z * carQuat.z);
+    if (up > 0.5) this.q1.slerp(this.q2.setFromAxisAngle(this.tmp.set(0, 1, 0), heading), (seat.kind === 'bike' ? 0.5 : 0.25) * Math.min(1, (up - 0.5) * 4));
+
+    const eye = this.eye.copy(this.lookBack ? seat.back : seat.eye);
+    if (seat.mount) {
+      eye.applyAxisAngle(this.tmp.set(0, 1, 0), seat.mount.rotation.y).add(seat.mount.position);
+      eye.y += h.lift;
+    } else {
+      const k = this.lookBack ? 0.4 : 1;
+      eye.x += lim(-h.ax * 0.0035, -0.035, 0.035) * k;
+      eye.y += h.lift + lim(h.az * 0.0008, -0.012, 0.012) * k;
+      eye.z += lim(-h.az * 0.0045, -0.03, 0.045) * k;
+    }
+    cam.position.copy(eye).applyQuaternion(carQuat).add(carPos);
+    const yaw = h.turn + (gun ? this.aimYaw : 0) + (this.lookBack ? Math.PI : 0), pitch = (this.lookBack ? 0.06 : seat.pitch) + lim(-h.az * 0.0022, -0.012, 0.024);
+    // The camera looks down its own −z: half a turn from the car's nose.
+    this.q2.setFromAxisAngle(this.tmp.set(0, 1, 0), yaw + Math.PI);
+    cam.quaternion.copy(this.q1).multiply(this.q2);
+    this.q2.setFromAxisAngle(this.tmp.set(1, 0, 0), -pitch);
+    cam.quaternion.multiply(this.q2);
   }
 }

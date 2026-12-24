@@ -1,4 +1,5 @@
 import type { RoadGraph } from '../world/delhi/RoadGraph';
+import type { BotLevel } from './RaceBots';
 import FROZEN from './events.frozen.json' with { type: 'json' };
 
 export type EventKind = 'sprint' | 'circuit' | 'timetrial' | 'rush' | 'delivery';
@@ -245,6 +246,30 @@ export function generateEvents(graph: RoadGraph, hub?: { x: number; z: number },
 
 /** Kinds raced against rivals (the rest are against the clock: trials, rushes, deliveries). */
 export const RACEABLE: Record<EventKind, boolean> = { sprint: true, circuit: true, timetrial: false, rush: false, delivery: false };
+
+/** Out of 100 races, how many have a gang in the field at each tier (a race with one on Easy has one on Medium and Hard too). */
+const GANG_SHARE: Record<BotLevel, number> = { easy: 17, medium: 36, hard: 56 };
+
+/** The game's first event, and a South Delhi one whose lanes are too narrow for cars that barge. */
+const NO_GANG = new Set(['sprint0', 'south:sprint0']);
+
+/**
+ * How many of a race's rivals are gangsters (0 to 2): fixed by the event and tier, so the same race
+ * always has the same field. Never in the short easy ones, nor in the first event of the game.
+ */
+export function gangCars(e: EventDef, level: BotLevel): number {
+  if (!RACEABLE[e.kind] || NO_GANG.has(e.id) || eventDifficulty(e) === 0) return 0;
+  let h = 2166136261;
+  for (const c of `gang:${e.id}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  const n = ((h ^ (h >>> 12)) >>> 0) % 100;
+  return n >= GANG_SHARE[level] ? 0 : level === 'hard' && n < 30 ? 2 : 1;
+}
+
+/** Extra prize for winning against a gang (₹), on top of the tier's (`pay`: its multiplier). */
+export function gangBonus(e: EventDef, level: BotLevel, pay: number) {
+  return Math.round((e.reward[0] * pay * 0.15 * gangCars(e, level)) / 50) * 50;
+}
 
 /** One-line description of each kind, for the events screen. */
 export const EVENT_BLURBS: Record<EventKind, string> = {

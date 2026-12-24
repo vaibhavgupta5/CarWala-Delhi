@@ -147,6 +147,11 @@ export interface StreamStats {
   worstStepMs: number;
 }
 
+/** Marks something that never moves, so its shader inputs aren't worked out again for every draw (see createRenderer.ts). */
+const still = (o: THREE.Object3D) => {
+  (o as THREE.Object3D & { still?: boolean }).still = true;
+};
+
 /**
  * Streams the Delhi map around the car. Tiles are fetched and parsed in a
  * worker; meshes and colliders are created on the main thread a few steps
@@ -264,6 +269,25 @@ export class DelhiWorld {
     this.proxyRoot.matrixAutoUpdate = false;
     this.root.add(this.tilesRoot, this.proxyRoot, this.skylineRoot);
     this.skylineRoot.matrixAutoUpdate = false;
+    // Thousands of parts that never move: walked only when something was added or the whole map moved.
+    for (const g of [this.tilesRoot, this.proxyRoot, this.skylineRoot]) {
+      const walk = g.updateMatrixWorld, add = g.add;
+      let kids = 1, x = NaN, y = NaN, z = NaN;
+      // (`force` is no guide: the scene passes it down on every frame.)
+      g.updateMatrixWorld = function () {
+        const e = this.parent!.matrixWorld.elements;
+        if (kids === 0 && e[12] === x && e[13] === y && e[14] === z) return;
+        kids = 0;
+        x = e[12];
+        y = e[13];
+        z = e[14];
+        walk.call(this, true);
+      };
+      g.add = function (...o) {
+        kids++;
+        return add.apply(this, o);
+      };
+    }
     this.proxyMat = proxyMat;
 
     this.worker = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' });
@@ -337,6 +361,7 @@ export class DelhiWorld {
         if (!mat) this.skyMats.set(mh.mat, (mat = new SkylineMaterial(this.mats[mh.mat] as THREE.MeshStandardMaterial)));
         const mesh = new THREE.Mesh(g, mat);
         mesh.matrixAutoUpdate = false;
+        still(mesh);
         group.add(mesh);
       }
       this.skylineRoot.add(group);
@@ -568,6 +593,7 @@ export class DelhiWorld {
       const boards = this.signsByTile.get(t.key);
       if (boards) group.add(this.boardMesh(boards));
       group.updateMatrixWorld(true);
+      group.traverse(still);
       this.tilesRoot.add(group);
       t.group = group;
     });
@@ -712,7 +738,10 @@ export class DelhiWorld {
       stand.layers.set(REFLECT_LAYER);
       stand.receiveShadow = true;
     }
-    for (const m of t.proxies) this.proxyRoot.add(m);
+    for (const m of t.proxies) {
+      still(m);
+      this.proxyRoot.add(m);
+    }
   }
 
   private unload(t: Tile) {

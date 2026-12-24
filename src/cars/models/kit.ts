@@ -244,9 +244,9 @@ function blob() {
   c.width = c.height = 128;
   const g = c.getContext('2d')!;
   const grad = g.createRadialGradient(64, 64, 10, 64, 64, 64);
-  grad.addColorStop(0, 'rgba(255,255,255,1)');
-  grad.addColorStop(0.6, 'rgba(255,255,255,0.6)');
-  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  grad.addColorStop(0, '#fff');
+  grad.addColorStop(0.6, '#999');
+  grad.addColorStop(1, '#000');
   g.fillStyle = grad;
   g.fillRect(0, 0, 128, 128);
   blobTex = new THREE.CanvasTexture(c);

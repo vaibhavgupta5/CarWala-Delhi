@@ -66,6 +66,14 @@
 .ev-medal.silver { background: #c0c6cc; }
 .ev-medal.bronze { background: #c27c43; }
 
+/* Gang cars in a race: a small skull, on the cards, the detail pane, the race HUD and the results. */
+.gang-mark { display: inline-block; flex: none; width: 13px; height: 13px; vertical-align: -2px; background: #ff5a4a; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 1C4.4 1 1.8 3.4 1.8 6.7c0 2 .9 3.4 2.2 4.3v2.6c0 .8.5 1.4 1.300 1.400h5.400c.8 0 1.300-.6 1.300-1.400V11c1.300-.9 2.200-2.300 2.200-4.300C14.200 3.400 11.600 1 8 1zM5.300 5.300a1.700 1.700 0 1 1 0 3.400 1.700 1.700 0 0 1 0-3.400zm5.400 0a1.700 1.700 0 1 1 0 3.400 1.700 1.700 0 0 1 0-3.400zM8 8.800l1.100 2H6.900zM6.200 12.500h.8V15h-.8zm2.800 0h.8V15H9z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.ev-gang { position: absolute; top: 8px; right: 8px; display: flex; align-items: center; gap: 5px; padding: 3px 7px; font: 800 11px/1 var(--ui-font); color: #fff; background: rgba(0, 0, 0, 0.72); }
+.ev-gang.low { top: 31px; }
+.ev-rivals .ev-d-gang { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin: 0; padding: 7px 10px; font: 700 12.5px/1.3 var(--ui-font); color: #fff; background: rgba(255, 60, 45, 0.16); }
+.ev-d-gang b { color: var(--t-sun1); }
+.er-gang b { color: #ffd56a; }
+
 /* Difficulty pips: four bars, filled to the level. */
 .ev-diff { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
 .ev-diff i { width: 4px; background: rgba(255, 255, 255, 0.18); transform: skewX(-12deg); }
@@ -190,6 +198,7 @@
 .race-board li { display: grid; grid-template-columns: 18px 6px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 5px 9px; font: 700 13px/1 var(--ui-font); background: rgba(8, 8, 12, 0.72); }
 .race-board li i { font: 800 13px/1 var(--ui-font); opacity: 0.8; }
 .race-board li s { width: 6px; height: 14px; text-decoration: none; transform: skewX(-12deg); }
+.race-board li .gang-mark { justify-self: center; margin: 0 -4px; width: 12px; height: 12px; opacity: 1; }
 .race-board li span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .race-board li em { font: 700 11.5px/1 var(--ui-font); font-style: normal; opacity: 0.75; font-variant-numeric: tabular-nums; }
 .race-board li.you { color: #0b0d12; background: var(--t-rim, #ff4fa3); }
@@ -202,6 +211,7 @@
 .er-table td { padding: 6px 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
 .er-table td:first-child { width: 22px; font: 800 15px/1 var(--ui-font); opacity: 0.8; }
 .er-table td:nth-child(2) s { display: inline-block; width: 6px; height: 14px; margin-right: 8px; vertical-align: -2px; transform: skewX(-12deg); text-decoration: none; }
+.er-table .gang-mark { margin: 0 4px 0 -3px; }
 .er-table td small { display: block; margin: 2px 0 0 14px; font-size: 11px; font-weight: 600; opacity: 0.6; }
 .er-table td:nth-child(3), .er-table td:nth-child(4) { text-align: right; white-space: nowrap; }
 .er-table td:nth-child(4) { color: #ffd56a; }

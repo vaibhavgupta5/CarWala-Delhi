@@ -5,7 +5,7 @@ import type { Edge, RoadGraph, Sample } from '../world/delhi/RoadGraph';
 import { CLOTHES, SAREES, SCHOOL_BOTTOMS, SCHOOL_TOPS, SKIN_TONES, TROUSERS, TURBANS } from './meshes';
 import { flushInstances } from '../render/instancing';
 import { FEATURE, makeLook, People, peopleLod, peopleShadow, TYPES, type Look as Figure } from './people';
-import { distanceFade, FightDirector, J, LEG, lineBlocked, moveAmount, nextBeat, NJ, phaseRate, runBlend, threatens, walkPose, type BlowKind } from './crowdLogic';
+import { distanceFade, FightDirector, FOLDED, J, LEG, lineBlocked, moveAmount, nextBeat, NJ, phaseRate, runBlend, threatens, walkPose, type BlowKind } from './crowdLogic';
 
 const CAP = 560;
 /** Puffs of dust and flying chappals at once. */
@@ -2333,10 +2333,7 @@ export class Crowd {
         o[J.headP] = -0.12;
         break;
       case 3:
-        // Arms folded.
-        o[J.shL] = o[J.shR] = -0.3;
-        o[J.elL] = o[J.elR] = -1.65;
-        o[J.asL] = o[J.asR] = -0.3;
+        for (const [i, v] of p.fem ? FOLDED.woman : FOLDED.man) o[i] = v;
         break;
       case 4:
         // Holding a fighter back: arms out against their chest.

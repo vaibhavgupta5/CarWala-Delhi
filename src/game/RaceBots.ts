@@ -1,12 +1,15 @@
 import * as THREE from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Game } from './Game';
-import type { EventDef } from './events';
+import { gangCars, type EventDef } from './events';
 import { VisualCar } from '../net/VisualCar';
 import { CARS, carById, carClass, type CarDef } from '../cars/catalog';
 import type { Edge, RoadGraph } from '../world/delhi/RoadGraph';
 import type { OtherBody } from '../city/Traffic';
 import { NpcBoxes, contactPoint, give, inertiaOf, satBoxes, shareHit, type Body2, type HitTaker, type Share } from '../city/contacts';
 import { dentBody } from '../car/CarView';
+import { skull } from '../city/Gangs';
+import { buildSuvExtras } from '../city/gangMeshes';
 
 export type BotLevel = 'easy' | 'medium' | 'hard';
 
@@ -28,6 +31,21 @@ export const PLACE_PAY = [1, 0.55, 0.32, 0.18, 0.1, 0.06];
 
 const NAMES = ['Bunty', 'Pinky', 'Sunny Paaji', 'Chintu', 'Rocky', 'Goldy', 'Monty', 'Dimpy', 'Lucky', 'Happy'];
 const COLORS = [0xe8332a, 0x1f6fe0, 0xf2c230, 0x1aa36a, 0xf07a1a, 0x9b3fd8, 0x111317, 0xeeeeee];
+
+/** Gang drivers: their names, and the most damage (0..1) they can do to the player's car in one race. */
+const GANG_NAMES = ['Tijori Seth', 'Sannata Bhai', 'Zalim Zaveri', 'Ustad Dhamaka', 'Taala Lala', 'Chakku Chaudhary'];
+export const GANG_DAMAGE_CAP = 0.12;
+/** No barging in the first seconds (s) or this close to the finish (m). */
+const GANG_TRUCE = 8;
+const GANG_LAST = 30;
+/** How they go about it at each tier: seconds between barges, sideways speed into it (m/s), whether they block. */
+const GANG_WAYS: Record<BotLevel, { rest: number; push: number; block: boolean }> = {
+  easy: { rest: 9, push: 1.9, block: false },
+  medium: { rest: 6.5, push: 2.6, block: true },
+  hard: { rest: 5, push: 3.1, block: true },
+};
+/** Seconds of warning (the skull turns red, the horn goes) before it swings over. */
+const GANG_WARN = 0.35;
 
 const STEP = 2; // path resampling (m)
 const ACC = 3.6; // base straight-line acceleration (m/s²), scaled with the field's pace
@@ -257,14 +275,37 @@ export class RacePath {
     }
     // Where the road narrows, the room runs out gradually beforehand: no sideways jerk at the corner.
     const taper = 0.25 * STEP;
-    for (let i = 1; i < n; i++) {
-      this.lo[i] = Math.max(this.lo[i], this.lo[i - 1] - taper);
-      this.hi[i] = Math.min(this.hi[i], this.hi[i - 1] + taper);
+    const ease = () => {
+      for (let i = 1; i < n; i++) {
+        this.lo[i] = Math.max(this.lo[i], this.lo[i - 1] - taper);
+        this.hi[i] = Math.min(this.hi[i], this.hi[i - 1] + taper);
+      }
+      for (let i = n - 2; i >= 0; i--) {
+        this.lo[i] = Math.max(this.lo[i], this.lo[i + 1] - taper);
+        this.hi[i] = Math.min(this.hi[i], this.hi[i + 1] + taper);
+        if (this.lo[i] > this.hi[i]) this.lo[i] = this.hi[i] = (this.lo[i] + this.hi[i]) / 2;
+      }
+    };
+    ease();
+    // Nor anywhere a whole car wouldn't fit: at a tight corner between houses the line itself can be too
+    // near one, and the room is all on one side of it.
+    const p: PathPose = { x: 0, y: 0, z: 0, tx: 0, tz: 1, lo: 0, hi: 0, i: 0 };
+    const fits = (lat: number) => {
+      for (const l of [lat - CAR_HW - 0.1, lat + CAR_HW + 0.1]) for (let d = -2.4; d < 2.5; d += 0.8) if (graph.inBuilding(p.x + p.tz * l + p.tx * d, p.z - p.tx * l + p.tz * d)) return false;
+      return true;
+    };
+    for (let s = 0; s < (n - 1) * STEP; s++) {
+      this.at(s, p);
+      let l = p.lo, h = p.hi;
+      while (h > l && !fits(h)) h -= 0.1;
+      while (l < h && !fits(l)) l += 0.1;
+      if (h <= l || (h === p.hi && l === p.lo)) continue;
+      for (let i = p.i; i <= Math.min(n - 1, Math.ceil(s / STEP)); i++) {
+        this.lo[i] = Math.max(this.lo[i], l);
+        this.hi[i] = Math.min(this.hi[i], h);
+      }
     }
-    for (let i = n - 2; i >= 0; i--) {
-      this.lo[i] = Math.max(this.lo[i], this.lo[i + 1] - taper);
-      this.hi[i] = Math.min(this.hi[i], this.hi[i + 1] + taper);
-    }
+    ease();
     this.len = (n - 1) * STEP;
     // Corner speed for unit grip: sqrt(R) over an 8 m chord either side.
     for (let i = 0; i < n; i++) {
@@ -375,8 +416,40 @@ interface Ahead {
   hw: number;
 }
 
+/** What a gang driver is up to. */
+export interface Thug {
+  /** Seconds left of a barge, and until the next one may start. */
+  ram: number;
+  rest: number;
+  /** Seconds after a barge in which no other gang car starts one. */
+  lull: number;
+  /** Seconds until it swings over (the warning). */
+  warn: number;
+  /** Who it's after (null: the player), on which side of it (+1 left), and whether it has touched them yet. */
+  at: Bot | null;
+  side: number;
+  hit: boolean;
+  /** Seconds left getting in the player's way, or (below zero) of leaving them be; the line it takes; until it looks again. */
+  block: number;
+  line: number;
+  look: number;
+  /** Seconds it has spent waiting for the player to draw level (forgotten again after a while). */
+  wait: number;
+  /** Giving the player a shove from behind (held up by them), not landed yet. */
+  bump: boolean;
+  /** Barges and shoves that landed, on the player and in all (for tests). */
+  onYou: number;
+  landed: number;
+  mark: THREE.Sprite;
+  bar: THREE.Mesh;
+  /** The body it has been fitted to (it's rebuilt once loaded). */
+  fitted: unknown;
+}
+
 export interface Bot {
   name: string;
+  /** Set for a gang's car. */
+  thug: Thug | null;
   car: CarDef;
   color: number;
   view: VisualCar;
@@ -426,6 +499,8 @@ export interface Bot {
   backing: number;
   /** Seconds it still counts as being pushed along by the player (brakes only lightly). */
   pushed: number;
+  /** Seconds it has been jammed into the player's car. */
+  jam: number;
   /** Seconds since the last hit (sounds, dents). */
   hitAge: number;
   simId: number;
@@ -447,6 +522,7 @@ export interface Standing {
   s: number;
   finished: number | null;
   color: number;
+  gang: boolean;
 }
 
 const wrap = (a: number) => {
@@ -481,6 +557,10 @@ export class RaceBots implements HitTaker {
   /** Player progress along the line, updated by trackPlayer. */
   playerS = 0;
   private playerMiss = 0;
+  /** Seconds since a gang car last touched the player's, the damage they've done in this race, and the car's as last seen. */
+  private gangTouch = 9;
+  gangDamage = 0;
+  private damageWas = -1;
   readonly target: number;
 
   private game: Game;
@@ -510,10 +590,15 @@ export class RaceBots implements HitTaker {
     this.k = Math.max(0.45, Math.min(1.45, t0 / this.target));
     const names = [...NAMES].sort((a, b) => hash(a + e.id) - hash(b + e.id));
     const slots = gridSlots.filter((_, i) => i !== playerSlot);
+    // Gang cars take the places of ordinary rivals: next to the player on the grid, and the one in front.
+    const gangs = gangCars(e, level), gangAt = [2, 0].slice(0, gangs), suv = carById('fortuner');
+    const field = gangs ? pick.filter((c) => c !== suv) : pick;
+    const bosses = gangs ? [...GANG_NAMES].sort((a, b) => hash(a + e.id) - hash(b + e.id)) : [];
     for (let i = 0; i < L.count && i < slots.length; i++) {
-      const car = pick[(hash(e.id + i) + i * 7) % pick.length];
-      const color = COLORS[(i + hash(e.id)) % COLORS.length];
-      const view = new VisualCar(car.id, color);
+      const g = gangAt.indexOf(i);
+      const car = g >= 0 ? suv : field[(hash(e.id + i) + i * 7) % field.length];
+      const color = g >= 0 ? 0x050506 : COLORS[(i + hash(e.id)) % COLORS.length];
+      const view = new VisualCar(car.id, color, false, g >= 0 ? { finish: 'gloss', tint: 1, rimColor: 0x1a1b1e, plate: `DL 1C GG 000${g + 1}` } : {});
       game.scene.add(view.root);
       // Skill spread: the front of the grid isn't always the quickest.
       const skill = 1 + ((hash(`${e.id}:${level}:${i}`) % 1000) / 1000 - 0.5) * 0.07;
@@ -521,10 +606,10 @@ export class RaceBots implements HitTaker {
       const seen: OtherBody = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, hw, hl };
       game.traffic.others.push(seen);
       this.bots.push({
-        name: names[i], car, color, view, mass: (car.params.mass as number | undefined) ?? 1200, hw, hl,
+        name: g >= 0 ? bosses[g] : names[i], thug: g >= 0 ? newThug(view) : null, car, color, view, mass: (car.params.mass as number | undefined) ?? 1200, hw, hl,
         s: slots[i].s, v: 0, lat: slots[i].lat, latV: 0, latTarget: slots[i].lat, home: slots[i].lat * 0.5,
         skill, vTop: vTopRef * (0.95 + skill * 0.05), finished: null, state: 'line', st: 0, vx: 0, vz: 0, spin: 0, ox: 0, oz: 0, oyaw: 0,
-        gear: 1, gearT: 0, slow: 0, held: 0, squeeze: 0, shoving: false, nudge: 0, nudgeV: 0, backing: 0, pushed: 0, hitAge: 9, simId: 0, x: 0, y: 0, z: 0, yaw: 0, blocked: 0, seen,
+        gear: 1, gearT: 0, slow: 0, held: 0, squeeze: 0, shoving: false, nudge: 0, nudgeV: 0, backing: 0, pushed: 0, jam: 0, hitAge: 9, simId: 0, x: 0, y: 0, z: 0, yaw: 0, blocked: 0, seen,
       });
     }
     for (const b of this.bots) this.place(b, 0);
@@ -547,8 +632,8 @@ export class RaceBots implements HitTaker {
 
   /** The field in race order. */
   standings(youName: string, youCar: string, youColor: number, youFinished: number | null): Standing[] {
-    const all: Standing[] = this.bots.map((b) => ({ name: b.name, car: b.car.name, you: false, s: b.s - this.path.startS, finished: b.finished, color: b.color }));
-    all.push({ name: youName, car: youCar, you: true, s: this.playerS - this.path.startS, finished: youFinished, color: youColor });
+    const all: Standing[] = this.bots.map((b) => ({ name: b.name, car: b.car.name, you: false, s: b.s - this.path.startS, finished: b.finished, color: b.color, gang: !!b.thug }));
+    all.push({ name: youName, car: youCar, you: true, s: this.playerS - this.path.startS, finished: youFinished, color: youColor, gang: false });
     return all.sort((a, b) => {
       if (a.finished !== null || b.finished !== null) return (a.finished ?? Infinity) - (b.finished ?? Infinity);
       return b.s - a.s;
@@ -572,6 +657,7 @@ export class RaceBots implements HitTaker {
     const P = this.path;
     this.lookFrom();
     this.gatherObstacles();
+    this.capDamage(dt);
     for (const b of this.bots) {
       b.hitAge += dt;
       b.st += dt;
@@ -614,11 +700,24 @@ export class RaceBots implements HitTaker {
     // Rubber band: ease off well ahead of the player, push a little well behind.
     const gap = b.s - this.playerS;
     const rb = BOT_LEVELS[this.level].rubber;
-    if (gap > 90) want *= 1 - Math.min(0.16, ((gap - 90) / 900) * rb);
+    const thug = b.thug, ramming = thug !== null && thug.ram > 0;
+    // (A gang hardly lifts, and hurries to catch the player.)
+    if (gap > 90) want *= 1 - Math.min(0.16, ((gap - 90) / 900) * rb * (thug ? 0.5 : 1));
+    else if (thug && raceT > GANG_TRUCE && !done) {
+      const keen = thug.rest <= 0;
+      if (gap < -4 && gap > -120) want *= keen && gap > -35 ? 1.2 : 1.05;
+      // Just ahead and spoiling for it: lets the player draw level, for a moment.
+      else if (keen && gap > 3 && gap < 60 && thug.wait < 5) {
+        thug.wait += dt;
+        want *= gap < 14 ? 0.86 : 0.92;
+      } else thug.wait = Math.max(0, thug.wait - dt * 0.3);
+    }
     else if (gap < -120) want *= 1 + Math.min(0.08, ((-gap - 120) / 1200) * (1.2 - rb));
     // Held up earlier (traffic, a crash): makes up the time it lost, but not to run away from the player.
     const late = (raceT / this.target) * (P.finishS - P.startS) - (b.s - P.startS);
-    if (late > 25 && gap < 40) want *= 1 + Math.min(0.3, (late - 25) / 500) * Math.min(1, (40 - gap) / 40);
+    // (A gang far off its own time makes some of it up wherever the player is.)
+    const keenness = Math.max(Math.min(1, (40 - gap) / 40), thug ? Math.min(0.6, (late - 150) / 600) : 0);
+    if (late > 25 && keenness > 0) want *= 1 + Math.min(0.3, (late - 25) / 500) * keenness;
     // Over the line: roll to a stop on the run-out, at the left kerb (parked in the middle of the road
     // they jammed the traffic back over the finish).
     if (done) {
@@ -631,16 +730,18 @@ export class RaceBots implements HitTaker {
     const squeezing = b.squeeze > 0;
     b.squeeze -= dt;
     // Room to leave beside a car; on the grid and into the first bend everybody gets a bit more.
-    const margin = squeezing ? 0.12 : raceT < 5 ? 0.6 : 0.45;
+    const margin = squeezing ? 0.12 : raceT < 5 ? 0.6 : thug && raceT > GANG_TRUCE && thug.rest <= 0 && gap < 0 && gap > -25 ? 0.18 : 0.45;
     const edge = squeezing ? this.shoulder(b) : 0;
     const lo = pose.lo - edge, hi = pose.hi + edge;
     const reach = 12 + b.v * 1.3 + (b.v * b.v) / 13;
     this.lookAhead(b, reach);
-    let follow = Infinity, blocked = false, byYou = false, heavy = false, yourV = 0;
+    let follow = Infinity, blocked = false, close = false, byYou = false, heavy = false, yourV = 0;
     for (const a of this.around) {
       // Ahead only: one alongside is kept apart sideways, not followed.
       const room = a.ds - a.hl - b.hl;
       if (room < -1 || a.ds < 0) continue;
+      // (Nor the one it's barging.)
+      if (ramming && room < 0.2 && (thug!.at ? a.o.bot === thug!.at : a.o.you)) continue;
       const w = a.hw + b.hw;
       const inWay = Math.abs(a.lat - b.latTarget) < w + margin - 0.15;
       // Still in front of it while pulling out: brake if there isn't the road left to get clear.
@@ -648,6 +749,7 @@ export class RaceBots implements HitTaker {
       const tooLate = clear > 0 && room < clear * (b.v - a.v) + (inWay ? 1 : 0.3);
       if ((!inWay && !tooLate) || a.v > b.v + 0.5) continue;
       if (inWay) blocked = true;
+      if (tooLate) close = true;
       const keep = squeezing && !a.o.you && !a.o.bot && !a.o.heavy ? -0.3 : raceT < 5 ? 2 : inWay ? 1 : 0.3;
       // Off the brakes only if it could still stop behind it (or match its speed).
       const v = Math.max(0, a.v), r = Math.max(0, room - keep);
@@ -662,7 +764,8 @@ export class RaceBots implements HitTaker {
     if (blocked) {
       // Look for a clear line: nearest first.
       let best = NaN, cost = Infinity;
-      for (let l = lo; l <= hi + 1e-3; l += 0.6) {
+      for (let n = Math.ceil((hi - lo) / 0.6 - 1e-3), i = 0; i <= n; i++) {
+        const l = Math.min(hi, lo + i * 0.6);
         const c = Math.abs(l - b.lat) + Math.abs(l - b.latTarget) * 0.3;
         if (c < cost && !this.busy(b, l, reach, margin)) {
           best = l;
@@ -674,20 +777,50 @@ export class RaceBots implements HitTaker {
         if (Math.abs(best - b.lat) > 2) want *= 0.92;
         b.latTarget = best;
       }
-    } else if (!this.busy(b, b.home, reach, margin)) {
-      b.latTarget += (clamp(b.home, pose.lo, pose.hi) - b.latTarget) * Math.min(1, dt * 0.6);
+    } else {
+      const block = thug !== null && !done && this.blocking(b, thug, dt, raceT), home = block ? thug.line : thug && !done && raceT > GANG_TRUCE && thug.rest <= 0 ? this.flank(b, pose) : b.home;
+      if (!this.busy(b, home, reach, margin)) b.latTarget += (clamp(home, pose.lo, pose.hi) - b.latTarget) * Math.min(1, dt * (home !== b.home ? 1.8 : 0.6));
+    }
+    const prey = thug ? this.barge(b, thug, dt, raceT, close || done) : null;
+    if (prey) {
+      // Keeps level with them, then swings over.
+      if (thug!.warn <= 0) b.latTarget = prey.lat;
+      want = clamp(prey.v + prey.ds * 0.9, Math.min(pace, prey.v * 0.9), pace * 1.12);
+    }
+    // Side by side where the road is about to be too narrow for two: the one behind lets the other go first
+    // (a gang lets the player go even from level; a bus always goes first), unless they're standing: it would wait there for good.
+    if (!done) {
+      for (const a of this.around) {
+        if (!(a.o.you || a.o.bot || a.o.heavy) || a.v < 1.5 || Math.abs(a.ds) > a.hl + b.hl + 0.2 || a.ds < (a.o.you && thug ? -1.5 : 0) || Math.abs(a.lat - b.lat) < 0.9) continue;
+        for (let d = 0; d <= b.v * 1.4; d += 3) {
+          const p = P.at(b.s + d, this.pose2), al = clamp(a.lat, p.lo, p.hi);
+          if ((b.lat > a.lat ? p.hi - al : al - p.lo) > a.hw + b.hw) continue;
+          if (thug) {
+            if (thug.ram > 0) thug.rest = 1.5;
+            thug.ram = 0;
+          }
+          want = Math.min(want, Math.max(1.5, a.v - 3));
+          break;
+        }
+      }
     }
     want = Math.min(want, follow);
     b.blocked += blocked ? dt : 0;
 
     // Held up: after a while it squeezes past, on the verge if need be; stuck behind a dawdling
     // player it gives them a nudge (not on Easy).
-    const slowed = !done && follow < pace * 0.5 && b.v < pace * 0.6;
+    // (Wedged counts too: cars across the road on either side of it, touching, and nothing right ahead to follow.)
+    const wedged = !done && b.slow > 1 && want > 1.5 && follow > 2.5;
+    const slowed = wedged || (!done && follow < pace * 0.5 && b.v < pace * 0.6);
     b.held = slowed ? b.held + dt : b.v > 3.5 ? Math.max(0, b.held - dt * 2) : b.held;
     b.slow = b.v < 1 && !done ? b.slow + dt : 0;
     if (b.held > 2.5 && b.squeeze <= 0) b.squeeze = 4;
     b.nudge -= dt;
-    if (byYou && b.held > 6 && b.nudge <= 0 && this.level !== 'easy') {
+    if (byYou && b.held > (thug ? 4 : 6) && b.nudge <= 0 && this.level !== 'easy' && !(thug && thug.rest > 0)) {
+      if (thug) {
+        thug.rest = GANG_WAYS[this.level].rest;
+        thug.bump = true;
+      }
       b.nudge = 2;
       b.nudgeV = Math.min(pace, Math.max(0, yourV) + 2.8);
       b.held = 2.5;
@@ -695,13 +828,14 @@ export class RaceBots implements HitTaker {
     if (byYou && b.nudge > 0) want = b.nudgeV;
     // Nose to tail with something that won't move: backs up a little to get the room to go round it.
     b.backing -= dt;
-    if (b.backing < -8 && b.nudge <= 0 && b.slow > 1.5 && follow < 0.4 && (byYou || heavy || b.slow > 5)) b.backing = 1.6;
+    if (b.backing < (b.slow > 5 ? -3 : -8) && b.nudge <= 0 && b.slow > 1.5 && follow < 0.4 && (byYou || heavy || b.slow > 5)) b.backing = b.slow > 5 ? 2.6 : 1.6;
     if (b.backing > 0) {
-      for (const a of this.around) if (a.ds < 0 && a.ds + a.hl + b.hl > -0.8 && Math.abs(a.lat - b.lat) < a.hw + b.hw) b.backing = 0;
+      // (Boxed in for long: it pushes a bike or a small car behind it back.)
+      for (const a of this.around) if (a.ds < 0 && !(b.slow > 5 && !a.o.you && !a.o.bot && !a.o.heavy) && a.ds + a.hl + b.hl > -0.8 && Math.abs(a.lat - b.lat) < a.hw + b.hw) b.backing = 0;
       if (b.backing > 0) want = -1.6;
     }
     // Behind traffic that isn't going anywhere: it leans on it and shoves through.
-    b.shoving = b.held > 4 && !byYou && !heavy && follow < 2.5;
+    b.shoving = b.held > 4 && (wedged || (!byYou && !heavy && follow < 2.5) || (b.shoving && wedged) || (b.backing > 0 && b.slow > 5));
     if (b.shoving && b.backing <= 0) want = Math.min(pace, 2.5);
     if (b.slow > 9 && this.putBack(b, true)) return;
 
@@ -712,7 +846,9 @@ export class RaceBots implements HitTaker {
     b.pushed -= dt;
     // Steering: lateral offset towards its target, rate limited.
     b.latTarget = clamp(b.latTarget, lo, hi);
-    const roll = Math.max(0, b.v), maxLatV = Math.min(roll * 0.5, 1 + roll * 0.12);
+    const roll = Math.max(0, b.v), moving = b.backing > 0 ? Math.abs(b.v) : roll, push = GANG_WAYS[this.level].push;
+    // (A barge: a set speed into it, then only a lean.)
+    const maxLatV = Math.min(moving * 0.5, prey && thug!.warn <= 0 ? (thug!.hit ? 0.8 : push) : 1 + roll * 0.12);
     b.latV += (clamp((b.latTarget - b.lat) * 1.8, -maxLatV, maxLatV) - b.latV) * Math.min(1, dt * 5);
     b.lat += b.latV * dt;
     // A corner of it scraping a wall while it gets back into place: in at once.
@@ -735,6 +871,127 @@ export class RaceBots implements HitTaker {
     b.ox *= f;
     b.oz *= f;
     b.oyaw *= Math.exp((-roll * dt) / 4 - dt * 0.5);
+  }
+
+  /**
+   * A gang driver and whoever is alongside: a moment's warning, then it swings over into them, leans on
+   * them for a bit and lets go for some seconds. Returns who it's after just now. Never with a wall or
+   * a post close to the target's other side (nobody gets pinned), at low speed, in the first seconds or
+   * near the finish.
+   */
+  private barge(b: Bot, t: Thug, dt: number, raceT: number, busy: boolean): Ahead | null {
+    const P = this.path;
+    t.rest -= dt;
+    t.lull -= dt;
+    const over = busy || b.s > P.finishS - GANG_LAST;
+    if (t.ram <= 0) {
+      if (over || t.rest > 0 || raceT < GANG_TRUCE || b.v < 6) return null;
+      // One at a time: two of them would crush a car between them.
+      for (const o of this.bots) if (o !== b && o.thug && (o.thug.ram > 0 || o.thug.lull > 0)) return null;
+      for (const a of this.around) {
+        if (!this.fairGame(a) || Math.abs(a.ds) > a.hl + b.hl - 0.7) continue;
+        const side = Math.sign(a.lat - b.lat), gap = Math.abs(a.lat - b.lat) - a.hw - b.hw;
+        if (gap < -0.2 || gap > 3 || !this.openPast(b, a, side, 1.6)) continue;
+        t.ram = 3;
+        t.warn = GANG_WARN;
+        t.at = a.o.bot ?? null;
+        t.side = side;
+        t.hit = false;
+        if (a.o.you) this.game.traffic.events.honk('car', b.x, b.z);
+        break;
+      }
+      return null;
+    }
+    t.ram -= dt;
+    t.warn -= dt;
+    let prey: Ahead | null = null;
+    for (const a of this.around) if (t.at ? a.o.bot === t.at : a.o.you) prey = a;
+    if (t.ram <= 0 || over || !prey || !this.fairGame(prey) || Math.abs(prey.ds) > prey.hl + b.hl || !this.openPast(b, prey, t.side, 1)) {
+      // Done: draws off a little.
+      t.ram = 0;
+      t.rest = GANG_WAYS[this.level].rest * (t.hit ? 1 : 0.4);
+      t.wait = 0;
+      t.lull = 2.5;
+      b.latTarget = b.lat - t.side * 0.7;
+      return null;
+    }
+    return prey;
+  }
+
+  /** The line that brings a gang car up beside the player just ahead (its own if they're not there, or there isn't the room). */
+  private flank(b: Bot, p: PathPose) {
+    for (const a of this.around) {
+      if (!a.o.you || a.ds < 2 || a.ds > 25) continue;
+      const w = a.hw + b.hw + 0.35, l = a.lat + w <= p.hi, r = a.lat - w >= p.lo;
+      if (l && (!r || b.lat > a.lat)) return a.lat + w;
+      if (r) return a.lat - w;
+    }
+    return b.home;
+  }
+
+  /** Whether a gang may have a go at this one: the player or an ordinary rival, still racing and moving. */
+  private fairGame(a: Ahead) {
+    return a.v > 5 && (a.o.you ? this.playerS < this.path.finishS - GANG_LAST : !!a.o.bot && !a.o.bot.thug && a.o.bot.finished === null && a.o.bot.state === 'line');
+  }
+
+  /** Whether there is `room` m free of walls, posts and other cars on the far side of a car alongside, here and over the next second and a half. */
+  private openPast(b: Bot, a: Ahead, side: number, room: number) {
+    const g = this.game, p = this.pose2;
+    for (const c of this.around) {
+      const d = (c.lat - a.lat) * side;
+      if (c !== a && d > 0 && d - c.hw - a.hw < room && Math.abs(c.ds - a.ds) < c.hl + a.hl + 1.5) return false;
+    }
+    for (let k = 0; k <= 4; k++) {
+      this.path.at(b.s + a.ds + b.v * 0.4 * k, p);
+      for (let r = 0.4; r <= room; r += 0.6) {
+        const lat = a.lat + side * (a.hw + r), x = p.x + p.tz * lat, z = p.z - p.tx * lat;
+        if (g.graph.inBuilding(x, z) || g.postNear(x, z, 0.4)) return false;
+      }
+    }
+    return true;
+  }
+
+  /** Whether a gang car ahead of the player is getting in their way now: a few seconds at a time, its line a bit behind theirs. */
+  private blocking(b: Bot, t: Thug, dt: number, raceT: number) {
+    if (!GANG_WAYS[this.level].block) return false;
+    t.block -= dt;
+    t.look -= dt;
+    if (t.block < -4 && raceT > GANG_TRUCE) t.block = 5;
+    if (t.block <= 0) return false;
+    let you: Ahead | null = null;
+    for (const a of this.around) if (a.o.you && a.ds < -b.hl - a.hl) you = a;
+    if (!you || you.v < 5) return false;
+    // It only looks in the mirror now and then: a quick change of line gets past.
+    if (t.look <= 0) {
+      t.look = 1.3;
+      t.line = you.lat;
+    }
+    return true;
+  }
+
+  /** A barge has made contact: a short lean, then it lets go. */
+  private landed(t: Thug, you: boolean) {
+    if (t.ram <= 0 || t.hit) return;
+    t.hit = true;
+    t.ram = Math.min(t.ram, 0.45);
+    t.landed++;
+    if (you) t.onYou++;
+  }
+
+  /** Whatever gang cars do to the player's car, it stops at the cap for the race (the player's own crashes count in full). */
+  private capDamage(dt: number) {
+    const own = this.game.save.data.owned?.[this.game.save.data.current];
+    if (!own) return;
+    // (One right beside the car counts too: shoved into a wall by it, that's its doing.)
+    const p = this.game.car.position, P = this.game.traffic.player;
+    for (const b of this.bots) if (b.thug && Math.abs(b.x - p.x) < 7 && Math.abs(b.z - p.z) < 7 && satBoxes(p.x, p.z, this.game.carYaw, P.hw + 0.8, P.hl + 0.8, b.x, b.z, b.yaw, b.hw, b.hl)) this.gangTouch = 0;
+    if (this.damageWas >= 0 && own.damage > this.damageWas && this.gangTouch < 0.3) {
+      const grew = own.damage - this.damageWas, take = Math.min(grew, GANG_DAMAGE_CAP - this.gangDamage);
+      this.gangDamage += take;
+      own.damage = this.damageWas + take;
+    }
+    this.gangTouch += dt;
+    this.damageWas = own.damage;
   }
 
   /** What is on the road round a bot, along the race line: from just behind to `reach` m ahead. */
@@ -761,8 +1018,10 @@ export class RaceBots implements HitTaker {
   private busy(b: Bot, lat: number, reach: number, margin: number) {
     for (const a of this.around) {
       if (Math.abs(a.lat - lat) >= a.hw + b.hw + margin) continue;
+      // (Queued up behind it already: no hindrance either.)
+      if (b.v < 3 && a.ds + a.hl + b.hl < 0.3 && Math.abs(a.lat - b.lat) < a.hw + b.hw) continue;
       const rear = a.ds + a.hl + b.hl, front = a.ds - a.hl - b.hl;
-      if (rear < -Math.max(0, a.v - b.v) * 0.8 - 0.5) continue;
+      if (rear < -Math.max(0, a.v - b.v) * 0.8 - (Math.abs(a.v) < 0.3 ? 0 : 0.5)) continue;
       // Ahead and going at least as fast: no hindrance. Oncoming: seen from further off.
       if (front > 3 && a.v > b.v + 0.5) continue;
       if (front > reach && a.v > -1) continue;
@@ -893,6 +1152,17 @@ export class RaceBots implements HitTaker {
     const steer = b.gear > 0 ? clamp(err * 1.3, -0.6, 0.6) : -Math.sign(err) * 0.55;
     const rate = (b.v / b.car.wheelbase) * Math.tan(steer);
     const nyaw = b.yaw + rate * dt, nx = b.x + Math.sin(nyaw) * b.v * dt, nz = b.z + Math.cos(nyaw) * b.v * dt;
+    // Come to rest against a wall: eased off it first, towards the road and straight.
+    if (this.hits(b, b.x, b.z, b.yaw) > 0) {
+      const dx = p.x - b.x, dz = p.z - b.z, l = Math.hypot(dx, dz), m = Math.min(l, 1.5 * dt);
+      if (l > 0) {
+        b.x += (dx / l) * m;
+        b.z += (dz / l) * m;
+      }
+      b.yaw += clamp(wrap(Math.atan2(p.tx, p.tz) - b.yaw), -1.2 * dt, 1.2 * dt);
+      b.v = b.vx = b.vz = b.spin = 0;
+      return;
+    }
     // Never into a wall, the player or another rival: the other way for a bit.
     let stop = !this.free(b, nx, nz, nyaw);
     for (const o of this.obstacles) {
@@ -986,13 +1256,14 @@ export class RaceBots implements HitTaker {
       const hard = g.traffic.strike(this.body(b), out, b.shoving);
       if (hard > 0) {
         this.shift(b, out.mx, out.mz);
+        if (b.state === 'line') this.squashed(b, dt);
         if (out.dvx || out.dvz) this.shove(b, out.dvx, out.dvz, out.spin);
         if (hard > 2.5 && b.hitAge > 0.3) {
           b.hitAge = 0;
           this.dent(b, -out.dvx, -out.dvz, hard);
         }
       }
-      for (let j = i + 1; j < this.bots.length; j++) this.pair(b, this.bots[j]);
+      for (let j = i + 1; j < this.bots.length; j++) this.pair(b, this.bots[j], dt);
       if (you) this.beside(b, you, dt);
     }
   }
@@ -1001,14 +1272,40 @@ export class RaceBots implements HitTaker {
     return { x: b.x, z: b.z, yaw: b.yaw, vx: b.vx, vz: b.vz, hw: b.hw, hl: b.hl, mass: b.mass };
   }
 
+  /** A bus or a truck closing in on it at the road's edge, with no room to give way: onto the verge if that's clear, and behind (or ahead of) it. */
+  private squashed(b: Bot, dt: number) {
+    for (const o of this.obstacles) {
+      if (!o.heavy || Math.abs(o.x - b.x) > 12 || Math.abs(o.z - b.z) > 12) continue;
+      const h = satBoxes(o.x, o.z, o.yaw, o.hw, o.hl, b.x, b.z, b.yaw, b.hw, b.hl);
+      if (!h || h.depth < 0.05) continue;
+      const p = this.path.at(b.s, this.pose), side = h.nx * p.tz - h.nz * p.tx, ahead = (o.x - b.x) * p.tx + (o.z - b.z) * p.tz > -o.hl * 0.5;
+      const edge = this.shoulder(b) + 0.1, v = o.vx * p.tx + o.vz * p.tz;
+      b.lat = clamp(b.lat + clamp(side * h.depth, -4 * dt, 4 * dt), Math.min(b.lat, p.lo - edge), Math.max(b.lat, p.hi + edge));
+      b.v = ahead ? Math.min(b.v, Math.max(0, v - 3)) : Math.max(b.v, v + 2);
+      b.s = clamp(b.s + (ahead ? -4 : 2) * dt, 0, this.path.len);
+      this.place(b, 0);
+    }
+  }
+
   /** Two rivals touching: pushed apart and the closing speed shared by mass. */
-  private pair(a: Bot, b: Bot) {
+  private pair(a: Bot, b: Bot, dt: number) {
     if (Math.abs(a.x - b.x) > 6 || Math.abs(a.z - b.z) > 6) return;
     const h = satBoxes(a.x, a.z, a.yaw, a.hw, a.hl, b.x, b.z, b.yaw, b.hw, b.hl);
     if (!h) return;
-    const { nx, nz, depth } = h, w = b.mass / (a.mass + b.mass);
+    if (a.thug?.at === b) this.landed(a.thug, false);
+    if (b.thug?.at === a) this.landed(b.thug, false);
+    const { nx, nz } = h, depth = Math.min(h.depth, 0.5), w = b.mass / (a.mass + b.mass);
     this.shift(a, -nx * depth * w, -nz * depth * w);
     this.shift(b, nx * depth * (1 - w), nz * depth * (1 - w));
+    // No room to part sideways (a narrow lane): one after the other, then.
+    if (a.state === 'line' && b.state === 'line' && (satBoxes(a.x, a.z, a.yaw, a.hw, a.hl, b.x, b.z, b.yaw, b.hw, b.hl)?.depth ?? 0) > 0.1) {
+      const front = a.s > b.s ? a : b, back = front === a ? b : a;
+      front.s = Math.min(this.path.len, front.s + 3 * dt);
+      back.s = Math.max(0, back.s - 5 * dt);
+      back.v = Math.min(back.v, Math.max(0, front.v - 2));
+      this.place(front, 0);
+      this.place(back, 0);
+    }
     const vn = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
     if (vn < 0.1 || (vn < 3 && (a.shoving || b.shoving))) return;
     const c = contactPoint(a.x, a.z, a.yaw, a.hw, a.hl, b.x, b.z, b.yaw, b.hw, b.hl), cx = c.x, cz = c.z;
@@ -1031,8 +1328,18 @@ export class RaceBots implements HitTaker {
   private beside(b: Bot, o: Obstacle, dt: number) {
     if (Math.abs(b.x - o.x) > 7 || Math.abs(b.z - o.z) > 7) return;
     const h = satBoxes(o.x, o.z, o.yaw, o.hw + 0.12, o.hl + 0.08, b.x, b.z, b.yaw, b.hw, b.hl);
-    if (!h) return;
-    const { nx, nz, depth } = h, P = this.game.traffic.player;
+    if (!h) {
+      b.jam = 0;
+      return;
+    }
+    const { nx, nz, depth } = h, P = this.game.traffic.player, t = b.thug;
+    b.jam = depth > 0.35 ? b.jam + dt : Math.max(0, b.jam - dt);
+    if (t && t.at === null) this.landed(t, true);
+    if (t && t.bump && b.nudge > 0) {
+      t.bump = false;
+      t.landed++;
+      t.onYou++;
+    }
     const m = Math.min(depth, (depth > 0.3 ? 4 : 1.5) * dt);
     this.shift(b, nx * m, nz * m);
     // Not steering into them any further.
@@ -1043,7 +1350,12 @@ export class RaceBots implements HitTaker {
       if (fwd < -0.7 && depth > (you > 0.5 ? 0.15 : 0.03)) b.v = Math.min(b.v, Math.max(0, you));
       // No room to give way at the road's edge: it edges past, it doesn't grind through.
       else if (depth > 0.25) b.v = Math.min(b.v, Math.max(0, you) + 1);
-      if (Math.abs(side) > 0.7) {
+      // Jammed together in a narrow lane (side by side at the same speed, for good): the one ahead goes on, else it drops back.
+      if (b.jam > 0.4) {
+        const ahead = (b.x - o.x) * p.tx + (b.z - o.z) * p.tz > 0 && b.jam < 2.5;
+        b.v = ahead ? Math.max(b.v, Math.max(0, you) + 2.5) : Math.min(b.v, Math.max(0, you - 3.5));
+      }
+      if (Math.abs(side) > 0.7 && !(t && t.ram > 0 && t.at === null && depth < 0.25)) {
         if (b.latV * side < 0) b.latV = 0;
         if ((b.latTarget - b.lat) * side < 0.3) b.latTarget = clamp(b.lat + side * 0.4, p.lo, p.hi);
       }
@@ -1121,7 +1433,9 @@ export class RaceBots implements HitTaker {
     let best: Bot | null = null, bd = -Infinity;
     for (const b of this.bots) {
       if (!b.simId || Math.abs(b.x - p.x) > 8 || Math.abs(b.z - p.z) > 8) continue;
-      const h = satBoxes(p.x, p.z, p.yaw, p.hw + 0.3, p.hl + 0.3, b.x, b.z, b.yaw, b.hw, b.hl);
+      // (After a hard hit by a gang the two are already some way apart by the time it's looked into.)
+      const near = b.thug ? 0.3 + Math.min(0.5, dv * 0.03) : 0.3;
+      const h = satBoxes(p.x, p.z, p.yaw, p.hw + near, p.hl + near, b.x, b.z, b.yaw, b.hw, b.hl);
       if (!h) continue;
       const facing = -(h.nx * dvx + h.nz * dvz) / dv;
       if (facing < 0.2 || facing + h.depth <= bd) continue;
@@ -1129,7 +1443,9 @@ export class RaceBots implements HitTaker {
       best = b;
     }
     if (!best) return null;
-    const b = best, sh = shareHit(p, b.x, b.z, b.yaw, b.hw, b.hl, b.mass, dvx, dvz);
+    const b = best;
+    if (b.thug) this.gangTouch = 0;
+    const sh = shareHit(p, b.x, b.z, b.yaw, b.hw, b.hl, b.mass, dvx, dvz);
     const f = (-p.mass * (1 - sh.k)) / b.mass, vx = dvx * f, vz = dvz * f;
     const spin = (b.mass * ((sh.cz - b.z) * vx - (sh.cx - b.x) * vz)) / inertiaOf(b.mass, b.hw, b.hl);
     this.shove(b, vx, vz, spin);
@@ -1179,7 +1495,27 @@ export class RaceBots implements HitTaker {
     root.position.set(b.x, b.y - b.view.car.groundY, b.z);
     root.rotation.set(-Math.atan(slope), b.yaw, 0, 'YXZ');
     if (dt > 0) b.view.update(dt, b.v, this.game.env.lampsOn, this.game.camera.position);
+    if (b.thug && dt > 0) this.mark(b, b.thug);
     Object.assign(b.seen, { x: b.x, z: b.z, yaw: b.yaw, vx: b.vx, vz: b.vz });
+  }
+
+  /** A gang car's skull (red while it's going for somebody) and bull bar. */
+  private mark(b: Bot, t: Thug) {
+    const car = b.view.car, c = this.game.camera.position, d = Math.hypot(b.x - c.x, b.z - c.z), sp = t.mark, hot = t.ram > 0 || b.nudge > 0;
+    if (t.fitted !== car) {
+      // Jet black, as the gang's own car (Gangs.buildSuv).
+      t.fitted = car;
+      car.paint.specularIntensity = 0.25;
+      car.paint.roughness = 0.16;
+      car.paint.envMapIntensity = 0.36;
+      t.bar.position.y = car.groundY;
+    }
+    t.bar.visible = car.root.visible;
+    sp.material = gangParts().marks[hot ? 1 : 0];
+    // About the same size on screen from 12 m on.
+    const k = (0.42 + clamp(d - 12, 0, 300) * 0.024) * (hot ? 1.3 : 1);
+    sp.scale.setScalar(k);
+    sp.position.y = car.groundY + b.car.height + 0.3 + k * 0.5;
   }
 
   /** Kinematic boxes in the sim for the bots near the player. */
@@ -1200,7 +1536,7 @@ export class RaceBots implements HitTaker {
 
   /** Radar dots for the minimap (ids below zero: not online players). */
   dots() {
-    return this.bots.map((b, i) => ({ id: -1 - i, x: b.x, z: b.z, yaw: b.yaw, color: `#${b.color.toString(16).padStart(6, '0')}`, name: b.name }));
+    return this.bots.map((b, i) => ({ id: -1 - i, x: b.x, z: b.z, yaw: b.yaw, color: b.thug ? '#ff4b3b' : `#${b.color.toString(16).padStart(6, '0')}`, name: b.thug ? `☠ ${b.name}` : b.name }));
   }
 
   dispose() {
@@ -1210,6 +1546,8 @@ export class RaceBots implements HitTaker {
       const j = g.traffic.others.indexOf(b.seen);
       if (j >= 0) g.traffic.others.splice(j, 1);
       g.scene.remove(b.view.root);
+      // (The skull and the bull bar are shared between races.)
+      if (b.thug) b.view.root.remove(b.thug.mark, b.thug.bar);
       b.view.dispose();
       b.view.root.traverse((o) => (o as { geometry?: { dispose(): void } }).geometry?.dispose());
       if (b.simId) g.sim.removeNpc(b.simId);
@@ -1217,6 +1555,26 @@ export class RaceBots implements HitTaker {
     }
     this.bots.length = 0;
   }
+}
+
+let parts: { marks: THREE.SpriteMaterial[]; bar: THREE.BufferGeometry; steel: THREE.Material } | null = null;
+
+/** What a gang car carries, made once: the skulls (amber, red) and its bull bar and roof lamps in one piece. */
+function gangParts() {
+  if (parts) return parts;
+  const d = carById('fortuner'), x = buildSuvExtras(d.length, d.width, d.height);
+  return (parts = {
+    marks: ['#ffb020', '#ff2d2d'].map((c) => new THREE.SpriteMaterial({ map: skull(c), transparent: true, depthWrite: false, fog: false })),
+    bar: mergeGeometries([x.steel, x.rack, x.lamps])!,
+    steel: new THREE.MeshStandardMaterial({ color: 0xc9ced4, metalness: 0.7, roughness: 0.3, vertexColors: true }),
+  });
+}
+
+function newThug(view: VisualCar): Thug {
+  const p = gangParts(), mark = new THREE.Sprite(p.marks[0]), bar = new THREE.Mesh(p.bar, p.steel);
+  bar.castShadow = true;
+  view.root.add(mark, bar);
+  return { ram: 0, rest: 0, lull: 0, warn: 0, at: null, side: 1, hit: false, block: 0, line: 0, look: 0, wait: 0, bump: false, onYou: 0, landed: 0, mark, bar, fitted: null };
 }
 
 /**

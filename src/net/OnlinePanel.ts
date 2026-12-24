@@ -135,7 +135,7 @@ export function onlinePanel(net: Net, menu: Menu, prog: Progression) {
       body.replaceChildren(h('div.ol-card', {},
         h('h3', {}, 'Server offline'),
         h('p', {}, 'Carwala Online is not reachable. Single player works without it.'),
-        h('p.hint', { html: 'Run it locally with <code>npm run server</code>, then come back here.' })));
+        ...(import.meta.env.DEV ? [h('p.hint', { html: 'Run it locally with <code>npm run server</code>, then come back here.' })] : [])));
       return;
     }
     if (net.account) void net.refresh().catch(() => {});

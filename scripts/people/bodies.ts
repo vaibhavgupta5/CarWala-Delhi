@@ -228,10 +228,10 @@ const foot: Piece = {
   },
   shade: () => [0.95, 0.92, 0.9],
 };
-/** Bare shins under a saree: seen when she runs or falls. */
+/** Bare shins under a saree, up to below the knee: seen when she runs or falls. */
 const shins: Piece = {
   name: 'shins', mirror: true, slot: SLOT.skin, rough: 0.6, rig: 'body', h: 0.006, tris: [24, 10, 0], lo: [0.02, 0.1, -0.1], hi: [0.17, 0.56, 0.1], keep: 0.6,
-  f: (x, y, z) => Math.max(rod(x, y, z, [AX, 0.44, 0], [AX, 0.14, -0.012], 0.05, 0.036), 0.12 - y, y - 0.54),
+  f: (x, y, z) => Math.max(rod(x, y, z, [AX, 0.44, 0], [AX, 0.14, -0.012], 0.05, 0.036), 0.12 - y, y - 0.38),
 };
 const chappal: Piece = {
   name: 'chappal', mirror: true, slot: SLOT.shoes, rough: 0.6, rig: 'foot', h: 0.0042, tris: [64, 14, 6], lo: [0.02, -0.01, -0.12], hi: [0.17, 0.08, 0.2],
@@ -440,7 +440,7 @@ function salwar(): Body {
     ],
     decals: [
       ...facePaint(true),
-      { on: 'kameez', view: 'ring', y0: 0.507, y1: 0.538, seg: [26, 0], slot: SLOT.accent, c: [1, 1, 1], lift: 0.007 },
+      { on: 'kameez', view: 'ring', y0: 0.507, y1: 0.538, seg: [26, 0], slot: SLOT.accent, c: [1, 1, 1], lift: 0.01 },
     ],
   };
 }

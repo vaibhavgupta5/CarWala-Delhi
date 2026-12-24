@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, uniform, vec2, vec3, vec4, float, mix, min, max, smoothstep, normalize, fract, floor, sin, dot, length, abs,
+  Fn, If, uniform, vec2, vec3, vec4, float, mix, min, max, smoothstep, normalize, fract, floor, sin, dot, length, abs,
   positionWorld, normalWorldGeometry, materialColor, materialRoughness, materialNormal, cameraViewMatrix, time, mx_noise_float,
 } from 'three/tsl';
 
@@ -17,6 +17,8 @@ export const wetU = {
   rain: uniform(0),
   /** Drops on the camera lens 0..1 (chase cameras only). */
   lens: uniform(0),
+  /** 1 while the camera is in a closed cabin: no rain falls within arm's reach (set by the game). */
+  inside: uniform(0),
   /** Lightning flash 0..1. */
   flash: uniform(0),
 };
@@ -72,13 +74,26 @@ export function applyWetNodes(m: THREE.MeshStandardMaterial) {
   const n = m as unknown as { colorNode: unknown; roughnessNode: unknown; normalNode: unknown };
   const flat = smoothstep(0.86, 0.97, normalWorldGeometry.y);
   const wet = wetU.wet.mul(mix(0.55, 1, flat));
-  const pud = puddleMask(positionWorld.xz, wetU.puddle).mul(flat).mul(smoothstep(0.05, 0.4, wetU.wet)).toVar();
+  // (Noise and ripples only while there is any water: on a dry day they were a good part of every road pixel's cost.)
+  const pud = Fn(() => {
+    const p = float(0).toVar();
+    If(wetU.wet.greaterThan(0.05), () => {
+      p.assign(puddleMask(positionWorld.xz, wetU.puddle).mul(flat).mul(smoothstep(0.05, 0.4, wetU.wet)));
+    });
+    return p;
+  })().toVar();
   // Porous asphalt darkens a lot when soaked; standing water darkens it a bit more.
   const dark = float(1).sub(wet.mul(0.45)).sub(pud.mul(0.2));
   n.colorNode = m.map ? vec4(materialColor.rgb.mul(dark), (materialColor as unknown as ReturnType<typeof vec4>).a) : materialColor.mul(dark);
   // Wet: a glossy film over the texture (its relief still breaks up reflections); puddles: near mirror.
   n.roughnessNode = mix(mix(materialRoughness, min(materialRoughness, 0.3), wet), 0.04, pud);
-  const slope = ripples(positionWorld.xz).mul(wetU.rain.mul(0.35));
+  const slope = Fn(() => {
+    const g = vec2(0).toVar();
+    If(wetU.rain.greaterThan(0.01).and(pud.greaterThan(0.001)), () => {
+      g.assign(ripples(positionWorld.xz).mul(wetU.rain.mul(0.35)));
+    });
+    return g;
+  })();
   const waterN = cameraViewMatrix.mul(vec4(normalize(vec3(slope.x.negate(), 1, slope.y.negate())), 0)).xyz;
   n.normalNode = normalize(mix(materialNormal, waterN, pud));
 }

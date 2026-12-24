@@ -2,7 +2,7 @@ import { ZONES } from '../world/zones';
 import type { Game } from '../game/Game';
 import type { Progression } from '../game/Progression';
 import { botWins, fmt, fmtShort } from '../game/Progression';
-import { DIFFICULTY_LABELS, EVENT_BLURBS, EVENT_LABELS, RACEABLE, eventDifficulty, frozenEvents, type EventDef, type EventKind } from '../game/events';
+import { DIFFICULTY_LABELS, EVENT_BLURBS, EVENT_LABELS, RACEABLE, eventDifficulty, frozenEvents, gangBonus, gangCars, type EventDef, type EventKind } from '../game/events';
 import { BOT_LEVELS, BOT_LEVEL_IDS, type BotLevel } from '../game/RaceBots';
 import { eventPreview } from './EventPreview';
 import { carById, carClass } from '../cars/catalog';
@@ -281,6 +281,7 @@ export class Menu {
       eventPreview(e, graph, 'card'),
       h(`span.ev-tag.k-${e.kind}`, {}, EVENT_LABELS[e.kind]),
       e.laps > 1 ? h('span.ev-laps', {}, `${e.laps} laps`) : null,
+      gangCars(e, this.evLevel) ? h(`span.ev-gang${e.laps > 1 ? '.low' : ''}`, { title: `Gang cars race here on ${BOT_LEVELS[this.evLevel].label}` }, h('i.gang-mark'), 'Gang') : null,
       medal || won ? h('span.ev-badges', {}, medal ? h(`span.ev-medal.${medal}`, { title: `${medal} medal` }) : null, won ? h('span.ev-won', { title: `Won against ${won} rivals` }, '1st') : null) : null,
       h('span.ev-card-body', {},
         h('b.ev-name', {}, e.name),
@@ -321,6 +322,7 @@ export class Menu {
     const raceable = RACEABLE[e.kind];
     const lv = BOT_LEVELS[this.evLevel];
     const w = botWins()[e.id] ?? {};
+    const gangs = gangCars(e, this.evLevel);
     const fact = (l: string, v: Node | string) => h('div', {}, h('dt', {}, l), h('dd', {}, v));
     const go = (level: BotLevel | null) => {
       if (!here) {
@@ -340,7 +342,8 @@ export class Menu {
           h('div.ui-seg', { role: 'radiogroup', ariaLabel: 'Rival difficulty' }, ...BOT_LEVEL_IDS.map((l) =>
             h(`button${l === this.evLevel ? '.on' : ''}`, { role: 'radio', ariaChecked: String(l === this.evLevel), 'data-k': `lvl:${l}`, title: BOT_LEVELS[l].blurb, onclick: () => { this.evLevel = l; this.render(`lvl:${l}`); } },
               BOT_LEVELS[l].label, w[l] ? h('span.count', {}, w[l] === 1 ? '★' : `${w[l]}`) : null))),
-          h('small', {}, `${lv.blurb} · 1st pays ${rupees(Math.round((e.reward[0] * lv.pay) / 10) * 10)}`)),
+          h('small', {}, `${lv.blurb} · 1st pays ${rupees(Math.round((e.reward[0] * lv.pay) / 10) * 10)}`),
+          gangs ? h('p.ev-d-gang', {}, h('i.gang-mark'), h('span', {}, `${gangs === 1 ? 'A gang car is' : `${gangs} gang cars are`} in this one, and they barge. Win for `, h('b', {}, `+${rupees(gangBonus(e, this.evLevel, lv.pay))}`))) : null),
         h('div.ev-acts', {},
           h('button.ui-btn.primary', { 'data-k': 'race', 'data-primary': '', onclick: () => go(this.evLevel) }, here ? `Race ${lv.count} rivals` : 'Travel & race'),
           h('button.ui-btn', { 'data-k': 'solo', onclick: () => go(null) }, 'Solo · time'),

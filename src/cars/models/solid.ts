@@ -365,9 +365,11 @@ const finishes = new Map<string, THREE.MeshStandardMaterial>();
  * Adds a collector's parts to `parent`, plain-coloured materials folded into one vertex-coloured
  * mesh per finish: for groups that move and so miss the car's own draw-call merge.
  */
-export function flushPlain(parts: Parts, parent: THREE.Object3D, shadow = true) {
-  const byFinish = new Map<THREE.Material, THREE.BufferGeometry[]>();
-  for (const [mat, geos] of parts.take()) {
+export function flushPlain(parts: Parts, parent: THREE.Object3D, shadow = true, crew?: Parts) {
+  const byFinish = new Map<THREE.Material, THREE.BufferGeometry[]>(), tail = new Map<THREE.Material, number>();
+  // (`crew`: the people aboard, merged in last so the view through their eyes can leave them out; see car/Seat.ts.)
+  const own = crew?.take() ?? [], all = parts.take();
+  for (const [i, [mat, geos]] of [...all, ...own].entries()) {
     const m = mat as THREE.MeshStandardMaterial;
     const plain = m.type === 'MeshStandardMaterial' && !m.map && !m.transparent && !m.emissive.getHex() && !m.vertexColors && !m.polygonOffset;
     let key: THREE.Material = mat;
@@ -384,12 +386,14 @@ export function flushPlain(parts: Parts, parent: THREE.Object3D, shadow = true) 
         return g;
       });
     }
+    if (i >= all.length) tail.set(key, (tail.get(key) ?? 0) + list.reduce((a, g) => a + (g.index ?? g.attributes.position).count, 0));
     const l = byFinish.get(key);
     if (l) l.push(...list);
     else byFinish.set(key, list);
   }
   for (const [mat, geos] of byFinish) {
     const mesh = new THREE.Mesh(mergeGeometries(geos)!, mat);
+    if (tail.has(mat)) mesh.userData.tail = tail.get(mat);
     mesh.castShadow = shadow;
     mesh.receiveShadow = true;
     parent.add(mesh);

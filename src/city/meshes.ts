@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { farCar } from '../cars/baked';
+import { belly, farCar } from '../cars/baked';
 import { carById } from '../cars/catalog';
 
 /**
@@ -68,6 +68,13 @@ export function realCar(id: string): Pick<NpcKind, 'tinted' | 'fixed' | 'half'> 
       geo.setIndex(new THREE.BufferAttribute(idx, 1));
       (g.m === 'paint' ? paint : fixed).push(colored(geo, g.m === 'paint' ? 0xffffff : (REGION[g.m] ?? REGION.dark)));
     }
+  {
+    // Closed underneath, or its shadow would have holes.
+    const p = belly(b.groups.filter((g) => !g.single).map((g) => g.pos), 0.3).map((v, i) => (i % 3 === 2 ? v + M.L / 2 - M.fo : v)), geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(p.map((_, i) => (i % 3 === 1 ? -1 : 0)), 3));
+    fixed.push(colored(geo, REGION.dark));
+  }
   const r = def.wheelRadius, z0 = M.L / 2 - M.fo;
   for (const x of [def.track / 2, -def.track / 2])
     for (const z of [z0, z0 - M.wb]) {

@@ -286,6 +286,19 @@ fn bearer(h: &HeaderMap) -> Option<String> {
     h.get("authorization")?.to_str().ok()?.strip_prefix("Bearer ").map(str::to_string)
 }
 
+/// Ctrl-C, or the SIGTERM that hosts and containers send to stop a program.
+async fn stop_signal() {
+    #[cfg(unix)]
+    if let Ok(mut term) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = term.recv() => {}
+        }
+        return;
+    }
+    let _ = tokio::signal::ctrl_c().await;
+}
+
 #[tokio::main]
 async fn main() {
     let path = std::env::var("CARWALA_DATA").unwrap_or_else(|_| "server-data/db.json".into());
@@ -332,7 +345,13 @@ async fn main() {
         .route("/api/rooms/new", post(new_room))
         .route("/api/rooms/{code}", get(room_info))
         .route("/ws", get(ws))
-        .layer(tower_http::cors::CorsLayer::permissive())
+        // The page may be on another address (a static host). `*` doesn't cover Authorization in the
+        // CORS standard, so the headers the game sends are named.
+        .layer(
+            tower_http::cors::CorsLayer::permissive()
+                .allow_headers([axum::http::header::AUTHORIZATION, axum::http::header::CONTENT_TYPE])
+                .max_age(Duration::from_secs(3600)),
+        )
         .with_state(app.clone());
 
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await.expect("bind");
@@ -340,7 +359,7 @@ async fn main() {
     let shutdown = {
         let app = app.clone();
         async move {
-            let _ = tokio::signal::ctrl_c().await;
+            stop_signal().await;
             let mut s = app.store.lock().await;
             s.dirty = true;
             s.save().await;

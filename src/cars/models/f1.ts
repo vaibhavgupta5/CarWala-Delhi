@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { float, max, mix, positionLocal, step, uniform, uv } from 'three/tsl';
 import type { CarDef } from '../catalog';
 import { paintMaterial, type BuiltCar, type CarLook } from '../CarModel';
+import { crew } from '../../car/Seat';
 import { rider } from '../Rides';
 import { V, box, canvasTex, decal, lamps, merge, Parts, pathTube, placed, restGround, shadowAndGlow, surfaceHit, tube, tyre, wheelRig } from './kit';
 import { bevelled, block, bolts, flushPlain, loops, mirrored, prism, skin, slabB, turned, type P2, type P3 } from './solid';
@@ -243,8 +244,9 @@ export function buildF1(def: CarDef, look: CarLook, mounts: [number, number, num
   parts.add(mats.carbonDark, ...pair(block(0.09, 0.004, 0.03, 0.055, 0.647, Z(0.38), 0.001)));
 
   // ---- Driver, steering wheel. ----
+  const own = new Parts();
   const hands: [THREE.Vector3, THREE.Vector3] = [V(0.125, 0.615, Z(1.045)), V(-0.125, 0.615, Z(1.045))];
-  parts.addObject(rider({
+  own.addObject(rider({
     hip: V(0, 0.31, Z(0.875)), lean: -1.38, hands, feet: [V(0.08, 0.41, Z(0.05)), V(-0.08, 0.41, Z(0.05))],
     shirt: look.color, pants: look.color, helmet: null, gloves: 0xe9e7e0,
   }));
@@ -260,14 +262,15 @@ export function buildF1(def: CarDef, look: CarLook, mounts: [number, number, num
       g.computeVertexNormals();
       return g.translate(h.x, h.y, h.z);
     };
-    parts.add(lid, cap(0.146, 0, 2, 0, 0.93, 36, 22));
-    parts.add(mats.carbonDark, cap(0.1475, 0.14, 0.86, 0.4, 0.635, 24, 6), cap(0.1475, 0.36, 0.64, 0.72, 0.8, 8, 2));
-    parts.add(mats.visor, cap(0.1495, 0.17, 0.83, 0.42, 0.61, 24, 6));
-    parts.add(trim, cap(0.1475, 0.44, 0.56, 0.02, 0.385, 4, 10), cap(0.1475, 1.42, 1.58, 0.02, 0.7, 5, 12), ...[-0.12, 0.98].map((a) => cap(0.1475, a, a + 0.14, 0.4, 0.62, 5, 6)));
-    parts.add(mats.carbonDark, ...pair(block(0.05, 0.02, 0.2, 0.1, 0.575, Z(1.42), 0.008)));
+    own.add(lid, cap(0.146, 0, 2, 0, 0.93, 36, 22));
+    own.add(mats.carbonDark, cap(0.1475, 0.14, 0.86, 0.4, 0.635, 24, 6), cap(0.1475, 0.36, 0.64, 0.72, 0.8, 8, 2));
+    own.add(mats.visor, cap(0.1495, 0.17, 0.83, 0.42, 0.61, 24, 6));
+    own.add(trim, cap(0.1475, 0.44, 0.56, 0.02, 0.385, 4, 10), cap(0.1475, 1.42, 1.58, 0.02, 0.7, 5, 12), ...[-0.12, 0.98].map((a) => cap(0.1475, a, a + 0.14, 0.4, 0.62, 5, 6)));
+    own.add(mats.carbonDark, ...pair(block(0.05, 0.02, 0.2, 0.1, 0.575, Z(1.42), 0.008)));
   }
-  parts.add(mats.carbonDark, block(0.2, 0.1, 0.028, 0, 0.61, Z(1.0), 0.012, -0.35), ...pair(block(0.036, 0.12, 0.036, 0.125, 0.61, Z(1.01), 0.014, -0.35)), tube({ x: 0, y: 0.6, z: Z(0.99) }, { x: 0, y: 0.55, z: Z(0.88) }, 0.022, 10));
-  parts.add(L.headLamp, block(0.07, 0.035, 0.004, 0, 0.628, Z(1.018), 0.001, -0.35));
+  own.add(mats.carbonDark, block(0.2, 0.1, 0.028, 0, 0.61, Z(1.0), 0.012, -0.35), ...pair(block(0.036, 0.12, 0.036, 0.125, 0.61, Z(1.01), 0.014, -0.35)), tube({ x: 0, y: 0.6, z: Z(0.99) }, { x: 0, y: 0.55, z: Z(0.88) }, 0.022, 10));
+  own.add(L.headLamp, block(0.07, 0.035, 0.004, 0, 0.628, Z(1.018), 0.001, -0.35));
+  for (const m of own.flush(body)) crew(m);
 
   // ---- Floor: leading fences, edge wing, plank, diffuser. ----
   const plan: P2[] = [[0.3, 0.62], [0.56, 0.52], [0.66, 0.72], [0.76, 1.0], [0.8, 1.35], [0.8, 2.75], [0.74, 3.0], [0.6, 3.16], [0.54, 3.3], [0.54, 3.42]];
@@ -486,5 +489,9 @@ export function buildF1(def: CarDef, look: CarLook, mounts: [number, number, num
   return {
     root, pivots, spinners, paint, dentable: [shell], headLamp: L.headLamp, tailLamp: L.tailLamp, glow, headPos,
     exhaust: V(exhaust.x, groundY + exhaust.y, exhaust.z), groundY,
+    seat: () => ({
+      kind: 'f1', eye: V(0, groundY + 0.745, Z(1.24)), back: V(0, groundY + 0.96, Z(1.45)), pitch: 0.07, near: 0.61,
+      wheel: { p: V(0, groundY + 0.6, Z(0.83)), tilt: 0.35, r: 0.14 }, dials: { p: V(0, 0, 0), tilt: 0, w: 0.112, h: 0.066, hood: false }, sleeve: look.color, glove: 0xe9e7e0,
+    }),
   };
 }

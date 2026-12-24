@@ -7,7 +7,7 @@
  * shoulder and elbow, or the neck); the vertex shader turns it by that share of each joint's angle, so a
  * bent knee or elbow stays round. The shadow pass uses the same shader on the far mesh.
  *
- * Per person the GPU gets one row of a small float texture: matrix, the 14 joint angles of crowdLogic.ts
+ * Per person the GPU gets one row of a small float texture: matrix, the 15 joint angles of crowdLogic.ts
  * (J), fade, tints. Rows are sorted by type and distance, so each mesh draws a run of them, and one
  * upload a frame covers everybody. All the meshes share one material (one shader to compile).
  *
@@ -68,6 +68,8 @@ export const makeLook = (): Look => ({ tints: new Float32Array(6), features: 0, 
 
 /** Texels a person, people a row of the texture. */
 const STRIDE = 10, FLOATS = STRIDE * 4, ACROSS = 25;
+/** The row's last joint (how far the arms are folded in, 0 to 2 rad) shares a number with the feature bits: steps of 1/FOLD rad above bit 11. */
+const FOLD = 1000, FOLD_BIT = 11;
 /** Runs of people of one type: shadow only, near, near + middle, middle with a shadow, middle, middle + far, far. */
 const RUNS = 7;
 
@@ -146,12 +148,23 @@ function material(tex: THREE.DataTexture, poles: boolean) {
     // A pole's vertices all go where the right fist goes, and spread from there at the end.
     const pole: N = limb.equal(4), p0: N = poles ? select(pole, vec3(info.z.negate(), info.w.sub(0.61), 0.012), own).toVar() : own;
     const arm: N = poles ? limb.equal(1).or(pole) : limb.equal(1), head: N = limb.equal(2), skirt: N = limb.equal(3);
-    const s: N = rig.y, w1: N = rig.z, w2: N = rig.w, side = (l: N, r: N) => mix(r, l, s);
+
+    // Cloth round both legs: its front goes with whichever leg is further forward and its back with the one further
+    // back, more so the wider the stride, or that leg would come out through the slack between them (kneeling, running).
+    // (Not a dhoti's pleats, in the bottom colour: they hang between the legs.)
+    const ahead: N = a.x.lessThan(a.y), loose: N = paint.w.mul(255).sub(2).abs().greaterThan(0.5);
+    const wide: N = select(loose, smoothstep(0.45, 1.2, a.x.sub(a.y).abs()), float(0));
+    const toL: N = min(rig.y.mul(1.9), 1).toVar(), toR: N = max(rig.y.mul(1.9).sub(0.9), 0).toVar();
+    const taut: N = mix(select(ahead, toR, toL), select(ahead, toL, toR), smoothstep(-0.06, 0.06, p0.z));
+    const s: N = select(skirt, mix(rig.y, taut, wide), rig.y).toVar();
+    const w1: N = min(rig.z.mul(select(skirt, wide.mul(0.09).add(1), float(1))), 1).toVar(), w2: N = rig.w, side = (l: N, r: N) => mix(r, l, s);
 
     // This limb's angles: swing and bend about x, then splay (or, for the head, turn).
     const hip: N = side(a.x, a.y).toVar(), knee: N = side(a.z, a.w).toVar();
     // A skirt's front is pushed forward by the leg going forward and otherwise hangs; its back likewise.
-    const hang: N = mix(max(hip, hip.mul(0.3)), min(hip, hip.mul(0.3)), smoothstep(-0.06, 0.06, p0.z));
+    // (A shin folded back behind him, as when he kneels, lifts the back of it.)
+    const calf: N = smoothstep(0.9, 1.6, hip.add(knee)).mul(0.35);
+    const hang: N = mix(max(hip, hip.mul(0.3)).max(calf), min(hip, hip.mul(0.3)), smoothstep(-0.06, 0.06, p0.z));
     const swing: N = select(arm, side(b.z, b.w), select(head, d.y, select(skirt, hang, hip))).mul(w1).toVar();
     const bend: N = select(arm, side(c.z, c.w), knee).mul(w2).toVar();
     const splay: N = select(arm, side(c.x, c.y.negate()), select(head, d.x, side(b.x, b.y.negate()))).mul(w1).toVar();
@@ -183,8 +196,9 @@ function material(tex: THREE.DataTexture, poles: boolean) {
       z = z1;
       ny = y2;
       nz = z2;
-      // A sharply bent arm brings the forearm in across the body, as arms do (folded, on the hips, on guard).
-      const tw: N = select(arm, bend.negate().sub(0.9).max(0).mul(s.mul(2).sub(1)).mul(-0.9), float(0)).toVar(), s3: N = sin(tw).toVar(), c3: N = cos(tw).toVar();
+      // A sharply bent arm brings the forearm in across the body, as arms do (on the hips, on guard); folding them, much further.
+      const fold: N = float(int(t1.z).shiftRight(int(FOLD_BIT))).div(FOLD).mul(w2);
+      const tw: N = select(arm, bend.negate().sub(0.9).max(0).mul(0.9).add(fold).mul(float(1).sub(s.mul(2))), float(0)).toVar(), s3: N = sin(tw).toVar(), c3: N = cos(tw).toVar();
       const [z4, x4] = turn(z, x, s3, c3), [nz4, nx4] = turn(nz, nx, s3, c3);
       z = z4;
       x = x4;
@@ -344,7 +358,7 @@ export class People {
     s[o + 26] = stoop;
     s[o + 27] = fade;
     for (let k = 0; k < 6; k++) s[o + 28 + k] = t[k];
-    s[o + 34] = look.features;
+    s[o + 34] = look.features + (1 << FOLD_BIT) * Math.round(FOLD * Math.max(0, Math.min(2, j[14] || 0)));
     s[o + 36] = lod;
     s[o + 37] = look.head;
     s[o + 38] = shadow;

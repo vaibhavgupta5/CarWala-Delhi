@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import type { Seat } from '../car/Seat';
 import { compactCar } from './compact';
 import { buildUnderglow, groundGlow } from './underglow';
 import { buildBike, buildAuto, rider } from './Rides';
@@ -621,6 +622,8 @@ export interface BuiltCar {
   glow: THREE.Mesh | null;
   /** A motorcycle's rider, apart from the bike (thrown off in a crash). */
   rider?: THREE.Group;
+  /** The driver's seat, worked out when the player gets in (see car/Seat.ts). */
+  seat?: () => Seat;
   /** Local positions of the headlights (for beams) and exhaust. */
   headPos: THREE.Vector3[];
   exhaust: THREE.Vector3;
@@ -1357,9 +1360,9 @@ function buildParts(def: CarDef, look: CarLook, mounts: [number, number, number]
   // ---- Contact shadow and underglow ----
   blobTex ??= canvasTex(128, 128, (g) => {
     const grad = g.createRadialGradient(64, 64, 10, 64, 64, 64);
-    grad.addColorStop(0, 'rgba(255,255,255,1)');
-    grad.addColorStop(0.6, 'rgba(255,255,255,0.6)');
-    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    grad.addColorStop(0, '#fff');
+    grad.addColorStop(0.6, '#999');
+    grad.addColorStop(1, '#000');
     g.fillStyle = grad;
     g.fillRect(0, 0, 128, 128);
   }, false);

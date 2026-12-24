@@ -20,6 +20,7 @@ import { ZONES } from '../world/zones';
 import { PINCODES, normalPin, pinProblem } from '../world/pincodes';
 import { AreaTitle } from '../ui/AreaTitle';
 import { Minimap } from '../ui/Minimap';
+import { wetU } from '../env/Wet';
 import { Environment, WEATHER_KINDS, WEATHER_LABELS, type WeatherKind } from '../env/Environment';
 import { wakeAll } from '../render/wake';
 import { distantSwatch } from '../cars/distant';
@@ -416,6 +417,7 @@ export class Game {
     // Street clutter (bollards, stalls, shrubs, signals) draws less far on lower settings.
     DelhiWorld.detail = (s.quality === 'low' ? 0.5 : s.quality === 'medium' ? 0.8 : 1) * [1, 0.6, 0.45][level];
     DelhiWorld.reach = [1, 0.75, 0.6][level];
+    this.reflections.every = [3, 5, 8][level];
     if (this.traffic) this.traffic.density = s.trafficDensity * busy * this.busy;
     if (this.crowd) this.crowd.density = s.crowdDensity * busy;
   }
@@ -461,6 +463,7 @@ export class Game {
     // A tank is twice a car's length, a limousine half as long again: the chase camera sits further back and higher.
     this.rig.scale = def.model === 'tank' ? 1.75 : def.length > 6 ? 1.2 : 1;
     this.rig.tank = def.model === 'tank';
+    this.rig.seat ??= () => this.car.seat;
     this.skid.setCar(def.width, this.sim.carInfo, def.style === 'bike');
     this.audio.setCar(def.id);
     this.nitro.amount = nitroSpec(owned.upgrades.nitro).capacity;
@@ -668,6 +671,12 @@ export class Game {
     else this.sim.setInput(input.throttle, input.brake, input.steer, input.handbrake);
   }
 
+  private cabinView = ((g: Game) => ({
+    get night() { return g.env.night; },
+    get rain() { return wetU.rain.value; },
+    get haze() { return g.env.fog.color; },
+    get traffic() { return g.traffic.agents; },
+  }))(this);
   private restT = 0;
   /** In a menu, or parked for a second and a half: the time for work that would show as a hitch while driving. */
   get resting() {
@@ -768,6 +777,9 @@ export class Game {
       }
     } else this.rig.showroomStreet = null;
     this.rig.update(dt, car.position, car.quaternion, speed, s[S.bodySlip]);
+    if (car.cabin.on !== this.rig.inside) document.body.classList.toggle('in-cockpit', this.rig.inside);
+    car.cabin.update(dt, this.rig.inside, s, this.cabinView);
+    wetU.inside.value = this.rig.inside && car.seat?.screen ? 1 : 0;
     const p = car.position;
     this.env.indoors = this.indoors;
     this.post.detail(this.indoors ? 1.5 : 1);
@@ -844,7 +856,8 @@ export class Game {
     // The shop is lit like the street at noon whatever the hour outside, so the car's
     // colours in the garage match what you'll see driving in daylight.
     if (this.indoors) this.r.renderer.toneMappingExposure = 1.0;
-    this.post.setAO(w === 'fog' || w === 'rain' ? 0.6 : 0.85);
+    // (On trim this close to the eye it would only show as speckle.)
+    this.post.setAO(this.rig.inside ? 0.2 : w === 'fog' || w === 'rain' ? 0.6 : 0.85);
     this.post.adapt(this.lastFrameMs, dt);
     if (this.post.trim !== this.trim) this.setTrim(this.post.trim);
 

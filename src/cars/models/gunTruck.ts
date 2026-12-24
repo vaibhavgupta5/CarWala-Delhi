@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { float, materialColor, mix, mx_noise_float, normalize, normalLocal, positionLocal, smoothstep, step, texture, transformNormalToView, uv, vec3 } from 'three/tsl';
 import type { CarDef } from '../catalog';
 import { setFinish, type BuiltCar, type CarLook } from '../CarModel';
+import { crew } from '../../car/Seat';
 import { rider } from '../Rides';
 import { V, box, canvasTex, decal, lamps, merge, Parts, pathTube, placed, restGround, shadowAndGlow, tube, tyre, wheelRig } from './kit';
 import { bevelled, block, bolts, flatPoly, flushPlain, frame, insetLoop, loops, mirrored, plateZ, prism, slabB, treadUV, cleanUV, turned, type P2, type P3 } from './solid';
@@ -618,9 +619,10 @@ export function buildGunTruck(def: CarDef, look: CarLook, mounts: [number, numbe
   for (const x of [-0.44, 0.44]) for (const u of [1.5, 2.2]) {
     parts.add(mats.seat, block(0.48, 0.12, 0.46, x, 0.79, Z(u), 0.04), block(0.46, 0.56, 0.1, x, 1.09, Z(u + 0.27), 0.04, -0.14), block(0.26, 0.16, 0.08, x, 1.45, Z(u + 0.32), 0.03, -0.14));
   }
+  const own = new Parts();
   const sw = V(-0.44, 1.27, Z(1.15));
-  parts.add(mats.black, placed(new THREE.TorusGeometry(0.18, 0.015, 8, 28), sw.x, sw.y, sw.z, -0.95), placed(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 14), sw.x, sw.y, sw.z, 0.62), box(0.33, 0.012, 0.03, sw.x, sw.y, sw.z, -0.95), tube(sw, { x: -0.44, y: 1.18, z: Z(0.92) }, 0.02, 8));
-  parts.addObject(soldier({
+  own.add(mats.black, placed(new THREE.TorusGeometry(0.18, 0.015, 8, 28), sw.x, sw.y, sw.z, -0.95), placed(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 14), sw.x, sw.y, sw.z, 0.62), box(0.33, 0.012, 0.03, sw.x, sw.y, sw.z, -0.95), tube(sw, { x: -0.44, y: 1.18, z: Z(0.92) }, 0.02, 8));
+  own.addObject(soldier({
     hip: V(-0.44, 0.885, Z(1.52)), lean: -0.08,
     hands: [V(-0.29, 1.31, sw.z - 0.05), V(-0.59, 1.31, sw.z - 0.05)], feet: [V(-0.35, 0.72, Z(0.98)), V(-0.53, 0.72, Z(0.98))],
     shirt: 0x4a5130, pants: 0x4a5130,
@@ -649,6 +651,7 @@ export function buildGunTruck(def: CarDef, look: CarLook, mounts: [number, numbe
   shell.castShadow = shell.receiveShadow = true;
   body.add(shell);
   parts.flush(body);
+  for (const m of own.flush(body)) crew(m);
 
   // ---- Turret: traversing plate, two folding shields, 12.7 mm gun on its pedestal, gunner. ----
   const turret = new THREE.Group();
@@ -717,6 +720,10 @@ export function buildGunTruck(def: CarDef, look: CarLook, mounts: [number, numbe
     root, pivots, spinners, paint, dentable: [shell], headLamp: L.headLamp, tailLamp: L.tailLamp, reverseLamp: L.reverseLamp, indL: L.indL, indR: L.indR, glow,
     headPos: [V(0.68, groundY + 1.25, nz + 0.02), V(-0.68, groundY + 1.25, nz + 0.02)],
     exhaust: V(ex.x, groundY + ex.y, ex.z - 0.06), groundY,
+    seat: () => ({
+      kind: 'truck', eye: V(-0.44, groundY + 1.7, Z(1.47)), back: V(-0.1, groundY + 1.7, Z(1.4)), pitch: 0.13,
+      wheel: { p: V(-0.44, groundY + 1.3, Z(1.12)), tilt: 0.5, r: 0.19 }, dials: { p: V(-0.44, groundY + 1.45, Z(0.98)), tilt: 0.45, w: 0.26, h: 0.11, hood: true }, sleeve: 0x4a5130, shell,
+    }),
   };
   return { car, turret };
 }

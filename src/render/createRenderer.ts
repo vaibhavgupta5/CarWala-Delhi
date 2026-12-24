@@ -12,7 +12,8 @@ export interface RendererBundle {
  */
 export async function createRenderer(canvas: HTMLCanvasElement): Promise<RendererBundle> {
   const forceWebGL = new URLSearchParams(location.search).has('webgl');
-  const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL, powerPreference: 'high-performance' });
+  // No multisampling on the canvas: only the finished picture is drawn to it (Post.ts smooths the edges).
+  const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL, powerPreference: 'high-performance' });
   await renderer.init();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
@@ -22,6 +23,7 @@ export async function createRenderer(canvas: HTMLCanvasElement): Promise<Rendere
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL2';
   joinUploads(renderer.backend as unknown as Uploads);
+  skipStill(renderer as unknown as { _nodes: Nodes });
   THREE.SpotLight.registerNode(BeamNode as never);
   return { renderer, backend };
 }
@@ -39,6 +41,43 @@ class BeamNode extends THREE.SpotLightNode {
       builder.lightsNode.setupDirectLight(builder, this, { ...data, lightColor: lit });
     });
   }
+}
+
+interface Drawn { object: THREE.Object3D & { still?: boolean; instanceMatrix?: { version: number }; count?: number }; getMonitor(): { renderId: number } }
+interface Nodes { needsRefresh(o: Drawn): number; getNodeFrameForRender(o: Drawn): { renderId: number } }
+
+/** Raise it when something every material reads was replaced (a new shadow map): still objects are then prepared afresh. */
+export const stillness = { epoch: 0 };
+
+/**
+ * Before each draw three.js works out all of the object's shader inputs again if its material has any
+ * shader code of its own, as all street materials do (they get wet). The city stands still: for objects
+ * marked `still` that is done once, then every 16th time (slow changes, such as lit windows), and in
+ * between only what all objects share (camera, lights) is sent.
+ */
+function skipStill(renderer: { _nodes: Nodes }) {
+  const NONE = 0, SHARED = 1, seen = new WeakMap<Drawn, { left: number; epoch: number; made: number }>();
+  const nodes = renderer._nodes, full = nodes.needsRefresh;
+  let turn = 0;
+  nodes.needsRefresh = function (o) {
+    const q = o.object;
+    if (!q.still) return full.call(this, o);
+    // (Moved with its whole map, or an instance of it changed: a lamp post knocked down.)
+    const w = q.matrixWorld.elements, made = (q.instanceMatrix ? q.instanceMatrix.version * 4096 + q.count! : 0) + w[12] * 0.37 + w[14] * 0.61;
+    let s = seen.get(o);
+    if (!s) seen.set(o, (s = { left: 0, epoch: -1, made }));
+    if (s.left-- <= 0 || s.epoch !== stillness.epoch || s.made !== made) {
+      // The first turn of each is of a different length, so they don't all come round in one frame.
+      s.left = s.epoch < 0 ? 1 + (turn++ % 16) : 15;
+      s.epoch = stillness.epoch;
+      s.made = made;
+      return full.call(this, o);
+    }
+    const m = o.getMonitor(), id = nodes.getNodeFrameForRender(o).renderId;
+    if (m.renderId === id) return NONE;
+    m.renderId = id;
+    return SHARED;
+  };
 }
 
 interface Uploads {

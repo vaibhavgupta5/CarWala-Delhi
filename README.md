@@ -67,7 +67,7 @@ Other scripts:
 | Gear down / up (manual; also the on-screen buttons at the right, which switch to manual first) | Q / E | LB / RB |
 | Manual ↔ automatic (or the Gearbox button at the right) | G | |
 | Driving assists (Arcade, Simulation, Drift) | P | |
-| Camera | C | X |
+| Camera (chase, far, driver's seat, bonnet and more) | C | X |
 | Reset car onto the road | R | Y |
 | Map (click to set a GPS waypoint; the route is painted on the road). Monuments (Red Fort, Jama Masjid, the city gates, India Gate, Jantar Mantar…) show as gold icons on the radar, named when in range and on the rim when not | Tab | View |
 | Start event / continue | Enter or F | D-pad up |
@@ -579,6 +579,29 @@ Everything is modelled by scripts from photos of the real thing, baked to one fi
 - **Damage smoke** is soft puffs that thicken and darken with damage and trail behind a moving car.
 - **Rivals** push a stopped queue along, are held by the kerb after a big hit (within 1.7 m of the road in the usual test,
   3.7 m at worst, 5 m before) and park at the side after the finish.
+
+### Driver's seat, gang races, a faster High (Dec 2026)
+
+- **Driver's seat** (`src/car/Cabin.ts`, `src/car/Seat.ts`): one more stop on the camera key, after Far, in all 22 vehicles. The
+  wheel turns with your hands on it, the dials are live, the mirror is painted from the traffic behind (no second render) and
+  wipers run in rain. The bike and auto look over the handlebars, the F1 out from under its halo, the tank from the hatch.
+  The windscreen fills at least half the picture (F1: 42%); prompts and subtitles move off the dials.
+- **Gang races:** about three in ten bot races have one or two black gang Fortuners (skull tag on the event card). They barge
+  after a red-skull warning and block on Medium and Hard; their hits cost at most 12% damage a race, and winning pays 15% more
+  for each. Rivals of all kinds also keep a whole car's width off walls, shove or back out when boxed in, and no longer have
+  traffic appear on top of them. `gangCars` in `src/game/events.ts` picks the races; test them with `scripts/race-bots.ts --gang`.
+- **High is cheaper to draw:** standing objects skip the renderer's per-frame
+  checks (`skipStill` in `src/render/createRenderer.ts`), car reflections and hidden tyre smoke cost less, and ambient occlusion
+  and multisampled edges are dropped sooner on slow machines. With those off, the same frozen street
+  draws 18-36% faster than before. The steady 30 fps mode now only
+  starts under about 40 fps, and leaves again more readily.
+- **Cars:** clean windows and doors at a distance (`scripts/cars/far.ts` simplifies glass, frame and paint as one piece), a soft
+  shadow instead of a dark rectangle underneath, a smooth Fortuner tailgate, recessed Thar headlamps, blue Tiago EV wheel
+  inlays, fuller Scorpio-N headlamps.
+- **People:** arms fold properly, kurtas and saris follow the knees, white clothes stay white far away, and gunmen lean out from
+  inside the Fortuner.
+- **Going online:** [DEPLOY.md](DEPLOY.md) is the plan for the free Vercel Hobby plan plus a small server elsewhere.
+  `npm run build:web` builds without Rust.
 
 ## Credits and licences
 

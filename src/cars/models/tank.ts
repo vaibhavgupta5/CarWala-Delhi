@@ -554,7 +554,8 @@ export function buildTank(def: CarDef, look: CarLook, mounts: [number, number, n
   };
   lid(cup[0], cup[1] + 0.47, cup[2] - 0.42, -1.4, mats.green);
   tpaint(block(0.16, 0.1, 0.09, cup[0], cup[1] + 0.13, cup[2] - 0.4, 0.014));
-  tp.addObject(soldier({
+  const crew = new Parts();
+  crew.addObject(soldier({
     hip: V(cup[0], 0.56, cup[2] - 0.05), lean: 0.08,
     hands: [V(cup[0] + 0.29, cup[1] + 0.19, cup[2] + 0.17), V(cup[0] - 0.29, cup[1] + 0.19, cup[2] + 0.17)], feet: [V(cup[0] + 0.12, -0.3, cup[2]), V(cup[0] - 0.12, -0.3, cup[2])],
     shirt: 0x4a5130, pants: 0x4a5130,
@@ -701,13 +702,18 @@ export function buildTank(def: CarDef, look: CarLook, mounts: [number, number, n
   muzzle.position.copy(TANK_MUZZLE);
   gun.add(muzzle);
   turret.add(gun);
-  flushPlain(tp, turret);
+  flushPlain(tp, turret, true, crew);
 
   const glow = shadowAndGlow(root, groundY, def.width, def.length, look.underglow, { sill: BELLY, half: 2.7, inset: 0.6 });
   const car: BuiltCar = {
     root, pivots, spinners, paint, dentable: [], headLamp: L.headLamp, tailLamp: L.tailLamp, reverseLamp: L.reverseLamp, indL: L.indL, indR: L.indR, glow,
     headPos: [V(0.85, groundY + 1.16, 3.36), V(-0.85, groundY + 1.16, 3.36)],
     exhaust: V(ex.x + 0.05, groundY + ex.y, ex.z), groundY,
+    // The commander, head and shoulders out of his hatch; the view rides on the turret.
+    seat: () => ({
+      kind: 'tank', eye: V(cup[0], 1.46, cup[2] + 0.12), back: V(cup[0], 1.72, cup[2] + 0.1), pitch: 0.1, mount: turret,
+      dials: { p: V(cup[0], cup[1] + 0.24, cup[2] + 0.5), tilt: 0.75, w: 0.24, h: 0.101, hood: true },
+    }),
   };
   return { car, turret, running };
 }

@@ -111,7 +111,7 @@ export class FixedLoop {
 
   /**
    * Picks the cadence every two seconds: drop to every other refresh when frames keep missing
-   * and resolution can't help, go back up when the work clearly fits (backing off after a failed
+   * and resolution can't help, go back up when the work looks like fitting (backing off after a failed
    * try), so the picture runs at a steady rate instead of alternating between two.
    */
   private pace(now: number, raw: number, workMs: number) {
@@ -133,7 +133,8 @@ export class FixedLoop {
     this.winFrames = this.winMisses = 0;
     this.work.length = 0;
     if (now < this.holdUntil) return;
-    this.missSpells = missRate > 0.3 ? this.missSpells + 1 : 0;
+    // Going down to about 30 fps costs a lot: only when the average is under 40 anyway.
+    this.missSpells = missRate > ((n + 1) * v > 30 ? 0.5 : 0.3) ? this.missSpells + 1 : 0;
     if (this.missSpells && (pacing.resAtFloor || this.missSpells >= 4) && (n + 1) * v <= 42) {
       // A faster cadence that failed soon after being tried waits longer before the next try.
       if (this.raisedAt >= 0 && now - this.raisedAt < 6000) this.retryWait = Math.min(this.retryWait * 2, 120_000);
@@ -143,7 +144,7 @@ export class FixedLoop {
       this.missSpells = 0;
       this.holdUntil = now + 3000;
       this.retryAt = now + this.retryWait;
-    } else if (n > 1 && missRate < 0.05 && p80 < 0.62 * (n - 1) * v && now >= this.retryAt) {
+    } else if (n > 1 && missRate < 0.05 && p80 < (n * v > 30 ? 0.95 : 0.62) * (n - 1) * v && now >= this.retryAt) {
       pacing.divisor = n - 1;
       this.raisedAt = now;
       this.holdUntil = now + 2000;

@@ -42,7 +42,7 @@ const under = curve([[0.0, 0.31], [0.4, 0.3], [0.7, 0.36], [1.5, 0.335], [3.1, 0
 const tail = curve([[0.33, 4.6], [0.7, 4.6], [0.95, 4.598], [1.1, 4.59], [1.24, 4.57], [1.34, 4.525], [1.68, 4.35], [1.8, 4.29]]);
 // Haunches over the wheels: the skin swells below a crest line and folds in above it.
 const crestF = curve([[0.4, 1.035], [0.7, 1.095], [0.95, 1.098], [1.2, 1.06], [1.5, 0.97]]), crestR = curve([[2.85, 0.9], [3.15, 1.02], [3.45, 1.082], [3.8, 1.075], [4.3, 0.99]]);
-const swell = (y: number, k: number) => (y < k ? smooth(k - 0.36, k - 0.02, y) : 1 - smooth(-0.02, 0.16, y - k));
+const swell = (y: number, k: number) => (y < k ? smooth(k - 0.34, k - 0.03, y) : 1 - smooth(-0.015, 0.1, y - k));
 const flank = stack([
     { at: 0.3, v: [[0.3, 0.86], [0.9, 0.885], [3.6, 0.89], [4.5, 0.87]] },
     { at: 0.42, v: [[0.3, 0.9], [0.9, 0.915], [1.5, 0.89], [3.0, 0.89], [3.6, 0.918], [4.5, 0.9]] },
@@ -56,7 +56,7 @@ const flank = stack([
     { at: 1.66, v: [[1.4, 0.668], [2.5, 0.69], [3.6, 0.69], [4.5, 0.65]] },
     { at: 1.83, v: [[1.4, 0.58], [2.5, 0.602], [4.5, 0.57]] },
 ]);
-const sides = (y: number, s: number) => flank(y, s) + 0.015 * (smooth(0.42, 0.7, s) * smooth(1.5, 1.05, s) * swell(y, crestF(s)) + smooth(2.85, 3.3, s) * smooth(4.35, 4.0, s) * swell(y, crestR(s)));
+const sides = (y: number, s: number) => flank(y, s) + 0.022 * (smooth(0.42, 0.7, s) * smooth(1.5, 1.05, s) * swell(y, crestF(s)) + smooth(2.85, 3.3, s) * smooth(4.35, 4.0, s) * swell(y, crestR(s)));
 c.solid({
   name: 'body', s: [-0.04, 4.72], y: [0.25, 1.87], x: 1.0, spineY: 0.9, spine: [0.58, 4.0], res: 0.05, bend: 17,
   top, bottom: (_x, s) => under(s),
@@ -143,13 +143,18 @@ const at = (x: number, y: number, d: number): V3 => { const h = c.hit('front', x
 c.strip('chrome', 'front', [[0.55, 1.03], [0.72, 1.054], [0.86, 1.056]], 0.012, 0.008, { lift: -0.018, step: 0.04, taper: [[0, 0.4], [0.3, 1], [1, 0.5]] });
 for (const [x, y, w, tilt] of [[0.632, 0.977, 0.05, 0.2], [0.79, 0.985, 0.045, 0.5]] as const) {
   eye(c, at(x, y, 0.045), 0.03, [tilt, 0, -1]);
-  // The J-shaped light under each unit, broad on the outer side.
-  const f = onSkin(c, 'front', [[x - w, y + 0.014], [x - w * 0.8, y - 0.036, 0.02], [x + w * 0.75, y - 0.036, 0.02], [x + w * 0.95, y + 0.02]], -0.02, undefined, 0.02);
-  sweep(c, 'silver', f.map((q): V3 => [q[0], q[1], q[2] + 0.004]), [[-0.008, -0.004], [0.008, -0.004], [0.008, 0.004], [-0.008, 0.004]]);
-  sweep(c, 'drl', f, [[-0.004, -0.004], [0.004, -0.004], [0.004, 0.004], [-0.004, 0.004]]);
+  const bar = (region: string, pts: Pt[], w: number, lift: number) => sweep(c, region, onSkin(c, 'front', pts, lift, undefined, 0.03), [[-w, -0.004], [w, -0.004], [w, 0.004], [-w, 0.004]]);
+  // A light frame right round the projector, on a bright bezel...
+  const k = w * 0.84, frame: Pt[] = [[x, y + 0.037], [x + k, y + 0.037, 0.017], [x + k, y - 0.035, 0.017], [x - k, y - 0.035, 0.017], [x - k, y + 0.037, 0.017], [x, y + 0.037]];
+  bar('silver', frame, 0.0065, -0.026);
+  bar('drl', frame, 0.003, -0.021);
+  // ...and a hook hugging it from below, with a tick on the outer side.
+  const hook: Pt[] = [[x + w * 1.5, y + 0.004], [x + w * 1.22, y + 0.002, 0.006], [x + w * 1.18, y - 0.03, 0.016], [x + w * 0.8, y - 0.049, 0.012], [x - w * 0.85, y - 0.049, 0.014], [x - w * 1.2, y - 0.024]];
+  bar('drl', hook, 0.0032, -0.019);
 }
-sweep(c, 'silver', onSkin(c, 'front', [[0.57, 0.9], [0.67, 0.914], [0.76, 0.928]], -0.016, undefined, 0.04), [[-0.006, -0.004], [0.006, -0.004], [0.006, 0.004], [-0.006, 0.004]]);
-sweep(c, 'ind', onSkin(c, 'front', [[0.6, 0.905], [0.67, 0.914], [0.74, 0.925]], -0.021, undefined, 0.04), [[-0.0025, -0.003], [0.0025, -0.003], [0.0025, 0.003], [-0.0025, 0.003]]);
+// Row of small clear LEDs along the bottom, the indicator glowing behind them.
+for (let i = 0; i < 8; i++) { const x = 0.576 + i * 0.0215; c.box('silver', 0.016, 0.011, 0.008, at(x, 0.899 + i * 0.0036, 0.02), { r: 0.002, seg: 1 }); }
+sweep(c, 'ind', onSkin(c, 'front', [[0.57, 0.907], [0.65, 0.92], [0.73, 0.934]], -0.022, undefined, 0.04), [[-0.0022, -0.003], [0.0022, -0.003], [0.0022, 0.003], [-0.0022, 0.003]]);
 // Honeycomb intake with the radar panel in the middle.
 const intake: Pt[] = [[-0.34, 0.678, 0.02], [0.34, 0.678, 0.02], [0.5, 0.545, 0.01], [-0.5, 0.545, 0.01]];
 c.cut('body', { view: 'front', shape: intake, to: 'mesh', depth: 0.045, wall: 'gloss', from: ['paint'], facing: 0.05 });

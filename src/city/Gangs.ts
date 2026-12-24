@@ -5,7 +5,7 @@ import { buildCar, defaultLook, type BuiltCar } from '../cars/CarModel';
 import { bakedCar, loadCar } from '../cars/baked';
 import { Distant } from '../cars/distant';
 import { carById } from '../cars/catalog';
-import { J, LEG, lineBlocked, moveAmount, NJ, phaseRate, runBlend, walkPose } from './crowdLogic';
+import { FOLDED, J, LEG, lineBlocked, moveAmount, NJ, phaseRate, runBlend, walkPose } from './crowdLogic';
 import { buildSuvExtras } from './gangMeshes';
 import { FEATURE, GANG_TYPES, makeLook, People, peopleLod, peopleShadow, type Look } from './people';
 import { NpcBoxes, inertiaOf, satBoxes, shareHit, type Body2, type HitTaker, type Share } from './contacts';
@@ -219,7 +219,7 @@ interface Suv {
 }
 
 /** The gang mark: a white skull on a dark disc with a coloured rim. */
-function skull(rim: string) {
+export function skull(rim: string) {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d')!;
@@ -2076,12 +2076,7 @@ export class Gangs implements HitTaker {
       const mix = (i: number, v: number, w: number) => (o[i] += (v - o[i]) * w * relax);
       const h = m.habit;
       if (h === 0 && still > 0.3 && m.weapon !== 1) {
-        // Arms folded.
-        for (const [sh, el, as] of [[J.shL, J.elL, J.asL], [J.shR, J.elR, J.asR]]) {
-          mix(sh, -0.5, still);
-          mix(el, -1.95, still);
-          mix(as, -0.38, still);
-        }
+        for (const [i, v] of FOLDED[g.kind]) mix(i, v, still);
       } else if (h === 1) {
         // A hand in the trouser pocket, strolling or standing.
         mix(J.shR, 0.2, 1);
@@ -2261,23 +2256,26 @@ export class Gangs implements HitTaker {
     this.people.aim(along(p, e, 0), along(p, e, 4), along(p, e, 8), drop);
   }
 
-  /** Two men sitting out on the window sills, front left and rear right, aiming at the player. */
+  /** Two men leaning out of the windows, front left and rear right, aiming at the player: waist on the sill, hips and jacket tails inside. */
   private gunners(s: Suv) {
     const P = this.P, l = s.lean * s.lean * (3 - 2 * s.lean);
     for (let i = 0; i < GUNNERS; i++) {
       const side = i === 0 ? 1 : -1, j = s.j[i];
       const z = i === 0 ? 0.35 : -0.55;
-      // Out from inside the cabin: hips on the sill, leaning well out.
-      const x = side * (0.4 + 0.42 * l), y = 0.8 + 0.42 * l;
+      // Up off the seat and out through the window (sill 1.28 m up and 0.8 m out, roof at 1.7 m): head first, so it clears the roof.
+      const out = Math.min(1, l / 0.4), tilt = 1.05 * out * out * (3 - 2 * out) - 0.35 * l * l;
+      const x = side * (0.25 + 0.36 * l), y = 0.8 + 0.4 * out * out + 0.12 * l;
       this.m.compose(this.v.set(s.x, s.y, s.z), this.q.setFromEuler(this.eul.set(s.pitch, s.yaw, 0, 'YXZ')), this.scl.set(1, 1, 1));
       this.v2.set(x, y, z).applyMatrix4(this.m);
       const dx = P.x - this.v2.x, dz = P.z - this.v2.z;
       const rel = clamp(wrap(Math.atan2(dx, dz) - s.yaw), -2.4, 2.4);
       this.m.multiply(this.mT.makeTranslation(x, y, z));
-      this.m.multiply(this.mR.makeRotationZ(-side * 0.5 * l)).multiply(this.mR.makeRotationY(rel)).multiply(this.mT.makeTranslation(0, -0.86, 0));
+      this.m.multiply(this.mR.makeRotationZ(-side * tilt)).multiply(this.mR.makeRotationY(rel)).multiply(this.mT.makeTranslation(0, -0.86, 0));
       const o = this.pose, kick = s.recoil[i] > 1 ? 0 : s.recoil[i];
       o.fill(0);
-      const drop = Math.atan2(this.v2.y + 0.5 - (P.y + 0.8), Math.hypot(dx, dz));
+      // Leaning over tips his arms with him: down when he aims outwards (put right), up when across the car (mostly left, to clear the roof).
+      const tip = Math.asin(Math.sin(rel) * Math.sin(side * tilt));
+      const drop = Math.atan2(this.v2.y + 0.5 - (P.y + 0.8), Math.hypot(dx, dz)) - (tip < 0 ? tip * 0.4 : tip);
       o[J.shR] = -1.56 + drop - kick * 0.35;
       o[J.elR] = -0.06 - kick * 0.25;
       o[J.asR] = -0.06;

@@ -12,6 +12,7 @@ import { smaa } from 'three/addons/tsl/display/SMAANode.js';
 import { sharpen } from 'three/addons/tsl/display/SharpenNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import type { Quality } from '../game/Save';
+import { stillness } from './createRenderer';
 import { pacing } from '../core/pacing';
 
 interface Preset {
@@ -22,13 +23,15 @@ interface Preset {
   aa: 'none' | 'fxaa' | 'taa' | 'smaa';
   /** Ambient occlusion resolution scale; 0 turns it off. */
   ao: number;
+  /** Multisampling of the scene, on top of `aa`: costly in memory traffic, which is what a laptop's graphics chip has least of. */
+  msaa: 0 | 2 | 4;
 }
 
 const PRESETS: Record<Quality, Preset> = {
-  low: { pr: 0.75, shadow: 1024, bloom: false, aa: 'none', ao: 0 },
-  medium: { pr: 1, shadow: 2048, bloom: true, aa: 'smaa', ao: 0 },
-  high: { pr: 1.5, shadow: 2048, bloom: true, aa: 'smaa', ao: 0.5 },
-  ultra: { pr: 2, shadow: 4096, bloom: true, aa: 'smaa', ao: 0.75 },
+  low: { pr: 0.75, shadow: 1024, bloom: false, aa: 'fxaa', ao: 0, msaa: 0 },
+  medium: { pr: 1, shadow: 2048, bloom: true, aa: 'smaa', ao: 0, msaa: 4 },
+  high: { pr: 1.5, shadow: 2048, bloom: true, aa: 'smaa', ao: 0.5, msaa: 4 },
+  ultra: { pr: 2, shadow: 4096, bloom: true, aa: 'smaa', ao: 0.75, msaa: 4 },
 };
 
 /**
@@ -65,9 +68,9 @@ export class Post {
   constructor(private renderer: THREE.WebGPURenderer, private scene: THREE.Scene, private camera: THREE.PerspectiveCamera, private sun: THREE.DirectionalLight) {}
 
   private quality: Quality = 'medium';
-  private remembered(): { dyn: number; trim: 0 | 1 | 2 } | null {
+  private remembered(): { dyn: number; trim: 0 | 1 | 2; shed?: boolean } | null {
     try {
-      const v = JSON.parse(localStorage.getItem('carwala:pace') ?? 'null') as { q: Quality; dyn: number; trim: 0 | 1 | 2 } | null;
+      const v = JSON.parse(localStorage.getItem('carwala:pace') ?? 'null') as { q: Quality; dyn: number; trim: 0 | 1 | 2; shed?: boolean } | null;
       return v && v.q === this.quality && v.dyn >= 0.5 && v.dyn <= 1 && v.trim >= 0 && v.trim <= 2 ? v : null;
     } catch {
       return null;
@@ -75,7 +78,7 @@ export class Post {
   }
   private remember() {
     try {
-      localStorage.setItem('carwala:pace', JSON.stringify({ q: this.quality, dyn: this.dyn, trim: this.trim }));
+      localStorage.setItem('carwala:pace', JSON.stringify({ q: this.quality, dyn: this.dyn, trim: this.trim, shed: this.shed }));
     } catch {
       // Private window: start from full resolution next time.
     }
@@ -83,7 +86,7 @@ export class Post {
 
   setQuality(q: Quality, aa: 'sharp' | 'smooth' = 'sharp') {
     const base = PRESETS[q];
-    this.preset = aa === 'smooth' && base.aa === 'smaa' ? { ...base, aa: q === 'medium' ? 'fxaa' : 'taa' } : base;
+    this.preset = aa === 'smooth' && base.aa === 'smaa' ? { ...base, aa: q === 'medium' ? 'fxaa' : 'taa', msaa: q === 'medium' ? base.msaa : 0 } : base;
     this.quality = q;
     this.shed = false;
     this.slow = this.late = this.early = 0;
@@ -92,14 +95,22 @@ export class Post {
     this.dyn = was?.dyn ?? 1;
     this.trim = was?.trim ?? 0;
     this.patience = 20;
+    if (was?.shed) this.lighten();
     const s = this.preset.shadow;
     this.sun.shadow.mapSize.set(s, s);
     this.sun.shadow.map?.dispose();
     this.sun.shadow.map = null as never;
+    stillness.epoch++;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = q === 'low' ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
     this.build();
     this.applySize();
+  }
+
+  /** Without contact shading and multisampling (SMAA stays): the first things to go when the machine is behind (picked again with the quality). */
+  private lighten() {
+    this.shed = true;
+    this.preset = { ...this.preset, ao: 0, msaa: 0 };
   }
 
   private build() {
@@ -113,11 +124,10 @@ export class Post {
     }
     const pipeline = new THREE.RenderPipeline(this.renderer);
     pipeline.outputColorTransform = false;
-    const scenePass = (this.scenePass = pass(this.scene, this.camera));
+    const scenePass = (this.scenePass = pass(this.scene, this.camera, { samples: p.msaa }));
     const taa = p.aa === 'taa';
-    if (taa || p.ao > 0) {
-      scenePass.setMRT(mrt({ output, velocity }));
-    }
+    // Motion vectors are a second full-size picture: only for the pass that reads them.
+    if (taa) scenePass.setMRT(mrt({ output, velocity }));
     let color = scenePass.getTextureNode('output') as ReturnType<typeof scenePass.getTextureNode> | ReturnType<typeof vec4>;
     const depth = scenePass.getTextureNode('depth');
     if (p.ao > 0) {
@@ -383,15 +393,14 @@ export class Post {
     const norm = (frameMs * (1000 / 60)) / (pacing.divisor * pacing.vsyncMs);
     this.frameAvg += (Math.min(norm, 100) - this.frameAvg) * Math.min(1, dt * 2);
     this.thin(dt);
-    // Last resort: already at the lowest resolution and still well under 40 fps for a few
-    // seconds, drop ambient occlusion (about 4 ms on a modest GPU) until the quality changes.
-    if (!this.shed && this.preset.ao > 0 && this.dyn <= 0.801 && this.frameAvg > 24) {
+    // Fewer pixels weren't enough: drop ambient occlusion and multisampling (about 5 ms on a modest GPU) until the quality changes.
+    if (!this.shed && (this.preset.ao > 0 || this.preset.msaa > 0) && this.dyn <= 0.851 && this.frameAvg > 20) {
       this.slow += dt;
-      if (this.slow > 4) {
-        this.shed = true;
-        this.preset = { ...this.preset, ao: 0 };
+      if (this.slow > 1.5) {
+        this.lighten();
         this.build();
-        console.info('Post: turned ambient occlusion off to hold the frame rate');
+        this.remember();
+        console.info('Post: turned ambient occlusion and multisampling off to hold the frame rate');
       }
     } else this.slow = 0;
     this.holdTimer -= dt;

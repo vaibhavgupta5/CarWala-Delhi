@@ -15,6 +15,8 @@ export class CarReflections {
   private face = 0;
   private on = false;
   private tick = 0;
+  /** Frames between faces: 3, more on a machine that is behind. */
+  every = 3;
 
   constructor(private renderer: THREE.WebGPURenderer, private scene: THREE.Scene, size = 128) {
     this.rt = new THREE.CubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: false });
@@ -39,9 +41,9 @@ export class CarReflections {
   /** Renders the next face from `pos`, with `hide` (the car itself) left out. */
   update(pos: THREE.Vector3, hide: THREE.Object3D[], sun: THREE.DirectionalLight) {
     if (!this.on) return;
-    // One face every third frame: a full refresh about three times a second at 60 fps,
+    // One face every few frames: a full refresh about three times a second at 60 fps,
     // which is plenty for a 128 px probe and keeps its extra scene pass rare.
-    if (++this.tick % 3) return;
+    if (++this.tick % this.every) return;
     const r = this.renderer;
     const cube = this.cube;
     if (cube.coordinateSystem !== r.coordinateSystem) {

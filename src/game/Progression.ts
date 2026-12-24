@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { positionView, smoothstep } from 'three/tsl';
 import type { Game } from './Game';
 import { S } from '../sim/SimBridge';
-import { buildEvents, EVENT_LABELS, RACEABLE, type EventDef } from './events';
+import { buildEvents, EVENT_LABELS, gangBonus, RACEABLE, type EventDef } from './events';
 import type { Blip } from '../ui/Minimap';
 import { VisualCar } from '../net/VisualCar';
 import { RaceBots, RacePath, BOT_LEVELS, PLACE_PAY, gridSlots, startHeading, type BotLevel } from './RaceBots';
@@ -638,7 +638,7 @@ export class Progression {
       }
       const L = this.botLevel ? BOT_LEVELS[this.botLevel] : null;
       this.hudEl.innerHTML = `<div class="eh-name">${e.name}</div><div class="eh-meta">${EVENT_LABELS[e.kind]}${e.laps > 1 ? ` · ${e.laps} laps` : ''} · ${(e.length / 1000).toFixed(1)} km` +
-        `${L ? ` · vs ${this.bots!.bots.length} ${L.label.toLowerCase()} rivals` : ''}</div>`;
+        `${L ? ` · vs ${this.bots!.bots.length} ${L.label.toLowerCase()} rivals${this.bots!.bots.some((b) => b.thug) ? ', <i class="gang-mark"></i> gang in the field' : ''}` : ''}</div>`;
       if (this.countdown <= 0.5) this.go();
       return;
     }
@@ -810,7 +810,7 @@ export class Progression {
     const mine = list[me];
     const rows = list.map((r, i) => {
       const gap = r.you ? '' : r.finished !== null ? 'Finished' : `${r.s > mine.s ? '▲' : '▼'} ${Math.round(Math.abs(r.s - mine.s))} m`;
-      return `<li class="${r.you ? 'you' : ''}"><i>${i + 1}</i><s style="background:#${r.color.toString(16).padStart(6, '0')}"></s><span>${r.you ? 'You' : r.name}</span><em>${gap}</em></li>`;
+      return `<li class="${r.you ? 'you' : ''}"><i>${i + 1}</i>${r.gang ? '<i class="gang-mark"></i>' : `<s style="background:#${r.color.toString(16).padStart(6, '0')}"></s>`}<span>${r.you ? 'You' : r.name}</span><em>${gap}</em></li>`;
     }).join('');
     const p = me + 1;
     this.boardEl.classList.remove('hidden');
@@ -832,7 +832,10 @@ export class Progression {
     list.sort((a, c) => (a.time ?? Infinity) - (c.time ?? Infinity));
     const place = list.findIndex((r) => r.you) + 1;
     const pay = ok ? Math.round((e.reward[0] * L.pay * (PLACE_PAY[place - 1] ?? 0.04)) / 10) * 10 : 0;
-    if (pay) this.addCoins(pay);
+    // Winning against a gang pays a bit on top.
+    const bonus = ok && place === 1 && b.bots.some((x) => x.thug) ? gangBonus(e, this.botLevel!, L.pay) : 0;
+    if (pay) this.addCoins(pay + bonus);
+    if (bonus) extra += `<div class="er-line er-gang"><i class="gang-mark"></i> Gang beaten <b>+₹${bonus.toLocaleString('en-IN')}</b></div>`;
     if (ok) {
       const wins = botWins();
       const w = (wins[e.id] ??= {});
@@ -848,14 +851,14 @@ export class Progression {
     const rows = list.map((r, i) => {
       const t = r.time === null ? 'DNF' : i === 0 ? fmt(r.time) : `+${(r.time - winner).toFixed(2)}`;
       const prize = r.you && pay ? `+₹${pay.toLocaleString('en-IN')}` : '';
-      return `<tr class="${r.you ? 'you' : ''}"><td>${i + 1}</td><td><s style="background:#${r.color.toString(16).padStart(6, '0')}"></s>${r.you ? 'You' : r.name}<small>${r.car}</small></td><td>${t}</td><td>${prize}</td></tr>`;
+      return `<tr class="${r.you ? 'you' : ''}"><td>${i + 1}</td><td>${r.gang ? '<i class="gang-mark"></i>' : `<s style="background:#${r.color.toString(16).padStart(6, '0')}"></s>`}${r.you ? 'You' : r.name}<small>${r.gang ? 'Gang · ' : ''}${r.car}</small></td><td>${t}</td><td>${prize}</td></tr>`;
     }).join('');
     const tier = place <= 3 && ok ? place - 1 : 'fail';
     this.resultEl.className = `event-result race-result medal-${tier}`;
     this.resultEl.innerHTML =
       `<div class="er-medal">${ok ? ORD(place) : 'DNF'}</div><div class="er-name">${e.name} · ${L.label} rivals</div>` +
       `${ok ? `<div class="er-time">${fmt(this.t)}</div>` : ''}${extra}<table class="er-table">${rows}</table>` +
-      `${pay ? `<div class="er-pay">+₹${pay.toLocaleString('en-IN')}</div>` : '<div class="er-line">No prize</div>'}<div class="er-key">Press <b>Enter</b> to continue</div>`;
+      `${pay ? `<div class="er-pay">+₹${(pay + bonus).toLocaleString('en-IN')}</div>` : '<div class="er-line">No prize</div>'}<div class="er-key">Press <b>Enter</b> to continue</div>`;
     this.boardEl.classList.add('hidden');
     g.city.chime(ok && place <= 3 ? 'medal' : 'fail');
     g.save.touch();

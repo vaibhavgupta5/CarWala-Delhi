@@ -343,13 +343,20 @@ function flattenStatic(car: BuiltCar, keep: Set<THREE.Object3D>) {
   const keepAsIs = new Set<THREE.Mesh>();
   for (const list of buckets.values()) if (list.length === 1 && !Array.isArray(list[0].from.material)) keepAsIs.add(list[0].from);
   for (const list of buckets.values()) {
-    if (list.length === 1 && keepAsIs.has(list[0].from)) continue;
+    if (list.length === 1 && keepAsIs.has(list[0].from)) {
+      if (list[0].from.userData.crew) list[0].from.userData.tail = Infinity;
+      continue;
+    }
+    // The driver's parts go last, so the view from the driver's seat can stop short of them.
+    const own = list.filter((p) => p.from.userData.crew);
+    if (own.length) list.splice(0, list.length, ...list.filter((p) => !p.from.userData.crew), ...own);
     const merged = mergeAll(list.map((p) => p.geo));
     if (merged && !merged.attributes.position.count) continue;
     // If the pieces won't merge (mismatched attribute formats), add them one by one: nothing is lost.
     for (const [geo, from, mat] of merged ? ([[merged, list[0].from, list[0].mat]] as const) : list.map((p) => [p.geo, p.from, p.mat] as const)) {
       const mesh = new THREE.Mesh(geo, mat);
       copyFlags(mesh, from);
+      if (own.length) mesh.userData.tail = merged ? own.reduce((a, p) => a + (p.geo.index ?? p.geo.attributes.position).count, 0) : from.userData.crew ? Infinity : 0;
       root.add(mesh);
     }
   }

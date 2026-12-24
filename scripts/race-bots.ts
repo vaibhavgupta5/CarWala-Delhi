@@ -9,8 +9,12 @@
  * Checks: nobody passes through anybody (player, rivals, traffic), rivals stay out of buildings and
  * on the road, none stands still for long or jumps in view, and they all finish.
  *
+ * With gang cars in the field (`--gang`: only races that have them, on Hard unless told otherwise):
+ * they barge others and the player, their damage to the player's car stays under the cap, none is stuck
+ * over 12 s and they finish.
+ *
  * Run: node --import ./scripts/traffic-sim-hooks.mjs scripts/race-bots.ts [--zone starter] [--level medium]
- *   [--events 4] [--player race,ram,crawl,park,idle] [--seed 5]
+ *   [--events 4] [--gang] [--player race,ram,crawl,park,idle] [--seed 5]
  */
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three/webgpu';
@@ -18,12 +22,12 @@ import { RoadGraph } from '../src/world/delhi/RoadGraph.ts';
 import { SimBridge, S } from '../src/sim/SimBridge.ts';
 import { Traffic } from '../src/city/Traffic.ts';
 import { HitMeter, satBoxes, type HitTaker } from '../src/city/contacts.ts';
-import { RaceBots, RacePath, BOT_LEVELS, gridSlots, startHeading, type BotLevel } from '../src/game/RaceBots.ts';
-import { buildEvents } from '../src/game/events.ts';
+import { RaceBots, RacePath, BOT_LEVELS, GANG_DAMAGE_CAP, gridSlots, startHeading, type BotLevel } from '../src/game/RaceBots.ts';
+import { buildEvents, gangCars } from '../src/game/events.ts';
 import { CARS } from '../src/cars/catalog.ts';
 
 const arg = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
-const zone = arg('--zone', 'starter'), level = arg('--level', 'medium') as BotLevel;
+const zone = arg('--zone', 'starter'), gangOnly = process.argv.includes('--gang'), level = arg('--level', gangOnly ? 'hard' : 'medium') as BotLevel;
 const modes = arg('--player', 'race').split(',');
 const FPS = Number(arg('--fps', '60'));
 let st = Number(arg('--seed', '5')) >>> 0;
@@ -55,7 +59,7 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 type M = { n: number; deep: number; max: number };
 async function race(id: number, mode: string) {
-  const e = buildEvents(graph, undefined, zone).filter((x) => x.kind === 'sprint' || x.kind === 'circuit')[id];
+  const e = buildEvents(graph, undefined, zone).filter((x) => (x.kind === 'sprint' || x.kind === 'circuit') && (!gangOnly || gangCars(x, level) > 0))[id];
   if (!e) return false;
   st = seed0;
   resets = 0;
@@ -74,8 +78,11 @@ async function race(id: number, mode: string) {
   const camera = new THREE.PerspectiveCamera(60, 1.7, 0.1, 1000);
   const car = { position: new THREE.Vector3() };
   const hitTakers: HitTaker[] = [];
+  const own = { damage: 0 };
+  // Damage by gang cars, added up here from the car's own figure (all: whatever hit it).
+  let dmgGang = 0, dmgAll = 0, dmgRaw = 0, dmgWas = 0, gangStill = 0;
   const game = {
-    save: { data: { current: CAR.id } }, sim, scene: new THREE.Scene(), traffic, camera, car, carYaw: 0, graph, hitTakers,
+    save: { data: { current: CAR.id, owned: { [CAR.id]: own } } }, sim, scene: new THREE.Scene(), traffic, camera, car, carYaw: 0, graph, hitTakers,
     env: { lampsOn: false }, postNear: () => false,
   };
   const path = new RacePath(graph, e, 46);
@@ -170,6 +177,8 @@ async function race(id: number, mode: string) {
     if (impact > 2 && go) {
       hitsYou++;
       hard = Math.max(hard, impact);
+      // (As Game.handleImpact.)
+      own.damage = Math.min(1, own.damage + (impact * 0.0065 + Math.max(0, impact - 9) * 0.005) / (0.5 + CAR.stats.toughness * 0.1));
       if (t < 6 && dvx * Math.sin(game.carYaw) + dvz * Math.cos(game.carYaw) > 1) rearEarly++;
     }
     const v1 = sim.carVelocity(vv);
@@ -185,6 +194,13 @@ async function race(id: number, mode: string) {
     const c0 = performance.now();
     bots.update(dt, go ? t : null);
     cpu += performance.now() - c0;
+    if (own.damage > dmgWas || impact > 2) {
+      const grew = own.damage - dmgWas, thug = bots.bots.some((b) => b.thug && satBoxes(p.x, p.z, game.carYaw, HW + 0.35, HL + 0.35, b.x, b.z, b.yaw, b.hw, b.hl));
+      dmgAll += grew;
+      if (thug) dmgGang += grew;
+      if (thug) dmgRaw += (impact * 0.0065 + Math.max(0, impact - 9) * 0.005) / (0.5 + CAR.stats.toughness * 0.1);
+      dmgWas = own.damage;
+    }
     frames++;
     if (!youFin && bots.playerS >= path.finishS - 2) youFin = t;
     if (youFin) bots.playerS = Math.max(bots.playerS, path.project(p.x, p.z, bots.playerS - 5, path.len).s);
@@ -224,6 +240,7 @@ async function race(id: number, mode: string) {
       if (b.finished === null && b.v < 3 && t > 5) slowBots += dt;
       if (s > still && chatty && Math.floor(s / 4) > Math.floor(still / 4)) info(`still ${b.name} ${s.toFixed(1)} s at ${(b.s - path.startS).toFixed(0)} m, t ${t.toFixed(0)}, ${state}, you ${(bots.playerS - path.startS).toFixed(0)}, ${bots.bots.map((q) => `${q.name[0]}:${q.state} ${q.st.toFixed(0)} g${q.gear} h${q.held.toFixed(0)}`).join(' ')}, seen ${(bots as unknown as { seen(x: number, y: number, z: number): boolean }).seen(b.x, b.y, b.z)} | ${(['around'] as const).map(() => { const q = bots as unknown as { lookAhead(b: unknown, r: number): void; around: { ds: number; lat: number; v: number; hw: number; hl: number; o: { bot?: { name: string }; you?: boolean } }[] }; q.lookAhead(b, 14); return q.around.map((a) => `${a.o.you ? 'YOU' : (a.o.bot?.name ?? 'npc')} ds ${a.ds.toFixed(1)} lat ${a.lat.toFixed(1)} v ${a.v.toFixed(1)} ${a.hw.toFixed(1)}x${a.hl.toFixed(1)}`).join('; '); })} | ${traffic.agents.filter((q) => Math.hypot(q.x - b.x, q.z - b.z) < 7).map((q) => { const k = q as unknown as { idle: number; tip: number; wreck: number; stun: number; cyaw: number; waitT: number; crowded: number }; return `${q.kind}#${q.id} v${q.speed.toFixed(1)} tip${k.tip.toFixed(1)} wreck${k.wreck.toFixed(1)} idle${k.idle.toFixed(0)} crowd${k.crowded.toFixed(0)} cyaw${k.cyaw.toFixed(1)}`; }).join('; ')} | lat ${b.lat.toFixed(1)}→${b.latTarget.toFixed(1)} [${path.at(b.s, tp).lo.toFixed(1)}, ${tp.hi.toFixed(1)}]`);
       still = Math.max(still, s);
+      if (b.thug) gangStill = Math.max(gangStill, s);
       last.set(b, { x: b.x, z: b.z, still: s, st: state });
     }
     if (limit < 600) held = bots.bots.filter((b) => b.s > bots.playerS + 5).length;
@@ -236,6 +253,16 @@ async function race(id: number, mode: string) {
     `   your hits ${hitsYou} (hardest ${hard.toFixed(1)} m/s, from behind at the start ${rearEarly}), crashes heard ${crashes}, slides ${slides}, longest standstill ${still.toFixed(1)} s, crawling ${slowBots.toFixed(0)} s, resets ${resets}, jumps ${tele}, hop ${yMax.toFixed(2)}` +
     `${limit < 600 ? `, past you ${held}/${bots.bots.length}` : ''}, ${((cpu / frames) * 1000).toFixed(0)} µs a frame`);
   const name = `${e.id} ${mode}`;
+  const thugs = bots.bots.filter((b) => b.thug);
+  if (thugs.length) {
+    const landed = thugs.reduce((n, b) => n + b.thug!.landed, 0), onYou = thugs.reduce((n, b) => n + b.thug!.onYou, 0);
+    gangLanded += landed;
+    gangRaces++;
+    info(`   gang ${thugs.map((b) => `${b.name} ${b.finished?.toFixed(0) ?? 'DNF'}`).join(', ')}: barges ${landed} (${onYou} on you), damage by them ${(dmgGang * 100).toFixed(1)}% of ${GANG_DAMAGE_CAP * 100}% (${(dmgRaw * 100).toFixed(1)}% uncapped), in all ${(dmgAll * 100).toFixed(1)}%, standstill ${gangStill.toFixed(1)} s`);
+    if (dmgGang > GANG_DAMAGE_CAP + 1e-6 || bots.gangDamage > GANG_DAMAGE_CAP + 1e-6) bad.push(`${name}: a gang did ${(dmgGang * 100).toFixed(1)}% damage`);
+    if (gangStill > 12) bad.push(`${name}: a gang car stood still ${gangStill.toFixed(0)} s`);
+    if (limit >= 600 && thugs.some((b) => b.finished === null)) bad.push(`${name}: a gang car did not finish`);
+  }
   if (pb.max > 0.6) bad.push(`${name}: ${pb.max.toFixed(2)} m inside the player`);
   if (bb.deep > 20 || bt.deep > 20) bad.push(`${name}: rivals pass through things`);
   if (walls > 3) bad.push(`${name}: rivals in walls`);
@@ -256,7 +283,10 @@ let STEER = 1;
   for (let i = 0; i < 360; i++) sim.step();
   STEER = Math.sign(sim.curr[S.pos]) || 1;
 }
+let gangLanded = 0, gangRaces = 0;
 const count = Number(arg('--events', '3')), first = Number(arg('--first', '0'));
 for (const m of modes) for (let i = first; i < count; i++) if (!(await race(i, m))) break;
+if (gangOnly && !gangLanded) bad.push('no gang car barged anybody');
+if (gangRaces) info(`${gangRaces} races with a gang, ${gangLanded} barges landed`);
 info(bad.length ? `FAILED\n  ${bad.join('\n  ')}` : 'all checks passed');
 process.exit(bad.length ? 1 : 0);

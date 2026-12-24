@@ -319,5 +319,10 @@ export function buildBike(def: CarDef, look: CarLook, mounts: [number, number, n
     root, pivots, spinners, paint, dentable: dent, headLamp, tailLamp, indL, indR, glow,
     headPos: [0.03, -0.03].map((x) => new THREE.Vector3(x, groundY + 0.93, 0.58 + dz)),
     exhaust: new THREE.Vector3(-0.159, groundY + 0.312, -1.01 + dz), groundY, rider: man,
+    seat: () => ({
+      kind: 'bike', eye: new THREE.Vector3(0, groundY + 1.56, -0.24 + dz), back: new THREE.Vector3(0, groundY + 1.68, -0.2 + dz), pitch: 0.27, fov: 66,
+      dials: { p: new THREE.Vector3(0, 1.053 + 0.0045 * 0.979, 0.356 - 0.0045 * 0.202), tilt: Math.atan2(0.97, 0.2), w: 0.083, h: 0.083, hood: false },
+      bars: { turn: rig.steer, off: body.position }, hide: man.children.filter((m) => (m as THREE.Mesh).isMesh),
+    }),
   };
 }

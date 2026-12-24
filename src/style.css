@@ -575,6 +575,12 @@ body.cursor-idle #game { cursor: none; }
   pointer-events: none;
 }
 
+/* Driver's seat: messages keep clear of the dials. The prompt goes under the top edge, right of the mirror
+   (no race HUD there while it shows); speech and the reset button just above the dashboard. */
+body.in-cockpit .event-prompt { top: 72px; bottom: auto; }
+body.in-cockpit .subtitle { bottom: 40vh; }
+body.in-cockpit .al-stuck { bottom: calc(40vh + 64px); }
+
 .ep-kind {
   font-size: 11px;
   font-weight: 700;

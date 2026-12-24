@@ -4,6 +4,7 @@ import { RIDE, S, W, type CarInfo } from '../sim/SimBridge';
 import { buildCar, setFinish, type BuiltCar, type CarLook } from '../cars/CarModel';
 import { bakedCar, loadCar } from '../cars/baked';
 import type { CarDef } from '../cars/catalog';
+import { Cabin } from './Cabin';
 import type { Blast } from '../game/Blast';
 import { RiderFall, type Ray } from '../cars/RiderFall';
 
@@ -49,6 +50,8 @@ export class CarView {
   readonly position = new THREE.Vector3();
   readonly quaternion = new THREE.Quaternion();
   car!: BuiltCar;
+  /** The close-up cabin of the driver's-seat view. */
+  readonly cabin = new Cabin();
   private info!: CarInfo;
   private qa = new THREE.Quaternion();
   private qb = new THREE.Quaternion();
@@ -116,6 +119,12 @@ export class CarView {
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
     for (let i = 0; i < FLAMES; i++) this.flame.setMatrixAt(i, zero);
     this.root.add(this.flame);
+    this.root.add(this.cabin.root);
+  }
+
+  /** Where the driver's eyes are; null while he isn't in his seat (off the bike, or the full model still loading). */
+  get seat() {
+    return this.car?.rider && !this.car.rider.visible ? null : this.cabin.place;
   }
 
   private wants = '';
@@ -123,6 +132,7 @@ export class CarView {
   /** (Re)builds the body for a car model and look. */
   build(def: CarDef, look: CarLook, info: CarInfo) {
     this.info = info;
+    this.cabin.detach();
     if (this.car) {
       this.root.remove(this.car.root);
       this.car.root.traverse((o) => {
@@ -145,6 +155,8 @@ export class CarView {
     this.pipes[1].set(-ex.x, ex.y, ex.z);
     this.boost = this.pops = this.popFlash = 0;
     this.root.add(this.car.root);
+    this.cabin.fit(def, this.car);
+    if (!this.cabin.root.parent) this.root.add(this.cabin.root);
     this.car.headPos.forEach((p, i) => {
       this.beams[i].position.copy(p);
       this.beams[i].target.position.set(p.x * 0.6, p.y - 1.2, p.z + 14);

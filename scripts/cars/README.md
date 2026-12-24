@@ -36,3 +36,5 @@ Outlines are drawn in a view: `side` [s, y], `front`/`rear` [x, y], `top` [s, x]
   `x@spoiler` / `x@bumper` disappears when the garage fits a spoiler / bumper kit.
   `x@near` (grille ribs, honeycomb) is left out of the traffic model and the shadow.
 - Budget: about 80,000 triangles near, 4,000 far, 700 KB.
+- The far body comes from `far.ts`: all surfaces are reduced in one piece, so glass, frames and paint keep meeting.
+- Coloured patches on a wheel's face (Tiago EV) are `inlay` in the wheel's description.

@@ -107,6 +107,8 @@ async function testTrack(renderer: THREE.WebGPURenderer, backend: 'WebGPU' | 'We
   scene.add(car.root);
   const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 2500);
   const rig = new CameraRig(camera);
+  rig.seat = () => car.seat;
+  const view = { night: 0, rain: 0, haze };
   const input = new Input();
   const audio = new CarAudio();
   input.onGesture = () => audio.start();
@@ -140,6 +142,7 @@ async function testTrack(renderer: THREE.WebGPURenderer, backend: 'WebGPU' | 'We
     render(alpha, dt) {
       car.update(sim.prev, sim.curr, alpha, dt, { night: false, braking: sim.curr[S.brake] > 0.1 });
       rig.update(dt, car.position, car.quaternion, sim.curr[S.speed], sim.curr[S.bodySlip]);
+      car.cabin.update(dt, rig.inside, sim.curr, view);
       hud.update(sim.curr, dt);
       tuning.update(sim.curr);
       audio.update(sim.curr, input.horn);

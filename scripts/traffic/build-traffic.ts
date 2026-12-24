@@ -1,7 +1,7 @@
 /**
  * Bakes the traffic's vehicles into public/traffic.bin (read by src/city/vehicles.ts):
  *
- *   node --import ./scripts/traffic-sim-hooks.mjs scripts/traffic/build-traffic.ts [--only auto,bus] [--out FILE]
+ *   node --import ./scripts/traffic-sim-hooks.mjs scripts/traffic/build-traffic.ts [--only auto,bus] [--jobs 2] [--out FILE]
  *
  * The cars are the coarse bodies in public/cars/<id>.far.bin: run this again after scripts/cars/build-cars.ts.
  */
@@ -17,11 +17,17 @@ import { turned } from '../../src/cars/models/surf.ts';
 import { level, Model, type Finish, type Packed } from './kit.ts';
 import * as M from './models.ts';
 import { shell, type Skin } from './shell.ts';
+import { Mesh } from '../cars/engine.ts';
+import { coarser } from '../cars/far.ts';
 
 const FINISH: Record<string, Finish> = {
   paint: { c: 0xffffff, r: 0.24, m: 0.05, tint: true }, dark: { c: 0x141517, r: 0.6 }, glass: { c: 0x182028, r: 0.06 }, lamp: { c: 0xf3f1ea, r: 0.12, lamp: LAMP.head }, tail: { c: 0xa3101a, r: 0.2, lamp: LAMP.tail },
   amber: { c: 0xc97018, r: 0.3 }, chrome: { c: 0xa9aeb3, r: 0.25, m: 0.7 },
 };
+
+interface Body { m: string; single: boolean; v: number; p: number[]; n: number[]; t: number[] }
+/** A mesh's surfaces, each with its own triangles. */
+const bodies = (o: Mesh, single: boolean): Body[] => [...new Set(o.r)].map((m) => ({ m, single, v: o.count, p: o.p, n: o.n, t: o.r.flatMap((r, i) => (r === m ? [o.t[i * 3], o.t[i * 3 + 1], o.t[i * 3 + 2]] : [])) }));
 
 /** A real car's coarse body (file layout: src/cars/baked.ts) with wheels that turn. z = 0 at the middle of the car. */
 function car(name: string, id: string) {
@@ -30,26 +36,48 @@ function car(name: string, id: string) {
   const P = new Int16Array(buf, at, h.nv * 3), N = new Int16Array(buf, at + h.nv * 6, h.nv * 3), I = new Uint16Array(buf, at + h.nv * 12, h.ni);
   const m = new Model(name, [4700, 1250, 380, 240]), T = h.meta, def = carById(id);
   const skin: Skin = { t: [], m: [] };
-  for (const g of h.groups)
-    for (const s of g.single ? [1] : [1, -1]) {
-      const geo = new THREE.BufferGeometry(), pos: number[] = [], nor: number[] = [], idx: number[] = [];
+  /** Lays one body on: groups as in the file. */
+  const wear = (groups: Body[], on: number[]) => {
+    for (const g of groups)
+      for (const s of g.single ? [1] : [1, -1]) {
+        const geo = new THREE.BufferGeometry(), pos: number[] = [], nor: number[] = [], idx: number[] = [];
+        for (let i = 0; i < g.v; i++) {
+          const j = i * 3;
+          pos.push(s * g.p[j], g.p[j + 1], T.L / 2 - g.p[j + 2]);
+          nor.push(s * g.n[j], g.n[j + 1], -g.n[j + 2]);
+        }
+        // Ribs pressed into the roof are slivers in the coarse body: lit as the roof they are on, not as walls.
+        if (g.m === 'paint') for (let i = 0; i < pos.length; i += 3) if (pos[i + 1] > T.H - 0.09 && Math.abs(pos[i]) < T.W * 0.3 && nor[i + 1] < 0.6) nor.splice(i, 3, 0, 1, 0);
+        for (let i = 0; i < g.t.length; i += 3) idx.push(g.t[i], g.t[i + (s > 0 ? 2 : 1)], g.t[i + (s > 0 ? 1 : 2)]);
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+        geo.setIndex(idx);
+        if (on[0] === 0) for (let i = 0; i < idx.length; i += 3) {
+          skin.m.push(FINISH[g.m] ? g.m : 'dark');
+          for (let q = 0; q < 3; q++) skin.t.push(...pos.slice(idx[i + q] * 3, idx[i + q] * 3 + 3));
+        }
+        // (Already as coarse as this level needs, all surfaces together: simplified again one by one they would come apart.)
+        m.add(FINISH[g.m] ?? FINISH.dark, { k: 0.02, on }, geo);
+      }
+  };
+  const read = (single: boolean) => {
+    const o = new Mesh();
+    for (const g of h.groups) {
+      if (g.single !== single) continue;
+      const v = o.count;
       for (let i = 0; i < g.v; i++) {
         const j = (g.v0 + i) * 3;
-        pos.push((s * P[j]) / h.q, P[j + 1] / h.q, T.L / 2 - (P[j + 2] / h.q + 4));
-        nor.push((s * N[j]) / 32767, N[j + 1] / 32767, -N[j + 2] / 32767);
+        o.add([P[j] / h.q, P[j + 1] / h.q, P[j + 2] / h.q + 4], [N[j] / 32767, N[j + 1] / 32767, N[j + 2] / 32767]);
       }
-      // Ribs pressed into the roof are slivers in the coarse body: lit as the roof they are on, not as walls.
-      if (g.m === 'paint') for (let i = 0; i < pos.length; i += 3) if (pos[i + 1] > T.H - 0.09 && Math.abs(pos[i]) < T.W * 0.3 && nor[i + 1] < 0.6) nor.splice(i, 3, 0, 1, 0);
-      for (let i = g.i0; i < g.i0 + g.i; i += 3) idx.push(I[i], I[i + (s > 0 ? 2 : 1)], I[i + (s > 0 ? 1 : 2)]);
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-      geo.setIndex(idx);
-      for (let i = 0; i < idx.length; i += 3) {
-        skin.m.push(FINISH[g.m] ? g.m : 'dark');
-        for (let q = 0; q < 3; q++) skin.t.push(...pos.slice(idx[i + q] * 3, idx[i + q] * 3 + 3));
-      }
-      m.add(FINISH[g.m] ?? FINISH.dark, { k: g.m === 'paint' ? 1 : 1.3, on: [0, 1] }, geo);
+      for (let i = g.i0; i < g.i0 + g.i; i += 3) o.tri(I[i] + v, I[i + 1] + v, I[i + 2] + v, g.m);
     }
+    return o;
+  };
+  const half = read(false), single = read(true);
+  for (const [lv, target] of [[0, 3300], [1, 900]]) {
+    const b = coarser(half, single, target);
+    wear([...bodies(b.half, false), ...bodies(b.single, true)], [lv]);
+  }
   for (const q of shell(skin, T.L)) m.add(FINISH[q.m], { on: [2, 3], k: 0.05 }, q.geo);
   const r = def.wheelRadius, w = T.wheel.width / 2, rim = r * T.wheel.rim, z0 = T.L / 2 - T.fo;
   for (const s of [1, -1])
@@ -74,10 +102,10 @@ function car(name: string, id: string) {
 const def = carById('tuktuk'), { buildAuto } = await import('../../src/cars/models/auto.ts');
 const built = buildAuto(def, { ...defaultLook(def) } as any, [[0.575, 0.225, 1.02], [-0.575, 0.225, 1.02], [0.575, 0.225, -0.98], [-0.575, 0.225, -0.98]], def.wheelRadius, 0);
 
-const models = [
-  car('car', 'dzire'), car('hatch', 'wagonr'), car('suv', 'creta'), car('mpv', 'ertiga'), car('van', 'dabba'),
-  M.auto(built as any, 1.02), M.erick(), M.bus(), M.tempo(), M.bike(), M.cyclerick(), M.thela(), M.chaat(), M.door(), M.hazard(),
-];
+/** The cars take a while each, so every thread makes only its own. */
+const CARS: Record<string, string> = { car: 'dzire', hatch: 'wagonr', suv: 'creta', mpv: 'ertiga', van: 'dabba' };
+const others = [M.auto(built as any, 1.02), M.erick(), M.bus(), M.tempo(), M.bike(), M.cyclerick(), M.thela(), M.chaat(), M.door(), M.hazard()];
+const model = (name: string) => (CARS[name] ? car(name, CARS[name]) : others.find((m) => m.name === name)!);
 const LEVELS = ['near', 'mid', 'far', 'shadow'];
 /** Every level of one model (door and lamp have only one). */
 function bake(m: Model) {
@@ -93,12 +121,13 @@ function bake(m: Model) {
 }
 // Each model is worked out in a thread of its own (one after the other they take minutes).
 if (!isMainThread) {
-  parentPort!.postMessage(bake(models.find((m) => m.name === workerData)!));
+  parentPort!.postMessage(bake(model(workerData)));
   process.exit(0);
 }
+const ji = process.argv.indexOf('--jobs'), jobs = ji > 0 ? +process.argv[ji + 1] : Math.max(1, availableParallelism() - 2);
 const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1].split(',') : null;
-const names = models.map((m) => m.name).filter((n) => !only || only.includes(n)), made = new Map<string, Packed[]>(), queue = [...names];
-await Promise.all(Array.from({ length: Math.max(1, availableParallelism() - 2) }, async () => {
+const names = [...Object.keys(CARS), ...others.map((m) => m.name)].filter((n) => !only || only.includes(n)), made = new Map<string, Packed[]>(), queue = [...names];
+await Promise.all(Array.from({ length: jobs }, async () => {
   for (let n = queue.shift(); n; n = queue.shift())
     made.set(n, await new Promise<Packed[]>((ok, no) => {
       new Worker(new URL(import.meta.url), { workerData: n }).once('message', ok).once('error', no).once('exit', (c) => c && no(new Error(`${n}: exit ${c}`)));
