@@ -1,0 +1,263 @@
+/* ==== Events screen, race HUD, results and stunt pop-ups (Menu.events, Progression, Stunts) ==== */
+
+/* ---- Events screen: route cards on the left, the picked event on the right ---- */
+.ui-panel.events { --ui-w: min(1220px, 100%); height: min(880px, calc(100dvh - 48px)); }
+.events .ui-body { overflow: hidden; gap: 12px; padding-bottom: 14px; }
+.ev-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.ev-bar .ui-seg { align-self: auto; }
+.ev-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 452px; gap: 18px; }
+.ev-grid {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  align-content: start;
+  gap: 12px;
+  padding: 4px 8px 12px 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.ev-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  text-align: left;
+  color: var(--ui-text);
+  background: rgba(255, 255, 255, 0.045);
+  border: 2px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0;
+  cursor: pointer;
+  transition: border-color 120ms ease-out, background-color 120ms ease-out, transform 160ms var(--ui-ease), box-shadow 160ms var(--ui-ease);
+}
+.ev-card:hover { border-color: rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.07); }
+.ev-card.sel { border-color: var(--t-rim); background: color-mix(in srgb, var(--t-rim) 12%, transparent); box-shadow: 0 7px 26px rgba(0, 0, 0, 0.42); transform: translate(-2px, -2px); }
+.ev-card:focus-visible, body.pad-nav .ev-card:focus { outline: 3px solid var(--t-sun1); outline-offset: 2px; }
+.ev-card .ev-preview { width: 100%; aspect-ratio: 280 / 150; }
+.ev-card-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; padding: 9px 11px 10px; }
+.ev-card .ev-name { grid-column: 1 / -1; font: var(--ui-head); font-size: 15px; letter-spacing: 0.01em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-card .ev-meta { display: flex; align-items: center; gap: 8px; font: 700 12px/1 var(--ui-font); color: var(--ui-faint); font-variant-numeric: tabular-nums; }
+.ev-card .ev-best { color: var(--ui-dim); }
+.ev-reward { font: 800 15px/1 var(--ui-font); color: var(--t-sun1); font-variant-numeric: tabular-nums; }
+
+.ev-tag {
+  display: inline-block;
+  padding: 4px 9px 3px;
+  font: 800 10.5px/1 var(--ui-font);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #0b0d12;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42);
+}
+.ev-tag.k-sprint { background: #ffd23a; }
+.ev-tag.k-circuit { background: #ff7a3a; }
+.ev-tag.k-timetrial { background: #7fe0ff; }
+.ev-tag.k-rush { background: #b28dff; }
+.ev-tag.k-delivery { background: #7ff0a0; }
+.ev-card .ev-tag { position: absolute; top: 8px; left: 8px; }
+.ev-laps { position: absolute; top: 8px; right: 8px; padding: 3px 7px; font: 800 11px/1 var(--ui-font); color: #fff; background: rgba(0, 0, 0, 0.65); }
+.ev-badges { position: absolute; top: 34px; left: 8px; display: flex; gap: 5px; align-items: center; }
+.ev-won { padding: 2px 5px; font: 800 10px/1 var(--ui-font); color: #0b0d12; background: #f5c542; }
+.ev-medal { display: inline-block; width: 13px; height: 13px; border-radius: 50%; vertical-align: -1px; margin-left: 6px; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5); }
+.ev-badges .ev-medal { margin: 0; }
+.ev-medal.gold { background: #f5c542; }
+.ev-medal.silver { background: #c0c6cc; }
+.ev-medal.bronze { background: #c27c43; }
+
+/* Difficulty pips: four bars, filled to the level. */
+.ev-diff { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
+.ev-diff i { width: 4px; background: rgba(255, 255, 255, 0.18); transform: skewX(-12deg); }
+.ev-diff i:nth-child(1) { height: 5px; }
+.ev-diff i:nth-child(2) { height: 7px; }
+.ev-diff i:nth-child(3) { height: 9px; }
+.ev-diff i:nth-child(4) { height: 11px; }
+.ev-diff.d0 i:nth-child(-n + 1), .ev-diff.d1 i:nth-child(-n + 2), .ev-diff.d2 i:nth-child(-n + 3), .ev-diff.d3 i:nth-child(-n + 4) { background: var(--c, #7ff0a0); }
+.ev-diff.d1 { --c: #ffd23a; }
+.ev-diff.d2 { --c: #ff8a3a; }
+.ev-diff.d3 { --c: #ff4f5e; }
+.ev-diff em { margin-left: 8px; font: 800 13px/1 var(--ui-font); font-style: normal; color: var(--c, #7ff0a0); align-self: center; }
+
+/* ---- Route preview: streets (canvas) under the route (SVG) ---- */
+.ev-preview {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--t-sky2) 40%, transparent), transparent 75%),
+    color-mix(in srgb, var(--t-ink) 85%, #000);
+}
+.ev-preview.no-map { background:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px) 0 0 / 20px 20px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px) 0 0 / 20px 20px,
+    color-mix(in srgb, var(--t-ink) 85%, #000); }
+.ev-preview canvas, .ev-preview svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ev-preview .halo { fill: none; stroke: rgba(0, 0, 0, 0.7); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.ev-preview .route { fill: none; stroke: var(--t-rim); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--t-rim) 70%, transparent)); }
+.ev-preview.big .route { stroke-width: 4; }
+.ev-preview .cp { fill: var(--t-rim); stroke: #0b0d12; stroke-width: 2; }
+.ev-preview .cp.small { fill: #fff; stroke-width: 1.5; }
+.ev-preview .start circle { fill: #fff; stroke: #0b0d12; stroke-width: 2; }
+.ev-preview .start path { fill: #0b0d12; }
+.ev-preview .finish rect { fill: #fff; stroke: #0b0d12; stroke-width: 2; }
+.ev-preview .finish path { fill: #0b0d12; }
+.ev-preview .scale path { fill: none; stroke: rgba(255, 255, 255, 0.6); stroke-width: 1.2; }
+.ev-preview .scale text { fill: rgba(255, 255, 255, 0.7); font: 700 9px var(--ui-font); text-anchor: middle; }
+/* The picked card's route draws itself in. */
+.ev-card.sel .route, .ev-detail .route { stroke-dasharray: 100; animation: ev-draw 900ms var(--ui-ease) both; }
+@keyframes ev-draw { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+
+/* ---- Detail pane ---- */
+.ev-detail {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 2px 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.ev-detail .ev-preview { flex: none; width: 100%; aspect-ratio: 420 / 236; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.08); }
+.ev-d-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; }
+.ev-d-where { font: 700 12px/1 var(--ui-font); color: var(--ui-faint); letter-spacing: 0.04em; }
+.ev-d-name { margin: 0; font: var(--ui-head); font-size: 28px; text-transform: uppercase; color: #fff; text-shadow: 0 1px 9px rgba(0, 0, 0, 0.55); text-wrap: balance; }
+.ev-detail p.ev-d-blurb { font-size: 13px; color: var(--ui-dim); }
+.ev-d-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 12px; margin: 2px 0 0; padding: 12px 0; border-top: 1px solid var(--ui-line); border-bottom: 1px solid var(--ui-line); }
+.ev-d-stats dt { font: 800 9.5px/1 var(--ui-font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ui-faint); }
+.ev-d-stats dd { margin: 5px 0 0; font: 800 15px/1 var(--ui-font); color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ev-d-stats dd .ev-diff em { font-size: 12px; }
+.ev-rivals { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 12px; }
+.ev-rivals-label { font: 800 12px/1 var(--ui-font); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ui-dim); }
+.ev-rivals .ui-seg { justify-self: start; }
+.ev-rivals small { grid-column: 1 / -1; font: 600 12px/1.3 var(--ui-font); color: var(--ui-faint); }
+.ev-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 2px; }
+.ev-acts .ui-btn.primary { flex: 1 1 auto; min-height: 48px; font-size: 15px; }
+
+@media (max-width: 1000px) {
+  .ev-layout { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: max-content; overflow-y: auto; }
+  .events .ui-body { overflow-y: auto; }
+  .ev-grid { overflow: visible; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .ev-detail { order: -1; min-height: max-content; overflow: visible; padding-bottom: 14px; }
+}
+
+/* ---- Start lights and countdown ---- */
+.race-count {
+  position: fixed;
+  top: 22%;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  color: #fff;
+  z-index: 6;
+}
+.rc-lights { display: flex; gap: 14px; padding: 10px 16px; background: rgba(8, 8, 10, 0.86); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.42); }
+.rc-lights i { width: 38px; height: 38px; border-radius: 50%; background: #2a1414; box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.08); }
+.rc-lights i.on { background: radial-gradient(circle at 40% 35%, #ffb0a0, #ff2a1a 55%, #a00d06); box-shadow: 0 0 22px #ff3a22, inset 0 0 0 3px rgba(255, 255, 255, 0.2); }
+.rc-lights i.go { background: radial-gradient(circle at 40% 35%, #d8ffd8, #2bff6a 55%, #078a2c); box-shadow: 0 0 26px #2bff6a, inset 0 0 0 3px rgba(255, 255, 255, 0.2); }
+.rc-num {
+  font: 800 120px/1 var(--ui-font);
+  color: #fff;
+  -webkit-text-stroke: 4px var(--t-ink, #0b0410);
+  paint-order: stroke fill;
+  text-shadow: 0 3px 21px rgba(0, 0, 0, 0.55);
+  animation: rc-beat 1s var(--ui-ease, ease-out) both;
+}
+.rc-num[data-n='0'] { color: #2bff6a; }
+@keyframes rc-beat { from { opacity: 0; scale: 1.6; } 30% { opacity: 1; scale: 1; } }
+.rc-note { padding: 6px 14px; font: 800 13px/1.2 var(--ui-font); letter-spacing: 0.03em; text-shadow: 0 1px 3px #000; background: rgba(8, 8, 10, 0.6); }
+.rc-note:empty { display: none; }
+.rc-note b { color: #ffd23a; }
+.race-count.bad .rc-note { color: #fff; background: #d2281a; }
+.race-count:not(.bad) .rc-num[data-n='0'] ~ .rc-note:not(:empty) { color: #0b0d12; background: #2bff6a; }
+
+/* ---- Positions board (top right) ---- */
+.race-board {
+  position: fixed;
+  top: 14px;
+  right: 18px;
+  width: 230px;
+  color: #fff;
+  pointer-events: none;
+}
+.rb-pos { display: flex; align-items: baseline; justify-content: flex-end; gap: 2px; font: 800 64px/0.9 var(--ui-font); text-shadow: 0 2px 12px rgba(0, 0, 0, 0.55); }
+.rb-pos sup { font-size: 26px; vertical-align: top; margin-right: 8px; }
+.rb-pos span { font-size: 22px; opacity: 0.75; }
+.race-board ol { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 2px; }
+.race-board li { display: grid; grid-template-columns: 18px 6px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 5px 9px; font: 700 13px/1 var(--ui-font); background: rgba(8, 8, 12, 0.72); }
+.race-board li i { font: 800 13px/1 var(--ui-font); opacity: 0.8; }
+.race-board li s { width: 6px; height: 14px; text-decoration: none; transform: skewX(-12deg); }
+.race-board li span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.race-board li em { font: 700 11.5px/1 var(--ui-font); font-style: normal; opacity: 0.75; font-variant-numeric: tabular-nums; }
+.race-board li.you { color: #0b0d12; background: var(--t-rim, #ff4fa3); }
+.race-board li.you em { opacity: 1; }
+
+/* ---- Results of a race against rivals ---- */
+.event-result.race-result { min-width: 440px; padding: 24px 30px; }
+.event-result.medal-3 { border-color: #8a8f96; }
+.er-table { width: 100%; margin: 12px 0 4px; border-collapse: collapse; font: 700 14px/1.2 var(--ui-font); text-align: left; font-variant-numeric: tabular-nums; }
+.er-table td { padding: 6px 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.er-table td:first-child { width: 22px; font: 800 15px/1 var(--ui-font); opacity: 0.8; }
+.er-table td:nth-child(2) s { display: inline-block; width: 6px; height: 14px; margin-right: 8px; vertical-align: -2px; transform: skewX(-12deg); text-decoration: none; }
+.er-table td small { display: block; margin: 2px 0 0 14px; font-size: 11px; font-weight: 600; opacity: 0.6; }
+.er-table td:nth-child(3), .er-table td:nth-child(4) { text-align: right; white-space: nowrap; }
+.er-table td:nth-child(4) { color: #ffd56a; }
+.er-table tr.you td { background: rgba(255, 255, 255, 0.1); }
+.er-table tr.you td:first-child { box-shadow: inset 4px 0 0 var(--t-rim, #ff4fa3); }
+
+/* ---- Stunt pop-up (jumps, speed runs) and the live speed-run meter ---- */
+.stunt-pop {
+  position: fixed;
+  top: 78px;
+  left: 18px;
+  display: grid;
+  gap: 3px;
+  max-width: 360px;
+  padding: 8px 14px 9px 12px;
+  color: #fff;
+  background: rgba(8, 8, 12, 0.72);
+  border-radius: 6px;
+  opacity: 0;
+  pointer-events: none;
+}
+.stunt-pop i { font: 800 22px/1 var(--ui-font); letter-spacing: 0.01em; text-transform: uppercase; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55); }
+.stunt-pop span { font: 700 12.5px/1.25 var(--ui-font); opacity: 0.85; }
+.stunt-pop b { font: 800 20px/1 var(--ui-font); color: #ffd56a; }
+.stunt-pop.bad i { color: #ff8a7a; }
+.stunt-pop.show { animation: stunt-pop 3.2s ease-out forwards; }
+@keyframes stunt-pop {
+  0% { opacity: 0; translate: -14px 0; }
+  6% { opacity: 1; translate: 0 0; }
+  80% { opacity: 1; }
+  100% { opacity: 0; translate: 0 -8px; }
+}
+.speed-run {
+  position: fixed;
+  top: 78px;
+  left: 50%;
+  translate: -50% 0;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 7px 16px 8px;
+  color: #fff;
+  background: rgba(8, 8, 12, 0.66);
+  border-bottom: 3px solid #18e1ff;
+  pointer-events: none;
+}
+.speed-run i { font: 800 12px/1 var(--ui-font); letter-spacing: 0.14em; text-transform: uppercase; color: #18e1ff; }
+.speed-run b { justify-self: end; font: 800 22px/1 var(--ui-font); font-variant-numeric: tabular-nums; }
+.speed-run span { font: 700 11.5px/1 var(--ui-font); opacity: 0.8; }
+.speed-run em { justify-self: end; font: 800 14px/1 var(--ui-font); font-style: italic; color: #ffd56a; }
+
+body.in-menu .race-count, body.in-menu .race-board, body.in-menu .speed-run, body.in-menu .stunt-pop { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .rc-num, .ev-card.sel .route, .ev-detail .route { animation: none; }
+}
+
+/* The standings take the top-right corner while racing: the controls card makes way. */
+body:has(.race-board:not(.hidden)) .controls-card { display: none; }

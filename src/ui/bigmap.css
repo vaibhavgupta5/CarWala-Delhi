@@ -1,0 +1,273 @@
+/* Big map: PIN code box with suggestions, and the other maps of Delhi (src/ui/Minimap.ts).
+   Selectors start at .bigmap-travel so they win over the panel's general button rules. */
+
+.bigmap-travel .bt-pinbox {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 6px 6px;
+}
+
+.bigmap-travel .bt-pinbox .bt-pin {
+  display: flex;
+  gap: 0;
+  margin: 0;
+}
+
+.bigmap-travel .bt-pinbox .bt-pin input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  font: 800 17px/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.18em;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-right: 0;
+  border-radius: 0;
+  caret-color: #e8453c;
+  /* The page turns text selection off; a text box needs it (Safari won't type without it). */
+  -webkit-user-select: text;
+  user-select: text;
+}
+.bigmap-travel .bt-pinbox .bt-pin input::placeholder {
+  font: 600 13px var(--ui-font);
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.45);
+}
+.bigmap-travel .bt-pinbox .bt-pin input:focus {
+  outline: none;
+  border-color: #e8453c;
+  background: rgba(232, 69, 60, 0.1);
+}
+.bigmap-travel .bt-pinbox .bt-pin button {
+  flex: none;
+  width: 56px;
+  height: 38px;
+  margin: 0;
+  padding: 0;
+  font: 800 14px var(--ui-font);
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
+  color: #fff;
+  background: #e8453c;
+  border: 1px solid #e8453c;
+  border-radius: 0;
+}
+.bigmap-travel .bt-pinbox .bt-pin button:hover,
+.bigmap-travel .bt-pinbox .bt-pin button:focus-visible {
+  color: #fff;
+  background: #ff6a5e;
+  border-color: #ff6a5e;
+}
+
+.bigmap-travel .bt-pinbox .bt-pin input.shake { animation: bt-shake 0.32s ease; }
+@keyframes bt-shake {
+  0%, 100% { translate: 0 0; }
+  25% { translate: -5px 0; }
+  50% { translate: 4px 0; }
+  75% { translate: -2px 0; }
+}
+
+.bigmap-travel .bt-pin-msg {
+  min-height: 0;
+  font: 600 12px/1.35 var(--ui-font);
+  color: #aab3bd;
+}
+.bigmap-travel .bt-pin-msg:empty { display: none; }
+.bigmap-travel .bt-pin-msg.bad { color: #ff9a8f; }
+.bigmap-travel .bt-pin-msg.ok { color: #7ddc6a; }
+
+.bigmap-travel .bt-pins {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.bigmap-travel .bt-pins .bt-pinrow {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 7px 8px;
+  font: 600 13px var(--ui-font);
+  text-align: left;
+  color: #f2f2f2;
+  background: rgba(255, 255, 255, 0.03);
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 0;
+}
+.bigmap-travel .bt-pins .bt-pinrow b {
+  font: 800 13px ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+  color: #ffd0cc;
+}
+.bigmap-travel .bt-pins .bt-pinrow b u {
+  text-decoration: none;
+  color: #fff;
+  background: rgba(232, 69, 60, 0.55);
+}
+.bigmap-travel .bt-pins .bt-pinrow span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bigmap-travel .bt-pins .bt-pinrow em {
+  padding: 2px 5px;
+  font: 800 9.5px var(--ui-font);
+  font-style: normal;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #c9d2da;
+  background: rgba(255, 255, 255, 0.08);
+}
+.bigmap-travel .bt-pins .bt-pinrow.here em { color: #0b0d12; background: #3fd0c9; }
+.bigmap-travel .bt-pins .bt-pinrow:hover,
+.bigmap-travel .bt-pins .bt-pinrow:focus-visible,
+.bigmap-travel .bt-pins .bt-pinrow.sel {
+  outline: none;
+  color: #0b0d12;
+  background: #fff;
+  border-left-color: #e8453c;
+}
+.bigmap-travel .bt-pins .bt-pinrow:hover b,
+.bigmap-travel .bt-pins .bt-pinrow:focus-visible b,
+.bigmap-travel .bt-pins .bt-pinrow.sel b { color: #b3261e; }
+
+/* Other parts of Delhi: name on the left, "Go ›" on the right. */
+.bigmap-travel .bt-zone {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bigmap-travel .bt-zone span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bigmap-travel .bt-zone em {
+  flex: none;
+  font: 800 11px var(--ui-font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #3fd0c9;
+}
+.bigmap-travel .bt-zone:hover em,
+.bigmap-travel .bt-zone:focus-visible em { color: #0b0d12; }
+
+@media (max-width: 700px) {
+  .bigmap-travel .bt-pinbox .bt-pin input { font-size: 16px; }
+  .bigmap-travel .bt-pins .bt-pinrow { padding: 9px 8px; }
+}
+
+/* Edge-of-map guidance over the radar: where the next map carries on (Minimap.updateGuide). */
+.minimap .minimap-guide {
+  /* Beside the radar's top corner: the clock and place name sit above it. */
+  position: absolute;
+  left: calc(100% + 12px);
+  top: 0;
+  width: 250px;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 9px;
+  align-items: center;
+  padding: 7px 10px 7px 8px;
+  background: rgba(8, 10, 14, 0.86);
+  border-left: 3px solid #3fd0c9;
+  border-radius: 4px;
+  opacity: 0;
+  translate: -6px 0;
+  transition: opacity 0.22s ease, translate 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.minimap .minimap-guide.show { opacity: 1; translate: 0 0; }
+.minimap .minimap-guide i {
+  grid-row: 1 / 3;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #3fd0c9;
+  transition: transform 0.12s linear;
+}
+.minimap .minimap-guide i::before {
+  content: '';
+  display: block;
+  width: 0;
+  height: 0;
+  margin: 6px auto 0;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 13px solid #0b0d12;
+}
+.minimap .minimap-guide b {
+  overflow: hidden;
+  font: 800 13px/1.1 var(--ui-font);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #fff;
+}
+.minimap .minimap-guide em {
+  font: 800 13px/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-style: normal;
+  color: #3fd0c9;
+}
+.minimap .minimap-guide span {
+  grid-column: 2 / 4;
+  overflow: hidden;
+  margin-top: 2px;
+  font: 600 11px/1.2 var(--ui-font);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #aab3bd;
+}
+@media (prefers-reduced-motion: reduce) {
+  .minimap .minimap-guide, .minimap .minimap-guide i { transition: none; }
+}
+
+/* "Fast travel there?" on the big map (a click on a map not joined by road, or off the maps). */
+.bigmap .bigmap-ask {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  width: 280px;
+  padding: 12px 14px 12px;
+  color: #fff;
+  background: rgba(8, 10, 14, 0.94);
+  border-left: 4px solid #3fd0c9;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  scale: 0.96;
+  pointer-events: none;
+  transition: opacity 0.16s ease, scale 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.bigmap .bigmap-ask.show { opacity: 1; scale: 1; pointer-events: auto; }
+.bigmap .bigmap-ask b {
+  display: block;
+  font: 800 15px/1.15 var(--ui-font);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.bigmap .bigmap-ask p {
+  margin: 5px 0 10px;
+  font: 600 12.5px/1.4 var(--ui-font);
+  color: #c3cad2;
+}
+.bigmap .bigmap-ask .ask-row { display: flex; gap: 6px; }
+.bigmap .bigmap-ask button {
+  flex: 1;
+  margin: 0;
+  padding: 8px 10px;
+  font: 800 12px var(--ui-font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #0b0d12;
+  background: #3fd0c9;
+  border: 0;
+  border-radius: 0;
+}
+.bigmap .bigmap-ask button.no { flex: none; color: #fff; background: rgba(255, 255, 255, 0.1); }
+.bigmap .bigmap-ask button:hover,
+.bigmap .bigmap-ask button:focus-visible { outline: none; background: #fff; color: #0b0d12; }

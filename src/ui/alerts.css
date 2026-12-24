@@ -1,0 +1,199 @@
+/* Damage warning + roadside repair (top left, under the coins) and the stuck/reset button. */
+.al-damage {
+  position: fixed;
+  top: 76px;
+  left: 18px;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  width: 286px;
+  padding: 10px 12px 10px 10px;
+  background: linear-gradient(100deg, rgba(48, 14, 10, 0.9), rgba(20, 14, 12, 0.82));
+  border: 1px solid rgba(255, 96, 70, 0.45);
+  border-left: 4px solid #ff5a3c;
+  border-radius: 10px;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+  color: #f6ece6;
+  z-index: 6;
+}
+
+.al-damage.al-in {
+  animation: al-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2), al-flash 0.9s ease-out 0.1s 2;
+}
+
+@keyframes al-in {
+  from { opacity: 0; translate: -18px 0; scale: 0.96; }
+  to { opacity: 1; translate: 0 0; scale: 1; }
+}
+
+@keyframes al-flash {
+  0% { box-shadow: 0 0 0 0 rgba(255, 90, 60, 0.7); }
+  100% { box-shadow: 0 0 0 14px rgba(255, 90, 60, 0); }
+}
+
+.al-icon {
+  flex: none;
+  width: 54px;
+  padding-top: 2px;
+  color: #ff7a52;
+}
+
+.al-icon svg { display: block; width: 100%; }
+
+.al-damage.al-critical .al-icon { animation: al-blink 0.9s steps(2, jump-none) infinite; color: #ff4630; }
+
+@keyframes al-blink {
+  50% { opacity: 0.45; }
+}
+
+.al-main { flex: 1; min-width: 0; }
+
+.al-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.al-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ff9a7a;
+}
+
+.al-pct {
+  font: 800 22px/1 var(--ui-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.al-bar {
+  height: 5px;
+  margin: 6px 0 8px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 3px;
+}
+
+.al-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ffb020, #ff5a3c 60%, #e0281a);
+  transform-origin: left;
+  transition: transform 0.25s ease-out;
+}
+
+.al-repair {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 6px 8px;
+  overflow: hidden;
+  font: 600 13px/1.2 var(--ui-font);
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 213, 106, 0.55);
+  border-radius: 6px;
+}
+
+.al-repair:hover:not(:disabled) { background: rgba(255, 213, 106, 0.18); }
+.al-repair:active:not(:disabled) { scale: 0.98; }
+.al-repair:disabled { cursor: default; opacity: 0.6; border-color: rgba(255, 255, 255, 0.2); }
+.al-repair.al-wait { border-color: rgba(255, 255, 255, 0.3); }
+.al-repair b { color: #ffd56a; }
+.al-repair em { font-style: normal; font-weight: 500; color: #ff9a7a; }
+
+/* Hold progress: fills behind the label while K / D-pad right is held. */
+.al-hold {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 213, 106, 0.32);
+  transform: scaleX(0);
+  transform-origin: left;
+  pointer-events: none;
+}
+
+.al-repair > *:not(.al-hold) { position: relative; }
+
+.al-damage kbd,
+.al-stuck kbd {
+  min-width: 22px;
+  padding: 1px 6px;
+  font: 700 11px/1.5 ui-monospace, 'SF Mono', Menlo, monospace;
+  text-align: center;
+  color: #15110d;
+  background: #f2efe8;
+  border-radius: 4px;
+}
+
+.al-garage {
+  display: block;
+  margin-top: 6px;
+  padding: 0;
+  font: 500 12px/1.4 var(--ui-font);
+  color: rgba(246, 236, 230, 0.75);
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.al-garage:hover { color: #fff; }
+.al-garage kbd { margin-left: 4px; font-size: 10px; background: rgba(242, 239, 232, 0.8); }
+
+.al-stuck {
+  position: fixed;
+  left: 50%;
+  /* Above the event prompt (bottom 120px, ~120px tall). */
+  bottom: 272px;
+  translate: -50% 0;
+  display: grid;
+  grid-template-columns: auto auto auto;
+  column-gap: 10px;
+  align-items: center;
+  padding: 10px 16px 9px 12px;
+  font: 600 16px/1.2 var(--ui-font);
+  color: #fff;
+  cursor: pointer;
+  background: rgba(20, 16, 12, 0.88);
+  border: 1px solid rgba(255, 176, 32, 0.75);
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  animation: al-pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+  z-index: 6;
+}
+
+.al-stuck:hover { background: rgba(60, 40, 14, 0.92); }
+.al-stuck:active { scale: 0.97; }
+.al-stuck svg { width: 26px; height: 26px; color: #ffb020; }
+.al-stuck b { color: #ffd56a; }
+.al-stuck kbd { font-size: 13px; }
+
+.al-why {
+  grid-column: 2 / 4;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+@keyframes al-pop {
+  from { opacity: 0; translate: -50% 10px; }
+  to { opacity: 1; translate: -50% 0; }
+}
+
+body.in-menu .al-damage,
+body.in-menu .al-stuck {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .al-damage.al-in,
+  .al-stuck,
+  .al-damage.al-critical .al-icon { animation: none; }
+}
+
+body.colorblind .al-damage { border-left-color: #ffe14d; }

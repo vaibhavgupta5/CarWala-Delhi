@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>Carwala — Old Delhi street racing</title>
+    <meta name="description" content="Open-world car game in the streets of Old Delhi, in your browser." />
+    <meta name="theme-color" content="#14110f" />
+    <!-- No Referer on outgoing requests: Google's web TTS (NPC voices) refuses requests that carry one. -->
+    <meta name="referrer" content="no-referrer" />
+    <!-- The splash is styled here, not in style.css, so it is painted with its colours before any script runs. -->
+    <script>try{var z=localStorage.getItem('carwala.zone');if(/^(central|lodhi|south)$/.test(z))document.documentElement.dataset.zone=z}catch(e){}</script>
+    <style id="splash-css">
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0410;color:#f2efe8;font-family:system-ui,-apple-system,'Segoe UI',sans-serif}
+/* --- Loading splash: a poster of Delhi, themed by the map being loaded --- */
+#loading {
+  /* Old Delhi at dusk (default). */
+  --sky1: #16052e; --sky2: #6a1666; --sky3: #ff5a64; --sky4: #ffb45c;
+  --sun1: #fff1a8; --sun2: #ff4f7a;
+  --far: #9c2f72; --mid: #33093d; --near: #16041d;
+  --rim: #ff4fa3; --line: #ff8ac8; --car: #1a0a22; --auto: #12301c; --autoTop: #e0b41a;
+  --kite1: #ffd21f; --kite2: #2ad1c9;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  color: #fff;
+  background: #0b0410;
+  transition: opacity 600ms;
+}
+html[data-zone='central'] #loading {
+  /* Central Delhi at night: neon blue. */
+  --sky1: #02061a; --sky2: #0a2050; --sky3: #1c6a9a; --sky4: #4fe3d2;
+  --sun1: #f2fdff; --sun2: #6fc8ff;
+  --far: #1d4a80; --mid: #0a1838; --near: #040a1c;
+  --rim: #3fd0ff; --line: #7fe6ff; --car: #08122a; --auto: #0c2a1a; --autoTop: #e8c21c;
+  --kite1: #ff5fa2; --kite2: #ffd21f;
+}
+html[data-zone='lodhi'] #loading {
+  /* Lodhi Road in the golden morning. */
+  --sky1: #1c335f; --sky2: #6a78b0; --sky3: #ffae7a; --sky4: #ffe4ae;
+  --sun1: #fffbe0; --sun2: #ffab45;
+  --far: #8f7ca6; --mid: #3a2f5a; --near: #1a1530;
+  --rim: #ffc85a; --line: #ffe3a0; --car: #221a38; --auto: #163a24; --autoTop: #f0c020;
+  --kite1: #e8453c; --kite2: #2ad17a;
+}
+html[data-zone='south'] #loading {
+  /* Hauz Khas: green and gold. */
+  --sky1: #03121b; --sky2: #0e3a48; --sky3: #2aa184; --sky4: #d6f4a0;
+  --sun1: #f8ffd2; --sun2: #3fe0a0;
+  --far: #1d6863; --mid: #0b2c31; --near: #05181d;
+  --rim: #7dffcf; --line: #b8ffe6; --car: #062026; --auto: #12301c; --autoTop: #e8c21c;
+  --kite1: #ff5fa2; --kite2: #ffd21f;
+}
+#loading.done {
+  opacity: 0;
+  pointer-events: none;
+}
+#loading .sp-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: 60% 70%;
+  animation: sp-drift 22s ease-out both;
+}
+@keyframes sp-drift {
+  from { transform: scale(1.12) translateX(1.5%); }
+  to { transform: scale(1) translateX(0); }
+}
+#loading .sp-car { animation: sp-bob 0.45s ease-in-out infinite alternate; }
+#loading .sp-auto { animation: sp-bob 0.6s ease-in-out infinite alternate-reverse; }
+@keyframes sp-bob {
+  from { transform: translateY(0); }
+  to { transform: translateY(1.5px); }
+}
+#loading .sp-streaks { animation: sp-streak 0.9s linear infinite; }
+@keyframes sp-streak {
+  from { transform: translateX(0); opacity: 0.9; }
+  to { transform: translateX(-160px); opacity: 0.4; }
+}
+#loading .sp-kites { animation: sp-sway 5s ease-in-out infinite alternate; transform-origin: 50% 30%; }
+@keyframes sp-sway {
+  from { transform: rotate(-0.6deg) translateY(0); }
+  to { transform: rotate(0.6deg) translateY(-6px); }
+}
+/* Print-style halftone and a vignette. */
+#loading .sp-dots {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(0, 0, 0, 0.65) 100%),
+    radial-gradient(rgba(0, 0, 0, 0.32) 1px, transparent 1.7px) 0 0 / 5px 5px;
+}
+#loading .sp-brand {
+  position: absolute;
+  left: clamp(20px, 5vw, 80px);
+  top: clamp(20px, 7vh, 80px);
+  transform: rotate(-4deg);
+  transform-origin: left top;
+  animation: sp-in 700ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+@keyframes sp-in {
+  from { opacity: 0; translate: -30px 0; }
+}
+#loading .sp-logo {
+  font: 900 italic clamp(54px, 10vw, 150px)/0.9 'Arial Black', Impact, system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  color: #fff;
+  background: linear-gradient(180deg, #fff7c8 0%, #ffd23a 40%, #ff7a1f 75%, #e0301a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  /* Outline from four hard shadows, then the offset block shadow. */
+  filter: drop-shadow(3px 0 0 #0b0410) drop-shadow(-3px 0 0 #0b0410) drop-shadow(0 3px 0 #0b0410) drop-shadow(0 -3px 0 #0b0410)
+    drop-shadow(clamp(4px, 0.6vw, 9px) clamp(4px, 0.6vw, 9px) 0 #0b0410);
+}
+#loading .sp-sub {
+  display: inline-block;
+  margin: 10px 0 0 clamp(6px, 1vw, 16px);
+  padding: 4px 12px;
+  font: 900 italic clamp(12px, 1.5vw, 20px)/1.2 system-ui, sans-serif;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #0b0410;
+  background: var(--rim);
+  box-shadow: 4px 4px 0 #0b0410;
+}
+#loading .sp-zone {
+  margin: 14px 0 0 clamp(6px, 1vw, 16px);
+  font: 900 clamp(18px, 2.6vw, 34px)/1 'Arial Black', Impact, system-ui, sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #fff;
+  -webkit-text-stroke: 1px #0b0410;
+  text-shadow: 3px 3px 0 #0b0410;
+}
+#loading .sp-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 60px clamp(18px, 4vw, 60px) clamp(22px, 4vh, 44px);
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
+}
+#loading .sp-tip {
+  max-width: 620px;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font: 600 clamp(13px, 1.3vw, 16px)/1.45 system-ui, sans-serif;
+  text-shadow: 0 1px 3px #000;
+}
+#loading .sp-tip b {
+  flex: none;
+  padding: 2px 8px;
+  font: 900 italic 12px/1.3 system-ui, sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #0b0410;
+  background: #ffd23a;
+}
+#loading .sp-tip span { transition: opacity 400ms; }
+#loading .sp-tip span.fade { opacity: 0; }
+#loading .sp-load {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 700 13px system-ui, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 3px #000;
+}
+#loading .load-status { opacity: 0.85; }
+#loading .sp-spin {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.2);
+  border-top-color: #fff;
+  border-right-color: var(--rim);
+  animation: sp-turn 0.8s linear infinite;
+}
+@keyframes sp-turn {
+  to { transform: rotate(1turn); }
+}
+#loading .sp-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.1);
+}
+#loading .sp-bar div {
+  width: 0;
+  height: 100%;
+  background: linear-gradient(90deg, #ffd23a, var(--rim));
+  box-shadow: 0 0 12px var(--rim);
+  transition: width 900ms ease-out;
+}
+@media (max-width: 700px) {
+  #loading .sp-foot { flex-direction: column; align-items: stretch; gap: 14px; }
+  #loading .sp-load { justify-content: flex-end; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #loading *, #loading .sp-art { animation: none !important; }
+}
+    </style>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="loading" data-zone="starter">
+      <!-- Loading splash: an original poster of Delhi at dusk, drawn in SVG so it shows before any script loads. -->
+      <svg class="sp-art" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="sp-sky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="900">
+            <stop offset="0" stop-color="var(--sky1)" />
+            <stop offset="0.45" stop-color="var(--sky2)" />
+            <stop offset="0.72" stop-color="var(--sky3)" />
+            <stop offset="0.8" stop-color="var(--sky4)" />
+          </linearGradient>
+          <linearGradient id="sp-sun" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="var(--sun1)" />
+            <stop offset="1" stop-color="var(--sun2)" />
+          </linearGradient>
+          <linearGradient id="sp-road" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="var(--near)" />
+            <stop offset="1" stop-color="#000" />
+          </linearGradient>
+          <linearGradient id="sp-glass" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="var(--sky3)" stop-opacity="0.9" />
+            <stop offset="1" stop-color="var(--sky1)" stop-opacity="0.9" />
+          </linearGradient>
+          <linearGradient id="sp-streak" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="var(--rim)" stop-opacity="0" />
+            <stop offset="1" stop-color="var(--rim)" stop-opacity="0.9" />
+          </linearGradient>
+          <radialGradient id="sp-glow">
+            <stop offset="0" stop-color="#fff6d0" />
+            <stop offset="0.3" stop-color="#ffd27a" stop-opacity="0.8" />
+            <stop offset="1" stop-color="#ffd27a" stop-opacity="0" />
+          </radialGradient>
+          <radialGradient id="sp-tail">
+            <stop offset="0" stop-color="#ff5a4a" />
+            <stop offset="1" stop-color="#ff2a2a" stop-opacity="0" />
+          </radialGradient>
+          <mask id="sp-stripes">
+            <rect x="0" y="0" width="1600" height="900" fill="#fff" />
+            <rect x="0" y="560" width="1600" height="6" fill="#000" />
+            <rect x="0" y="588" width="1600" height="9" fill="#000" />
+            <rect x="0" y="614" width="1600" height="12" fill="#000" />
+            <rect x="0" y="638" width="1600" height="15" fill="#000" />
+            <rect x="0" y="660" width="1600" height="19" fill="#000" />
+          </mask>
+        </defs>
+        <rect x="-400" y="-700" width="2400" height="1600" fill="url(#sp-sky)" />
+        <g class="sp-stars" fill="#fff">
+          <circle cx="120" cy="90" r="1.6" /><circle cx="260" cy="170" r="1.2" /><circle cx="430" cy="70" r="1.4" />
+          <circle cx="640" cy="140" r="1" /><circle cx="900" cy="60" r="1.5" /><circle cx="1240" cy="120" r="1.2" />
+          <circle cx="1480" cy="60" r="1.6" /><circle cx="1380" cy="210" r="1" /><circle cx="60" cy="250" r="1.1" />
+          <circle cx="260" cy="-120" r="1.5" /><circle cx="520" cy="-300" r="1.2" /><circle cx="760" cy="-60" r="1.6" /><circle cx="980" cy="-380" r="1.1" /><circle cx="1180" cy="-200" r="1.4" /><circle cx="420" cy="-420" r="1" /><circle cx="1500" cy="-320" r="1.3" />
+        </g>
+        <circle cx="1150" cy="520" r="200" fill="url(#sp-sun)" mask="url(#sp-stripes)" />
+        <!-- Kites over the city -->
+        <g class="sp-kites">
+          <g transform="translate(330 210) rotate(12)"><path d="M0-22 18 0 0 26-18 0Z" fill="var(--kite1)" /><path d="M0-22V26M-18 0H18" stroke="#0006" stroke-width="1.5" /><path d="M0 26q-8 30 6 60t-4 60" fill="none" stroke="#0007" stroke-width="1.2" /></g>
+          <g transform="translate(720 150) rotate(-10) scale(0.7)"><path d="M0-22 18 0 0 26-18 0Z" fill="var(--kite2)" /><path d="M0-22V26M-18 0H18" stroke="#0006" stroke-width="1.5" /><path d="M0 26q10 30-4 60t6 60" fill="none" stroke="#0007" stroke-width="1.2" /></g>
+          <g transform="translate(1440 300) rotate(20) scale(0.55)"><path d="M0-22 18 0 0 26-18 0Z" fill="var(--kite1)" /><path d="M0 26q-8 30 6 60" fill="none" stroke="#0007" stroke-width="1.5" /></g>
+        </g>
+        <!-- Far city: tower blocks, the Pitampura TV tower and the Lotus Temple -->
+        <g fill="var(--far)">
+          <path d="M0 700V560h70v-30h60v40h50v-70h70v80h40v-50h80v230ZM470 700V600h50v-40h60v140ZM880 700V610h60v-50h70v140ZM1260 700V590h50v-60h70v170Z" />
+          <rect x="296" y="330" width="12" height="370" /><ellipse cx="302" cy="390" rx="34" ry="12" /><rect x="284" y="372" width="36" height="18" rx="4" /><rect x="300" y="290" width="4" height="42" />
+          <path d="M1490 700c-10-40 0-80 30-110 30 30 40 70 30 110ZM1452 700c0-34 14-62 40-80-6 30-4 56 8 80ZM1588 700c0-34-14-62-40-80 6 30 4 56-8 80ZM1420 700c4-24 16-40 36-50-4 18-2 34 6 50ZM1620 700c-4-24-16-40-36-50 4 18 2 34-6 50Z" />
+        </g>
+        <!-- Power lines -->
+        <g fill="none" stroke="var(--mid)" stroke-width="2" opacity="0.8">
+          <path d="M-20 420Q300 470 620 430T1280 440T1620 410" />
+          <path d="M-20 440Q300 490 620 452T1280 462T1620 432" />
+        </g>
+        <!-- Monuments: the Red Fort wall, Jama Masjid, India Gate against the sun, Qutub Minar -->
+        <g fill="var(--mid)">
+          <path d="M0 700V640h14v-12h14v12h20v-12h14v12h20v-12h14v12h20v-12h14v12h20v-12h14v12h20v-12h14v12h20v-12h14v12h20v-12h14v12h22v60Z" />
+          <path d="M60 640v-40h30v40ZM56 602q19-34 38 0ZM230 640v-50h36v50ZM226 592q22-40 44 0ZM380 640v-40h30v40ZM376 602q19-34 38 0Z" />
+          <path d="M520 700V610h300v90Z" />
+          <path d="M600 612q0-80 70-96 70 16 70 96ZM664 518h12v-26h-12ZM670 486l0-16" stroke="var(--mid)" stroke-width="3" />
+          <path d="M548 612q0-46 38-56 38 10 38 56ZM716 612q0-46 38-56 38 10 38 56Z" />
+          <rect x="530" y="450" width="18" height="250" /><path d="M526 454q13-28 26 0Z" /><rect x="527" y="500" width="24" height="6" /><rect x="527" y="560" width="24" height="6" />
+          <rect x="792" y="450" width="18" height="250" /><path d="M788 454q13-28 26 0Z" /><rect x="789" y="500" width="24" height="6" /><rect x="789" y="560" width="24" height="6" />
+          <path fill-rule="evenodd" d="M1076 700V470h-8v-22h164v22h-8v230ZM1118 700V560q32-46 64 0v140Z" />
+          <path d="M1110 448v-22h80v22ZM1126 426q24-34 48 0ZM1146 394h8v-14h-8Z" />
+          <path d="M1436 700l10-360h18l10 360ZM1434 600h42v8h-42ZM1438 500h34v8h-34ZM1442 420h26v7h-26ZM1448 340q7-14 14 0Z" />
+        </g>
+        <!-- Trees -->
+        <g fill="var(--near)">
+          <path d="M970 700l6-150h6l6 150ZM979 552c-40-10-70 4-86 22 26-14 56-16 86-10ZM979 552c40-10 70 4 86 22-26-14-56-16-86-10ZM979 550c-20-30-52-40-76-36 28 6 52 18 72 40ZM979 550c20-30 52-40 76-36-28 6-52 18-72 40ZM979 548c4-30-6-50-20-60 12 16 18 36 18 60Z" />
+          <path d="M150 700l6-130h6l6 130ZM159 572c-36-8-62 4-76 20 24-12 50-14 76-8ZM159 572c36-8 62 4 76 20-24-12-50-14-76-8ZM159 570c-18-26-46-36-68-32 24 6 46 16 64 36ZM159 570c18-26 46-36 68-32-24 6-46 16-64 36Z" />
+          <circle cx="1350" cy="640" r="46" /><circle cx="1395" cy="660" r="38" /><circle cx="1310" cy="668" r="34" /><rect x="1346" y="660" width="10" height="40" />
+        </g>
+        <!-- Road -->
+        <rect x="-200" y="700" width="2200" height="400" fill="url(#sp-road)" />
+        <path d="M0 702H1600" stroke="var(--rim)" stroke-width="2" opacity="0.6" />
+        <g fill="var(--line)" opacity="0.7">
+          <path d="M790 704h20l6 10h-32ZM776 730h48l12 22h-72ZM748 784h104l24 46H724Z" />
+        </g>
+        <g stroke="var(--line)" stroke-width="2" opacity="0.35">
+          <path d="M800 702L-200 900M800 702L1800 900M800 702L300 900M800 702L1300 900" />
+        </g>
+        <!-- Light streaks -->
+        <g class="sp-streaks">
+          <rect x="-120" y="760" width="420" height="3" fill="url(#sp-streak)" />
+          <rect x="-200" y="790" width="520" height="2" fill="url(#sp-streak)" />
+          <rect x="-80" y="820" width="380" height="3" fill="url(#sp-streak)" />
+        </g>
+        <!-- Our car, heading right -->
+        <g class="sp-car">
+          <ellipse cx="490" cy="845" rx="250" ry="14" fill="#000" opacity="0.6" />
+          <path d="M260 800l10-40q10-12 30-14l80-4 50-42q15-10 40-10h120q25 0 40 15l40 40 30 5q15 5 15 22v28q0 12-15 12H275q-15 0-15-12Z" fill="var(--car)" stroke="var(--rim)" stroke-width="3" />
+          <path d="M445 705h75v37H405ZM535 705h65q12 0 20 10l25 27h-110Z" fill="url(#sp-glass)" />
+          <path d="M300 772h400" stroke="var(--rim)" stroke-width="1.5" opacity="0.5" />
+          <circle cx="350" cy="812" r="34" fill="#07040a" /><circle cx="350" cy="812" r="17" fill="none" stroke="var(--rim)" stroke-width="3" />
+          <circle cx="625" cy="812" r="34" fill="#07040a" /><circle cx="625" cy="812" r="17" fill="none" stroke="var(--rim)" stroke-width="3" />
+          <circle cx="708" cy="768" r="46" fill="url(#sp-glow)" />
+          <circle cx="266" cy="774" r="22" fill="url(#sp-tail)" />
+        </g>
+        <!-- An auto-rickshaw, heading the other way -->
+        <g class="sp-auto">
+          <ellipse cx="1195" cy="835" rx="140" ry="10" fill="#000" opacity="0.6" />
+          <path d="M1070 805l5-45q5-25 25-30l10-40q5-18 25-20h165q18 0 20 18l2 117Z" fill="var(--auto)" stroke="var(--rim)" stroke-width="3" />
+          <path d="M1112 688q4-22 26-24h158q20 0 22 20v8h-206Z" fill="var(--autoTop)" />
+          <path d="M1170 704h120v64h-120Z" fill="#0b0610" opacity="0.85" />
+          <path d="M1104 736h50v28h-62Z" fill="url(#sp-glass)" />
+          <circle cx="1105" cy="812" r="24" fill="#07040a" /><circle cx="1105" cy="812" r="11" fill="none" stroke="var(--rim)" stroke-width="2.5" />
+          <circle cx="1282" cy="812" r="26" fill="#07040a" /><circle cx="1282" cy="812" r="12" fill="none" stroke="var(--rim)" stroke-width="2.5" />
+          <circle cx="1074" cy="772" r="34" fill="url(#sp-glow)" />
+        </g>
+      </svg>
+      <div class="sp-dots"></div>
+      <div class="sp-brand">
+        <div class="sp-logo">CARWALA</div>
+        <div class="sp-sub">Dilli ki sadkon pe</div>
+        <div class="sp-zone">Old Delhi</div>
+      </div>
+      <div class="sp-foot">
+        <div class="sp-tip"><b>Tip</b><span>Press Tab for the map: fast travel, PIN codes and your friends.</span></div>
+        <div class="sp-load">
+          <span class="load-status">Starting the engine…</span>
+          <i class="sp-spin"></i>
+        </div>
+      </div>
+      <div class="sp-bar"><div></div></div>
+    </div>
+    <script>
+      // Portrait screens: frame the car and Jama Masjid, with more sky above for the logo.
+      (function () {
+        var svg = document.querySelector('#loading .sp-art');
+        function fit() {
+          if (!svg) return;
+          var portrait = innerWidth / innerHeight < 1;
+          svg.setAttribute('viewBox', portrait ? '170 -460 1600 1540' : '0 0 1600 1000');
+          svg.setAttribute('preserveAspectRatio', portrait ? 'xMinYMax slice' : 'xMidYMax slice');
+        }
+        fit();
+        addEventListener('resize', fit);
+      })();
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

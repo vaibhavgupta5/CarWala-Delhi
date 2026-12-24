@@ -1,0 +1,105 @@
+/* HD voices download (src/ui/ResourcesCard.ts) and the splash "tap for sound" hint (src/audio/MenuMusic.ts). */
+
+.vp {
+  --vp-rim: var(--t-rim, #ffd23a);
+  display: grid;
+  gap: 8px;
+  color: var(--ui-text, #f6f3ec);
+}
+.vp-card {
+  width: min(330px, 34vw);
+  padding: 12px 16px 14px;
+  background: color-mix(in srgb, var(--t-ink, #0b0d12) 90%, transparent);
+  border-top: 3px solid var(--vp-rim);
+  box-shadow: 0 7px 26px rgba(0, 0, 0, 0.42);
+  animation: vp-in 420ms var(--ui-ease, ease-out) both;
+  transition: opacity 400ms ease-out, transform 400ms var(--ui-ease, ease-out);
+}
+.vp-card.vp-out { opacity: 0; transform: translateX(16px); }
+@keyframes vp-in {
+  from { opacity: 0; transform: translateX(16px); }
+}
+.vp-head { display: flex; align-items: center; gap: 10px; }
+.vp-icon { display: grid; place-items: center; flex: none; width: 30px; height: 30px; color: var(--t-ink, #0b0d12); background: var(--vp-rim); }
+.vp-icon svg { width: 18px; height: 18px; }
+.vp-titles { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.vp-kicker { font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ui-faint, rgba(246, 243, 236, 0.52)); }
+.vp-title { font: var(--ui-head, 800 1em/1 system-ui); font-size: 17px; text-transform: uppercase; letter-spacing: 0.02em; }
+.vp-size {
+  flex: none;
+  padding: 3px 7px;
+  font: 800 11.5px/1 var(--ui-font);
+  font-variant-numeric: tabular-nums;
+  color: var(--vp-rim);
+  border: 1px solid color-mix(in srgb, var(--vp-rim) 55%, transparent);
+}
+.vp .vp-about { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--ui-dim, rgba(246, 243, 236, 0.74)); }
+.vp-bar { position: relative; height: 6px; overflow: hidden; background: rgba(255, 255, 255, 0.1); }
+.vp-bar[hidden] { display: none; }
+.vp-fill {
+  height: 100%;
+  width: 0;
+  background: var(--t-hot, #ffd23a);
+  transition: width 260ms linear;
+}
+.vp[data-state='downloading'] .vp-fill,
+.vp[data-state='installing'] .vp-fill {
+  background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.28) 0 6px, transparent 6px 12px), var(--t-hot, linear-gradient(#ffd23a, #ff7a1f));
+  background-size: 17px 100%, 100% 100%;
+  animation: vp-stripes 700ms linear infinite;
+}
+.vp[data-state='paused'] .vp-fill { filter: saturate(0.25) brightness(0.85); }
+.vp[data-state='error'] .vp-fill { background: var(--ui-bad, #ff6457); }
+@keyframes vp-stripes {
+  to { background-position: 17px 0, 0 0; }
+}
+.vp-status { font-size: 12px; color: var(--ui-dim, rgba(246, 243, 236, 0.74)); font-variant-numeric: tabular-nums; }
+.vp[data-state='installed'] .vp-status { color: var(--ui-good, #5ef08c); }
+.vp[data-state='error'] .vp-status { color: #ffb4a9; }
+.vp-status[hidden] { display: none; }
+.vp-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.vp-acts:not(:has(button:not([hidden]))) { display: none; }
+.vp-acts [hidden] { display: none; }
+.vp-card .vp-acts .ui-btn.primary { box-shadow: 0 5px 18px rgba(0, 0, 0, 0.42); }
+
+/* Save data screen */
+.vp-section { margin-top: 18px; }
+.vp-row { padding: 12px 14px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--ui-line, rgba(255, 255, 255, 0.1)); }
+
+@media (max-width: 760px) {
+  .vp-card { width: min(300px, 80vw); }
+  .vp-card .vp-about { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vp-card, .vp-fill { animation: none !important; transition: none; }
+}
+
+/* Splash: audio waits for a gesture. */
+.music-hint {
+  position: absolute;
+  top: 22px;
+  right: 22px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  font: 800 12px/1 var(--ui-font);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  animation: music-hint-in 500ms ease-out 200ms both;
+}
+.music-hint span { font-size: 15px; animation: music-hint-bob 1.4s ease-in-out infinite; }
+.music-hint:hover { background: rgba(0, 0, 0, 0.6); border-color: rgba(255, 255, 255, 0.5); }
+@keyframes music-hint-in {
+  from { opacity: 0; transform: translateY(-8px); }
+}
+@keyframes music-hint-bob {
+  50% { transform: translateY(-2px); }
+}
