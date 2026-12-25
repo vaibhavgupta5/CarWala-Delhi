@@ -1,7 +1,7 @@
 <!-- Written by scripts/models/page.ts. Edit scripts/models/catalogue.ts, models-intro.md or models-outro.md instead. -->
 # 3D models
 
-109 models from the game as plain `.glb` files (47 MB in all), ready for Blender, Unity, Godot, three.js or anything else that reads glTF 2.0. Each picture was rendered from the file it sits next to.
+123 models from the game as plain `.glb` files (54 MB in all), ready for Blender, Unity, Godot, three.js or anything else that reads glTF 2.0. Each picture was rendered from the file it sits next to.
 
 - [Vehicles you can drive](#vehicles-you-can-drive) (22)
 - [Garage parts](#garage-parts) (10)
@@ -9,8 +9,8 @@
 - [People](#people) (10)
 - [Animals](#animals) (6)
 - [Street furniture](#street-furniture) (18)
-- [Trains](#trains) (4)
-- [Landmarks](#landmarks) (21)
+- [Trains](#trains) (13)
+- [Landmarks](#landmarks) (26)
 - [Planes](#planes) (4)
 - [Using a model](#using-a-model)
 - [Regenerating the files](#regenerating-the-files)
@@ -101,22 +101,22 @@ Light models for filling a street. Change the colour of the "paint" material to 
 
 ## People
 
-Rigged with a 13-bone skeleton (hips, spine, head, arms, legs, feet), arms at the sides. No animations are included. Skin, top, bottom, hair, accent and shoes are separate materials, so clothes can be recoloured.
+Rigged with a 13-bone skeleton (hips, spine, head, arms, legs, feet), arms at the sides. No animations are included. Skin, face, top, bottom, hair, accent and shoes are separate materials sharing one small picture for shades and folds, so clothes can be recoloured (the skin and hair of the face are in its picture).
 
 <img src="images/models/people.webp" alt="People: all 10 models" width="100%">
 
 | Picture | Model | Triangles | Length × width × height (m) | File |
 | --- | --- | ---: | --- | --- |
-|  | **Man**<br>Shirt and trousers | 2,180 | 0.35 × 0.46 × 1.7 | [man.glb](../models/people/man.glb)<br>86 KB |
-|  | **Man in kurta**<br>Kurta pyjama | 2,339 | 0.35 × 0.46 × 1.7 | [kurta.glb](../models/people/kurta.glb)<br>91 KB |
-|  | **Woman in salwar kameez**<br>Salwar kameez with a dupatta | 2,314 | 0.37 × 0.47 × 1.7 | [salwar.glb](../models/people/salwar.glb)<br>99 KB |
-| <a href="images/models/people/saree.webp"><img src="images/models/people/saree.webp" alt="Woman in saree" width="260"></a> | **Woman in saree**<br>Draped saree and blouse | 2,394 | 0.35 × 0.41 × 1.7 | [saree.glb](../models/people/saree.glb)<br>101 KB |
-| <a href="images/models/people/sikh.webp"><img src="images/models/people/sikh.webp" alt="Sikh man" width="260"></a> | **Sikh man**<br>Turban and beard | 2,390 | 0.33 × 0.46 × 1.8 | [sikh.glb](../models/people/sikh.glb)<br>95 KB |
-|  | **Old man**<br>Kurta, white hair and glasses | 2,415 | 0.59 × 0.46 × 1.7 | [elder.glb](../models/people/elder.glb)<br>94 KB |
-| <a href="images/models/people/gang-boss.webp"><img src="images/models/people/gang-boss.webp" alt="Gang boss" width="260"></a> | **Gang boss**<br>Dinner suit, scarf and gold pistol | 2,248 | 0.35 × 0.54 × 1.7 | [gang-boss.glb](../models/people/gang-boss.glb)<br>93 KB |
-|  | **Gangster in a suit**<br>Dinner suit and pistol | 2,075 | 0.35 × 0.54 × 1.7 | [gang-suit.glb](../models/people/gang-suit.glb)<br>85 KB |
-| <a href="images/models/people/gang-street.webp"><img src="images/models/people/gang-street.webp" alt="Street gangster" width="260"></a> | **Street gangster**<br>Vest and dhoti, with a lathi | 2,216 | 0.33 × 0.54 × 2.0 | [gang-street.glb](../models/people/gang-street.glb)<br>90 KB |
-|  | **Street gangster with a headband**<br>Vest and dhoti, with a country pistol | 2,292 | 0.33 × 0.54 × 1.7 | [gang-band.glb](../models/people/gang-band.glb)<br>96 KB |
+|  | **Man**<br>Shirt and trousers | 2,092 | 0.28 × 0.44 × 1.7 | [man.glb](../models/people/man.glb)<br>187 KB |
+|  | **Man in kurta**<br>Kurta pyjama | 2,123 | 0.31 × 0.44 × 1.7 | [kurta.glb](../models/people/kurta.glb)<br>197 KB |
+|  | **Woman in salwar kameez**<br>Salwar kameez with a dupatta | 2,468 | 0.32 × 0.43 × 1.7 | [salwar.glb](../models/people/salwar.glb)<br>229 KB |
+| <a href="images/models/people/saree.webp"><img src="images/models/people/saree.webp" alt="Woman in saree" width="260"></a> | **Woman in saree**<br>Draped saree and blouse | 2,565 | 0.40 × 0.41 × 1.7 | [saree.glb](../models/people/saree.glb)<br>215 KB |
+| <a href="images/models/people/sikh.webp"><img src="images/models/people/sikh.webp" alt="Sikh man" width="260"></a> | **Sikh man**<br>Turban and beard | 2,310 | 0.30 × 0.45 × 1.8 | [sikh.glb](../models/people/sikh.glb)<br>181 KB |
+|  | **Old man**<br>Kurta, white hair and glasses | 2,102 | 0.59 × 0.44 × 1.7 | [elder.glb](../models/people/elder.glb)<br>189 KB |
+| <a href="images/models/people/gang-boss.webp"><img src="images/models/people/gang-boss.webp" alt="Gang boss" width="260"></a> | **Gang boss**<br>Dinner suit, scarf and gold pistol | 2,447 | 0.33 × 0.51 × 1.7 | [gang-boss.glb](../models/people/gang-boss.glb)<br>199 KB |
+|  | **Gangster in a suit**<br>Dinner suit and pistol | 2,274 | 0.32 × 0.51 × 1.7 | [gang-suit.glb](../models/people/gang-suit.glb)<br>191 KB |
+| <a href="images/models/people/gang-street.webp"><img src="images/models/people/gang-street.webp" alt="Street gangster" width="260"></a> | **Street gangster**<br>Vest and dhoti, with a lathi | 2,468 | 0.33 × 0.47 × 2.0 | [gang-street.glb](../models/people/gang-street.glb)<br>194 KB |
+|  | **Street gangster with a headband**<br>Vest and dhoti, with a country pistol | 2,395 | 0.33 × 0.47 × 1.7 | [gang-band.glb](../models/people/gang-band.glb)<br>186 KB |
 
 ## Animals
 
@@ -141,10 +141,10 @@ What lines the roads. Sizes are real.
 
 | Picture | Model | Triangles | Length × width × height (m) | File |
 | --- | --- | ---: | --- | --- |
-| <a href="images/models/props/tree.webp"><img src="images/models/props/tree.webp" alt="Tree" width="260"></a> | **Tree**<br>Street tree with leaf cards | 820 | 7.9 × 8.6 × 10.2 | [tree.glb](../models/props/tree.glb)<br>113 KB |
-|  | **Shrub**<br>Hedge or median planting | 88 | 1.5 × 1.4 × 1.2 | [shrub.glb](../models/props/shrub.glb)<br>58 KB |
+| <a href="images/models/props/tree.webp"><img src="images/models/props/tree.webp" alt="Tree" width="260"></a> | **Tree**<br>Street tree with leaf cards | 826 | 8.9 × 9.2 × 10.5 | [tree.glb](../models/props/tree.glb)<br>318 KB |
+|  | **Shrub**<br>Hedge or median planting | 88 | 1.5 × 1.4 × 1.2 | [shrub.glb](../models/props/shrub.glb)<br>255 KB |
 |  | **Rock**<br>Boulder; sink it into the ground a little | 80 | 1.3 × 1.2 × 0.92 | [rock.glb](../models/props/rock.glb)<br>12 KB |
-|  | **Tree guard**<br>Iron cage that protects a young tree | 24 | 0.84 × 0.84 × 1.4 | [guard.glb](../models/props/guard.glb)<br>4 KB |
+|  | **Tree guard**<br>Iron cage that protects a young tree | 24 | 0.84 × 0.84 × 1.4 | [guard.glb](../models/props/guard.glb)<br>3 KB |
 |  | **Street light**<br>Single-arm street light | 100 | 2.4 × 0.40 × 9.2 | [streetlight.glb](../models/props/streetlight.glb)<br>5 KB |
 |  | **Electricity pole**<br>Concrete pole with cross-arms | 254 | 0.81 × 1.5 × 8.0 | [pole.glb](../models/props/pole.glb)<br>14 KB |
 |  | **Traffic signal**<br>Post, head and lenses | 158 | 0.41 × 0.60 × 3.7 | [signal.glb](../models/props/signal.glb)<br>19 KB |
@@ -155,53 +155,67 @@ What lines the roads. Sizes are real.
 |  | **AC outdoor unit**<br>Split-AC outdoor unit | 36 | 0.38 × 0.80 × 0.59 | [ac.glb](../models/props/ac.glb)<br>8 KB |
 |  | **Water tank**<br>Black rooftop water tank | 40 | 1.1 × 1.1 × 1.3 | [tank.glb](../models/props/tank.glb)<br>2 KB |
 | <a href="images/models/props/ramp.webp"><img src="images/models/props/ramp.webp" alt="Stunt ramp" width="260"></a> | **Stunt ramp**<br>Steel jump ramp with hazard bands | 356 | 13.2 × 3.3 × 1.4 | [ramp.glb](../models/props/ramp.glb)<br>27 KB |
-| <a href="images/models/props/metro-entrance.webp"><img src="images/models/props/metro-entrance.webp" alt="Metro entrance" width="260"></a> | **Metro entrance**<br>Stairwell, canopy and board | 160 | 7.8 × 4.0 × 3.5 | [metro-entrance.glb](../models/props/metro-entrance.glb)<br>25 KB |
+| <a href="images/models/props/metro-entrance.webp"><img src="images/models/props/metro-entrance.webp" alt="Metro entrance" width="260"></a> | **Metro entrance**<br>Stairwell, canopy and board | 160 | 7.8 × 4.0 × 3.5 | [metro-entrance.glb](../models/props/metro-entrance.glb)<br>24 KB |
 |  | **Metro sign**<br>Station sign on a pole | 48 | 0.16 × 2.2 × 4.6 | [metro-sign.glb](../models/props/metro-sign.glb)<br>15 KB |
-|  | **City wall**<br>Stretch of sandstone wall | 1,380 | 7.4 × 40.0 × 15.0 | [city-wall.glb](../models/props/city-wall.glb)<br>128 KB |
+|  | **City wall**<br>Stretch of sandstone wall | 1,380 | 7.4 × 40.0 × 15.0 | [city-wall.glb](../models/props/city-wall.glb)<br>127 KB |
 | <a href="images/models/props/city-wall-bastion.webp"><img src="images/models/props/city-wall-bastion.webp" alt="Wall bastion" width="260"></a> | **Wall bastion**<br>Octagonal bastion with a domed pavilion | 452 | 19.8 × 19.8 × 23.1 | [city-wall-bastion.glb](../models/props/city-wall-bastion.glb)<br>74 KB |
 
 ## Trains
 
-Rolling stock of the metro and the main line. Colours are plain materials.
+Rolling stock of the metro and the main line, at real size. Each car is one mesh with one painted picture; the lamps and lit signs are in a second one.
 
-<img src="images/models/trains.webp" alt="Trains: all 4 models" width="100%">
+<img src="images/models/trains.webp" alt="Trains: all 13 models" width="100%">
 
 | Picture | Model | Triangles | Length × width × height (m) | File |
 | --- | --- | ---: | --- | --- |
-| <a href="images/models/trains/metro-cab.webp"><img src="images/models/trains/metro-cab.webp" alt="Metro driving car" width="260"></a> | **Metro driving car**<br>Delhi Metro end car, 21.3 m | 1,000 | 21.3 × 3.1 × 4.2 | [metro-cab.glb](../models/trains/metro-cab.glb)<br>47 KB |
-| <a href="images/models/trains/metro.webp"><img src="images/models/trains/metro.webp" alt="Metro car" width="260"></a> | **Metro car**<br>Delhi Metro middle car | 964 | 21.3 × 3.1 × 4.9 | [metro.glb](../models/trains/metro.glb)<br>44 KB |
-| <a href="images/models/trains/loco.webp"><img src="images/models/trains/loco.webp" alt="Electric locomotive" width="260"></a> | **Electric locomotive**<br>Main-line electric locomotive | 936 | 20.0 × 3.2 × 5.0 | [loco.glb](../models/trains/loco.glb)<br>44 KB |
-| <a href="images/models/trains/coach.webp"><img src="images/models/trains/coach.webp" alt="Railway coach" width="260"></a> | **Railway coach**<br>Main-line passenger coach | 808 | 24.2 × 3.3 × 4.2 | [coach.glb](../models/trains/coach.glb)<br>36 KB |
+| <a href="images/models/trains/metro-cab.webp"><img src="images/models/trains/metro-cab.webp" alt="Metro driving car" width="260"></a> | **Metro driving car**<br>Steel end car of the Blue, Yellow and Red Lines, 21.3 m | 1,722 | 21.6 × 3.3 × 5.0 | [metro-cab.glb](../models/trains/metro-cab.glb)<br>243 KB |
+| <a href="images/models/trains/metro.webp"><img src="images/models/trains/metro.webp" alt="Metro car" width="260"></a> | **Metro car**<br>Middle car with four doors a side | 1,156 | 21.5 × 3.3 × 4.0 | [metro.glb](../models/trains/metro.glb)<br>189 KB |
+|  | **Metro driving car, Violet Line**<br>The later steel type, with one wide windscreen | 1,706 | 21.6 × 3.3 × 5.0 | [metro-cab-violet.glb](../models/trains/metro-cab-violet.glb)<br>239 KB |
+|  | **Metro driving car, Magenta Line**<br>The driverless type with a black mask | 1,706 | 21.6 × 3.3 × 5.0 | [metro-cab-magenta.glb](../models/trains/metro-cab-magenta.glb)<br>246 KB |
+|  | **Airport line driving car**<br>White, with a dark window band and red arcs | 1,706 | 21.6 × 3.3 × 5.0 | [metro-cab-airport.glb](../models/trains/metro-cab-airport.glb)<br>239 KB |
+| <a href="images/models/trains/loco.webp"><img src="images/models/trains/loco.webp" alt="Electric locomotive" width="260"></a> | **Electric locomotive**<br>Six-axle main-line locomotive with two pantographs | 2,668 | 20.3 × 3.2 × 5.0 | [loco.glb](../models/trains/loco.glb)<br>262 KB |
+| <a href="images/models/trains/coach.webp"><img src="images/models/trains/coach.webp" alt="Railway coach" width="260"></a> | **Railway coach**<br>Air-conditioned main-line coach, red over grey | 1,374 | 23.6 × 3.2 × 4.1 | [coach.glb](../models/trains/coach.glb)<br>195 KB |
+|  | **Generator car**<br>The louvred car at the end of a coach train | 1,404 | 23.6 × 3.2 × 4.3 | [power-car.glb](../models/trains/power-car.glb)<br>186 KB |
+|  | **Express driving car**<br>White and blue self-propelled express | 1,360 | 20.3 × 3.2 × 5.0 | [express-cab.glb](../models/trains/express-cab.glb)<br>190 KB |
+|  | **Express car**<br>Middle car of the express | 1,024 | 23.6 × 3.2 × 4.0 | [express.glb](../models/trains/express.glb)<br>159 KB |
+|  | **Open wagons**<br>A pair of open wagons with coal | 1,624 | 23.6 × 3.3 × 3.3 | [open-wagon.glb](../models/trains/open-wagon.glb)<br>165 KB |
+|  | **Tank wagons**<br>A pair of oil tank wagons | 1,884 | 23.6 × 3.0 × 4.1 | [tank-wagon.glb](../models/trains/tank-wagon.glb)<br>158 KB |
+|  | **Guard's van**<br>A wagon and the guard's van that ends a goods train | 1,620 | 23.6 × 3.3 × 3.8 | [guard-van.glb](../models/trains/guard-van.glb)<br>178 KB |
 
 ## Landmarks
 
 Delhi's monuments at real size, built on their OpenStreetMap footprints. The front faces +z.
 
-<img src="images/models/landmarks.webp" alt="Landmarks: all 21 models" width="100%">
+<img src="images/models/landmarks.webp" alt="Landmarks: all 26 models" width="100%">
 
 | Picture | Model | Triangles | Length × width × height (m) | File |
 | --- | --- | ---: | --- | --- |
-| <a href="images/models/landmarks/lahori-gate.webp"><img src="images/models/landmarks/lahori-gate.webp" alt="Lahori Gate, Red Fort" width="260"></a> | **Lahori Gate, Red Fort**<br>The main gate of the Red Fort | 7,003 | 21.6 × 49.3 × 34.7 | [lahori-gate.glb](../models/landmarks/lahori-gate.glb)<br>490 KB |
-| <a href="images/models/landmarks/red-fort-wall.webp"><img src="images/models/landmarks/red-fort-wall.webp" alt="Red Fort wall" width="260"></a> | **Red Fort wall**<br>A stretch of the fort wall with two towers | 928 | 22.2 × 70.2 × 30.4 | [red-fort-wall.glb](../models/landmarks/red-fort-wall.glb)<br>154 KB |
-| <a href="images/models/landmarks/jama-masjid.webp"><img src="images/models/landmarks/jama-masjid.webp" alt="Jama Masjid" width="260"></a> | **Jama Masjid**<br>Shah Jahan's congregational mosque | 22,793 | 145.4 × 161.5 × 53.0 | [jama-masjid.glb](../models/landmarks/jama-masjid.glb)<br>1.5 MB |
-| <a href="images/models/landmarks/india-gate.webp"><img src="images/models/landmarks/india-gate.webp" alt="India Gate" width="260"></a> | **India Gate**<br>The war memorial arch | 684 | 17.8 × 27.3 × 42.0 | [india-gate.glb](../models/landmarks/india-gate.glb)<br>140 KB |
-| <a href="images/models/landmarks/india-gate-canopy.webp"><img src="images/models/landmarks/india-gate-canopy.webp" alt="India Gate canopy" width="260"></a> | **India Gate canopy**<br>The sandstone canopy behind the arch | 1,106 | 16.0 × 16.0 × 22.8 | [india-gate-canopy.glb](../models/landmarks/india-gate-canopy.glb)<br>150 KB |
-| <a href="images/models/landmarks/humayuns-tomb.webp"><img src="images/models/landmarks/humayuns-tomb.webp" alt="Humayun's Tomb" width="260"></a> | **Humayun's Tomb**<br>The Mughal garden tomb of 1570 | 11,016 | 110.2 × 96.2 × 47.5 | [humayuns-tomb.glb](../models/landmarks/humayuns-tomb.glb)<br>877 KB |
-| <a href="images/models/landmarks/gurdwara-sis-ganj.webp"><img src="images/models/landmarks/gurdwara-sis-ganj.webp" alt="Gurdwara Sis Ganj Sahib" width="260"></a> | **Gurdwara Sis Ganj Sahib**<br>The gurdwara in Chandni Chowk | 9,354 | 37.9 × 78.5 × 37.9 | [gurdwara-sis-ganj.glb](../models/landmarks/gurdwara-sis-ganj.glb)<br>385 KB |
-| <a href="images/models/landmarks/gurdwara-bangla-sahib.webp"><img src="images/models/landmarks/gurdwara-bangla-sahib.webp" alt="Gurdwara Bangla Sahib" width="260"></a> | **Gurdwara Bangla Sahib**<br>The gurdwara near Connaught Place | 8,638 | 45.8 × 39.2 × 34.2 | [gurdwara-bangla-sahib.glb](../models/landmarks/gurdwara-bangla-sahib.glb)<br>392 KB |
-| <a href="images/models/landmarks/city-gate.webp"><img src="images/models/landmarks/city-gate.webp" alt="City gate" width="260"></a> | **City gate**<br>The gates of Old Delhi: Ajmeri, Turkman and Delhi Gate share this shape | 1,242 | 14.9 × 19.0 × 14.5 | [city-gate.glb](../models/landmarks/city-gate.glb)<br>289 KB |
-| <a href="images/models/landmarks/samrat-yantra.webp"><img src="images/models/landmarks/samrat-yantra.webp" alt="Samrat Yantra" width="260"></a> | **Samrat Yantra**<br>The giant sundial of Jantar Mantar | 332 | 27.4 × 27.4 × 21.8 | [samrat-yantra.glb](../models/landmarks/samrat-yantra.glb)<br>31 KB |
-| <a href="images/models/landmarks/ram-yantra.webp"><img src="images/models/landmarks/ram-yantra.webp" alt="Ram Yantra" width="260"></a> | **Ram Yantra**<br>One of Jantar Mantar's pair of pillared drums | 656 | 17.3 × 17.3 × 7.8 | [ram-yantra.glb](../models/landmarks/ram-yantra.glb)<br>45 KB |
-| <a href="images/models/landmarks/jai-prakash-yantra.webp"><img src="images/models/landmarks/jai-prakash-yantra.webp" alt="Jai Prakash Yantra" width="260"></a> | **Jai Prakash Yantra**<br>One of Jantar Mantar's pair of bowls | 444 | 9.8 × 9.8 × 2.6 | [jai-prakash-yantra.glb](../models/landmarks/jai-prakash-yantra.glb)<br>29 KB |
-| <a href="images/models/landmarks/misra-yantra.webp"><img src="images/models/landmarks/misra-yantra.webp" alt="Misra Yantra" width="260"></a> | **Misra Yantra**<br>The heart-shaped instrument of Jantar Mantar | 220 | 10.0 × 12.5 × 7.8 | [misra-yantra.glb](../models/landmarks/misra-yantra.glb)<br>25 KB |
-| <a href="images/models/landmarks/muhammad-shah-tomb.webp"><img src="images/models/landmarks/muhammad-shah-tomb.webp" alt="Tomb of Muhammad Shah Sayyid" width="260"></a> | **Tomb of Muhammad Shah Sayyid**<br>Octagonal tomb in Lodhi Garden | 6,446 | 23.8 × 23.8 × 20.8 | [muhammad-shah-tomb.glb](../models/landmarks/muhammad-shah-tomb.glb)<br>581 KB |
-| <a href="images/models/landmarks/sikandar-lodi-tomb.webp"><img src="images/models/landmarks/sikandar-lodi-tomb.webp" alt="Tomb of Sikandar Lodi" width="260"></a> | **Tomb of Sikandar Lodi**<br>Octagonal tomb in Lodhi Garden | 3,182 | 22.8 × 22.8 × 20.4 | [sikandar-lodi-tomb.glb](../models/landmarks/sikandar-lodi-tomb.glb)<br>422 KB |
-| <a href="images/models/landmarks/isa-khan-tomb.webp"><img src="images/models/landmarks/isa-khan-tomb.webp" alt="Isa Khan's Tomb" width="260"></a> | **Isa Khan's Tomb**<br>Octagonal tomb beside Humayun's Tomb | 6,542 | 25.5 × 25.5 × 21.3 | [isa-khan-tomb.glb](../models/landmarks/isa-khan-tomb.glb)<br>587 KB |
-| <a href="images/models/landmarks/sabz-burj.webp"><img src="images/models/landmarks/sabz-burj.webp" alt="Sabz Burj" width="260"></a> | **Sabz Burj**<br>The tiled tomb on the Nizamuddin roundabout | 1,786 | 15.7 × 15.7 × 22.3 | [sabz-burj.glb](../models/landmarks/sabz-burj.glb)<br>400 KB |
-| <a href="images/models/landmarks/shisha-gumbad.webp"><img src="images/models/landmarks/shisha-gumbad.webp" alt="Shisha Gumbad" width="260"></a> | **Shisha Gumbad**<br>Square tomb in Lodhi Garden | 2,130 | 16.2 × 16.2 × 19.1 | [shisha-gumbad.glb](../models/landmarks/shisha-gumbad.glb)<br>340 KB |
-| <a href="images/models/landmarks/bara-gumbad.webp"><img src="images/models/landmarks/bara-gumbad.webp" alt="Bara Gumbad" width="260"></a> | **Bara Gumbad**<br>Domed gateway with its mosque and guest house | 4,257 | 45.5 × 46.7 × 26.5 | [bara-gumbad.glb](../models/landmarks/bara-gumbad.glb)<br>570 KB |
-| <a href="images/models/landmarks/firoz-shah-tomb.webp"><img src="images/models/landmarks/firoz-shah-tomb.webp" alt="Firoz Shah Tughlaq's Tomb" width="260"></a> | **Firoz Shah Tughlaq's Tomb**<br>The tomb at Hauz Khas | 2,098 | 15.6 × 15.6 × 19.9 | [firoz-shah-tomb.glb](../models/landmarks/firoz-shah-tomb.glb)<br>340 KB |
-| <a href="images/models/landmarks/hauz-khas-madrasa.webp"><img src="images/models/landmarks/hauz-khas-madrasa.webp" alt="Hauz Khas Madrasa" width="260"></a> | **Hauz Khas Madrasa**<br>The two wings of the college by the tank | 7,540 | 95.5 × 114.4 × 13.9 | [hauz-khas-madrasa.glb](../models/landmarks/hauz-khas-madrasa.glb)<br>556 KB |
+| <a href="images/models/landmarks/lahori-gate.webp"><img src="images/models/landmarks/lahori-gate.webp" alt="Lahori Gate, Red Fort" width="260"></a> | **Lahori Gate, Red Fort**<br>The main gate of the Red Fort | 6,169 | 21.9 × 50.3 × 35.2 | [lahori-gate.glb](../models/landmarks/lahori-gate.glb)<br>559 KB |
+| <a href="images/models/landmarks/red-fort-wall.webp"><img src="images/models/landmarks/red-fort-wall.webp" alt="Red Fort wall" width="260"></a> | **Red Fort wall**<br>A stretch of the fort wall with two towers | 1,694 | 19.8 × 67.8 × 29.9 | [red-fort-wall.glb](../models/landmarks/red-fort-wall.glb)<br>346 KB |
+| <a href="images/models/landmarks/jama-masjid.webp"><img src="images/models/landmarks/jama-masjid.webp" alt="Jama Masjid" width="260"></a> | **Jama Masjid**<br>Shah Jahan's congregational mosque | 25,107 | 145.1 × 161.5 × 53.0 | [jama-masjid.glb](../models/landmarks/jama-masjid.glb)<br>1.7 MB |
+| <a href="images/models/landmarks/india-gate.webp"><img src="images/models/landmarks/india-gate.webp" alt="India Gate" width="260"></a> | **India Gate**<br>The war memorial arch | 866 | 17.8 × 27.3 × 42.0 | [india-gate.glb](../models/landmarks/india-gate.glb)<br>213 KB |
+| <a href="images/models/landmarks/india-gate-canopy.webp"><img src="images/models/landmarks/india-gate-canopy.webp" alt="India Gate canopy" width="260"></a> | **India Gate canopy**<br>The sandstone canopy behind the arch | 1,418 | 16.0 × 16.0 × 23.2 | [india-gate-canopy.glb](../models/landmarks/india-gate-canopy.glb)<br>231 KB |
+| <a href="images/models/landmarks/humayuns-tomb.webp"><img src="images/models/landmarks/humayuns-tomb.webp" alt="Humayun's Tomb" width="260"></a> | **Humayun's Tomb**<br>The Mughal garden tomb of 1570 | 13,452 | 110.2 × 96.2 × 47.5 | [humayuns-tomb.glb](../models/landmarks/humayuns-tomb.glb)<br>1.1 MB |
+| <a href="images/models/landmarks/gurdwara-sis-ganj.webp"><img src="images/models/landmarks/gurdwara-sis-ganj.webp" alt="Gurdwara Sis Ganj Sahib" width="260"></a> | **Gurdwara Sis Ganj Sahib**<br>The gurdwara in Chandni Chowk | 6,759 | 37.9 × 79.7 × 33.4 | [gurdwara-sis-ganj.glb](../models/landmarks/gurdwara-sis-ganj.glb)<br>445 KB |
+| <a href="images/models/landmarks/gurdwara-bangla-sahib.webp"><img src="images/models/landmarks/gurdwara-bangla-sahib.webp" alt="Gurdwara Bangla Sahib" width="260"></a> | **Gurdwara Bangla Sahib**<br>The gurdwara near Connaught Place | 10,336 | 45.7 × 39.0 × 34.2 | [gurdwara-bangla-sahib.glb](../models/landmarks/gurdwara-bangla-sahib.glb)<br>618 KB |
+| <a href="images/models/landmarks/city-gate.webp"><img src="images/models/landmarks/city-gate.webp" alt="City gate" width="260"></a> | **City gate**<br>The gates of Old Delhi: Ajmeri, Turkman and Delhi Gate share this shape | 1,532 | 14.4 × 18.2 × 14.1 | [city-gate.glb](../models/landmarks/city-gate.glb)<br>350 KB |
+| <a href="images/models/landmarks/samrat-yantra.webp"><img src="images/models/landmarks/samrat-yantra.webp" alt="Samrat Yantra" width="260"></a> | **Samrat Yantra**<br>The giant sundial of Jantar Mantar | 372 | 27.4 × 27.4 × 21.8 | [samrat-yantra.glb](../models/landmarks/samrat-yantra.glb)<br>132 KB |
+| <a href="images/models/landmarks/ram-yantra.webp"><img src="images/models/landmarks/ram-yantra.webp" alt="Ram Yantra" width="260"></a> | **Ram Yantra**<br>One of Jantar Mantar's pair of pillared drums | 632 | 17.3 × 17.3 × 7.8 | [ram-yantra.glb](../models/landmarks/ram-yantra.glb)<br>133 KB |
+| <a href="images/models/landmarks/jai-prakash-yantra.webp"><img src="images/models/landmarks/jai-prakash-yantra.webp" alt="Jai Prakash Yantra" width="260"></a> | **Jai Prakash Yantra**<br>One of Jantar Mantar's pair of bowls | 444 | 9.8 × 9.8 × 2.6 | [jai-prakash-yantra.glb](../models/landmarks/jai-prakash-yantra.glb)<br>202 KB |
+| <a href="images/models/landmarks/misra-yantra.webp"><img src="images/models/landmarks/misra-yantra.webp" alt="Misra Yantra" width="260"></a> | **Misra Yantra**<br>The heart-shaped instrument of Jantar Mantar | 260 | 10.0 × 12.5 × 7.8 | [misra-yantra.glb](../models/landmarks/misra-yantra.glb)<br>122 KB |
+| <a href="images/models/landmarks/muhammad-shah-tomb.webp"><img src="images/models/landmarks/muhammad-shah-tomb.webp" alt="Tomb of Muhammad Shah Sayyid" width="260"></a> | **Tomb of Muhammad Shah Sayyid**<br>Octagonal tomb in Lodhi Garden | 6,288 | 23.8 × 23.8 × 20.9 | [muhammad-shah-tomb.glb](../models/landmarks/muhammad-shah-tomb.glb)<br>538 KB |
+| <a href="images/models/landmarks/sikandar-lodi-tomb.webp"><img src="images/models/landmarks/sikandar-lodi-tomb.webp" alt="Tomb of Sikandar Lodi" width="260"></a> | **Tomb of Sikandar Lodi**<br>Octagonal tomb in Lodhi Garden | 3,616 | 22.8 × 22.8 × 20.6 | [sikandar-lodi-tomb.glb](../models/landmarks/sikandar-lodi-tomb.glb)<br>397 KB |
+| <a href="images/models/landmarks/isa-khan-tomb.webp"><img src="images/models/landmarks/isa-khan-tomb.webp" alt="Isa Khan's Tomb" width="260"></a> | **Isa Khan's Tomb**<br>Octagonal tomb beside Humayun's Tomb | 6,400 | 25.5 × 25.5 × 21.5 | [isa-khan-tomb.glb](../models/landmarks/isa-khan-tomb.glb)<br>545 KB |
+| <a href="images/models/landmarks/sabz-burj.webp"><img src="images/models/landmarks/sabz-burj.webp" alt="Sabz Burj" width="260"></a> | **Sabz Burj**<br>The tiled tomb on the Nizamuddin roundabout | 1,948 | 15.7 × 15.7 × 22.3 | [sabz-burj.glb](../models/landmarks/sabz-burj.glb)<br>450 KB |
+| <a href="images/models/landmarks/shisha-gumbad.webp"><img src="images/models/landmarks/shisha-gumbad.webp" alt="Shisha Gumbad" width="260"></a> | **Shisha Gumbad**<br>Square tomb in Lodhi Garden | 2,382 | 16.2 × 16.2 × 19.1 | [shisha-gumbad.glb](../models/landmarks/shisha-gumbad.glb)<br>316 KB |
+| <a href="images/models/landmarks/bara-gumbad.webp"><img src="images/models/landmarks/bara-gumbad.webp" alt="Bara Gumbad" width="260"></a> | **Bara Gumbad**<br>Domed gateway with its mosque and guest house | 4,695 | 45.5 × 46.7 × 26.5 | [bara-gumbad.glb](../models/landmarks/bara-gumbad.glb)<br>537 KB |
+| <a href="images/models/landmarks/firoz-shah-tomb.webp"><img src="images/models/landmarks/firoz-shah-tomb.webp" alt="Firoz Shah Tughlaq's Tomb" width="260"></a> | **Firoz Shah Tughlaq's Tomb**<br>The tomb at Hauz Khas | 1,392 | 15.6 × 15.6 × 19.9 | [firoz-shah-tomb.glb](../models/landmarks/firoz-shah-tomb.glb)<br>264 KB |
+| <a href="images/models/landmarks/hauz-khas-madrasa.webp"><img src="images/models/landmarks/hauz-khas-madrasa.webp" alt="Hauz Khas Madrasa" width="260"></a> | **Hauz Khas Madrasa**<br>The two wings of the college by the tank | 6,818 | 96.3 × 115.4 × 15.0 | [hauz-khas-madrasa.glb](../models/landmarks/hauz-khas-madrasa.glb)<br>600 KB |
+| <a href="images/models/landmarks/fatehpuri-masjid.webp"><img src="images/models/landmarks/fatehpuri-masjid.webp" alt="Fatehpuri Masjid" width="260"></a> | **Fatehpuri Masjid**<br>The mosque at the west end of Chandni Chowk | 4,549 | 83.0 × 74.4 × 27.7 | [fatehpuri-masjid.glb](../models/landmarks/fatehpuri-masjid.glb)<br>584 KB |
+| <a href="images/models/landmarks/war-memorial.webp"><img src="images/models/landmarks/war-memorial.webp" alt="National War Memorial" width="260"></a> | **National War Memorial**<br>Obelisk, flame and rings of name walls | 1,256 | 55.5 × 55.5 × 16.1 | [war-memorial.glb](../models/landmarks/war-memorial.glb)<br>234 KB |
+| <a href="images/models/landmarks/old-parliament.webp"><img src="images/models/landmarks/old-parliament.webp" alt="Old Parliament House" width="260"></a> | **Old Parliament House**<br>The round, colonnaded house of 1927 | 2,848 | 173.8 × 173.8 × 29.8 | [old-parliament.glb](../models/landmarks/old-parliament.glb)<br>279 KB |
+| <a href="images/models/landmarks/new-parliament.webp"><img src="images/models/landmarks/new-parliament.webp" alt="New Parliament House" width="260"></a> | **New Parliament House**<br>The three-cornered house of 2023 | 1,090 | 194.8 × 169.9 × 39.7 | [new-parliament.glb](../models/landmarks/new-parliament.glb)<br>180 KB |
+| <a href="images/models/landmarks/connaught-place.webp"><img src="images/models/landmarks/connaught-place.webp" alt="Connaught Place colonnade" width="260"></a> | **Connaught Place colonnade**<br>The white verandahs round the Inner Circle | 3,678 | 328.4 × 339.4 × 9.3 | [connaught-place.glb](../models/landmarks/connaught-place.glb)<br>319 KB |
 
 ## Planes
 

@@ -121,175 +121,239 @@
  },
  "landmarks/bara-gumbad": {
   "file": "models/landmarks/bara-gumbad.glb",
-  "bytes": 583680,
-  "triangles": 4257,
-  "vertices": 6452,
+  "bytes": 550304,
+  "triangles": 4695,
+  "vertices": 6384,
   "size": [
    46.74,
    26.46,
    45.48
   ],
   "materials": [
-   "concrete",
+   "oldstone",
    "sandstonePave",
+   "carving",
    "marble",
-   "redstone"
+   "oldstone_2"
   ],
   "nodes": [
    "bara-gumbad",
    "bara-gumbad_1",
-   "bara-gumbad_concrete",
+   "bara-gumbad_oldstone",
    "bara-gumbad_sandstonePave",
+   "bara-gumbad_carving",
    "bara-gumbad_marble",
-   "bara-gumbad_redstone"
+   "bara-gumbad_oldstone_2"
   ],
   "bones": 0
  },
  "landmarks/city-gate": {
   "file": "models/landmarks/city-gate.glb",
-  "bytes": 295724,
-  "triangles": 1242,
-  "vertices": 2226,
+  "bytes": 358144,
+  "triangles": 1532,
+  "vertices": 2814,
   "size": [
-   19.03,
-   14.49,
-   14.92
+   18.24,
+   14.1,
+   14.41
   ],
   "materials": [
-   "concrete",
+   "carving",
+   "redstone",
    "marble",
-   "redstone"
+   "oldstone",
+   "oldstone_2",
+   "oldstone_3"
   ],
   "nodes": [
    "city-gate",
    "city-gate_1",
-   "city-gate_concrete",
+   "city-gate_carving",
+   "city-gate_redstone",
    "city-gate_marble",
-   "city-gate_redstone"
+   "city-gate_oldstone",
+   "city-gate_oldstone_2",
+   "city-gate_oldstone_3"
+  ],
+  "bones": 0
+ },
+ "landmarks/connaught-place": {
+  "file": "models/landmarks/connaught-place.glb",
+  "bytes": 326428,
+  "triangles": 3678,
+  "vertices": 5018,
+  "size": [
+   339.35,
+   9.3,
+   328.45
+  ],
+  "materials": [
+   "carving",
+   "marble"
+  ],
+  "nodes": [
+   "connaught-place",
+   "connaught-place_1",
+   "connaught-place_carving",
+   "connaught-place_marble"
+  ],
+  "bones": 0
+ },
+ "landmarks/fatehpuri-masjid": {
+  "file": "models/landmarks/fatehpuri-masjid.glb",
+  "bytes": 598468,
+  "triangles": 4549,
+  "vertices": 5716,
+  "size": [
+   74.37,
+   27.73,
+   82.99
+  ],
+  "materials": [
+   "sandstonePave",
+   "carving",
+   "redstone",
+   "marble",
+   "oldstone_2"
+  ],
+  "nodes": [
+   "fatehpuri-masjid",
+   "fatehpuri-masjid_1",
+   "fatehpuri-masjid_sandstonePave",
+   "fatehpuri-masjid_carving",
+   "fatehpuri-masjid_redstone",
+   "fatehpuri-masjid_marble",
+   "fatehpuri-masjid_oldstone_2"
   ],
   "bones": 0
  },
  "landmarks/firoz-shah-tomb": {
   "file": "models/landmarks/firoz-shah-tomb.glb",
-  "bytes": 347748,
-  "triangles": 2098,
-  "vertices": 3396,
+  "bytes": 270216,
+  "triangles": 1392,
+  "vertices": 2004,
   "size": [
    15.6,
    19.95,
    15.6
   ],
   "materials": [
-   "concrete",
+   "oldstone",
+   "carving",
    "marble",
-   "redstone"
+   "oldstone_2"
   ],
   "nodes": [
    "firoz-shah-tomb",
    "firoz-shah-tomb_1",
-   "firoz-shah-tomb_concrete",
+   "firoz-shah-tomb_oldstone",
+   "firoz-shah-tomb_carving",
    "firoz-shah-tomb_marble",
-   "firoz-shah-tomb_redstone"
+   "firoz-shah-tomb_oldstone_2"
   ],
   "bones": 0
  },
  "landmarks/gurdwara-bangla-sahib": {
   "file": "models/landmarks/gurdwara-bangla-sahib.glb",
-  "bytes": 401264,
-  "triangles": 8638,
-  "vertices": 9334,
+  "bytes": 632392,
+  "triangles": 10336,
+  "vertices": 11670,
   "size": [
-   39.22,
+   39,
    34.2,
-   45.8
+   45.68
   ],
   "materials": [
-   "steel",
-   "marble"
+   "marble",
+   "carving"
   ],
   "nodes": [
    "gurdwara-bangla-sahib",
    "gurdwara-bangla-sahib_1",
-   "gurdwara-bangla-sahib_mesh",
-   "gurdwara-bangla-sahib_marble"
+   "gurdwara-bangla-sahib_marble",
+   "gurdwara-bangla-sahib_carving"
   ],
   "bones": 0
  },
  "landmarks/gurdwara-sis-ganj": {
   "file": "models/landmarks/gurdwara-sis-ganj.glb",
-  "bytes": 394356,
-  "triangles": 9354,
-  "vertices": 9314,
+  "bytes": 455548,
+  "triangles": 6759,
+  "vertices": 7786,
   "size": [
-   78.49,
-   37.9,
-   37.87
+   79.69,
+   33.35,
+   37.94
   ],
   "materials": [
-   "steel",
-   "marble"
+   "marble",
+   "carving"
   ],
   "nodes": [
    "gurdwara-sis-ganj",
    "gurdwara-sis-ganj_1",
-   "gurdwara-sis-ganj_mesh",
-   "gurdwara-sis-ganj_marble"
+   "gurdwara-sis-ganj_marble",
+   "gurdwara-sis-ganj_carving"
   ],
   "bones": 0
  },
  "landmarks/hauz-khas-madrasa": {
   "file": "models/landmarks/hauz-khas-madrasa.glb",
-  "bytes": 568968,
-  "triangles": 7540,
-  "vertices": 10313,
+  "bytes": 614332,
+  "triangles": 6818,
+  "vertices": 9613,
   "size": [
-   114.36,
-   13.91,
-   95.48
+   115.38,
+   14.98,
+   96.34
   ],
   "materials": [
-   "concrete",
+   "oldstone",
+   "carving",
    "marble"
   ],
   "nodes": [
    "hauz-khas-madrasa",
    "hauz-khas-madrasa_1",
-   "hauz-khas-madrasa_concrete",
+   "hauz-khas-madrasa_oldstone",
+   "hauz-khas-madrasa_carving",
    "hauz-khas-madrasa_marble"
   ],
   "bones": 0
  },
  "landmarks/humayuns-tomb": {
   "file": "models/landmarks/humayuns-tomb.glb",
-  "bytes": 898244,
-  "triangles": 11016,
-  "vertices": 15845,
+  "bytes": 1199856,
+  "triangles": 13452,
+  "vertices": 20474,
   "size": [
-   96.21,
+   96.22,
    47.47,
    110.22
   ],
   "materials": [
-   "steel",
    "sandstonePave",
    "redstone",
-   "marble"
+   "carving",
+   "marble",
+   "oldstone_2"
   ],
   "nodes": [
    "humayuns-tomb",
    "humayuns-tomb_1",
-   "humayuns-tomb_mesh",
    "humayuns-tomb_sandstonePave",
    "humayuns-tomb_redstone",
-   "humayuns-tomb_marble"
+   "humayuns-tomb_carving",
+   "humayuns-tomb_marble",
+   "humayuns-tomb_oldstone_2"
   ],
   "bones": 0
  },
  "landmarks/india-gate": {
   "file": "models/landmarks/india-gate.glb",
-  "bytes": 142932,
-  "triangles": 684,
-  "vertices": 948,
+  "bytes": 218056,
+  "triangles": 866,
+  "vertices": 1284,
   "size": [
    27.3,
    42,
@@ -297,239 +361,297 @@
   ],
   "materials": [
    "redstone",
-   "marble"
+   "marble",
+   "carving"
   ],
   "nodes": [
    "india-gate",
    "india-gate_1",
    "india-gate_redstone",
-   "india-gate_marble"
+   "india-gate_marble",
+   "india-gate_carving"
   ],
   "bones": 0
  },
  "landmarks/india-gate-canopy": {
   "file": "models/landmarks/india-gate-canopy.glb",
-  "bytes": 153772,
-  "triangles": 1106,
-  "vertices": 1156,
+  "bytes": 236764,
+  "triangles": 1418,
+  "vertices": 1668,
   "size": [
    16,
-   22.82,
+   23.17,
    16
   ],
   "materials": [
    "redstone",
-   "marble"
+   "marble",
+   "carving"
   ],
   "nodes": [
    "india-gate-canopy",
    "india-gate-canopy_1",
    "india-gate-canopy_redstone",
-   "india-gate-canopy_marble"
+   "india-gate-canopy_marble",
+   "india-gate-canopy_carving"
   ],
   "bones": 0
  },
  "landmarks/isa-khan-tomb": {
   "file": "models/landmarks/isa-khan-tomb.glb",
-  "bytes": 600852,
-  "triangles": 6542,
-  "vertices": 9055,
+  "bytes": 557872,
+  "triangles": 6400,
+  "vertices": 8730,
   "size": [
    25.53,
-   21.33,
+   21.52,
    25.53
   ],
   "materials": [
-   "concrete",
+   "oldstone",
+   "carving",
    "marble",
-   "redstone"
+   "oldstone_2"
   ],
   "nodes": [
    "isa-khan-tomb",
    "isa-khan-tomb_1",
-   "isa-khan-tomb_concrete",
+   "isa-khan-tomb_oldstone",
+   "isa-khan-tomb_carving",
    "isa-khan-tomb_marble",
-   "isa-khan-tomb_redstone"
+   "isa-khan-tomb_oldstone_2"
   ],
   "bones": 0
  },
  "landmarks/jai-prakash-yantra": {
   "file": "models/landmarks/jai-prakash-yantra.glb",
-  "bytes": 29820,
+  "bytes": 206396,
   "triangles": 444,
-  "vertices": 439,
+  "vertices": 370,
   "size": [
    9.85,
    2.6,
    9.85
   ],
   "materials": [
-   "tank",
-   "marble"
+   "carving",
+   "marble",
+   "oldstone"
   ],
   "nodes": [
    "jai-prakash-yantra",
    "jai-prakash-yantra_1",
-   "jai-prakash-yantra_mesh",
-   "jai-prakash-yantra_marble"
+   "jai-prakash-yantra_carving",
+   "jai-prakash-yantra_marble",
+   "jai-prakash-yantra_oldstone"
   ],
   "bones": 0
  },
  "landmarks/jama-masjid": {
   "file": "models/landmarks/jama-masjid.glb",
-  "bytes": 1536404,
-  "triangles": 22793,
-  "vertices": 29761,
+  "bytes": 1738560,
+  "triangles": 25107,
+  "vertices": 33549,
   "size": [
    161.53,
    53.02,
-   145.42
+   145.13
   ],
   "materials": [
-   "steel",
    "redstone",
    "sandstonePave",
+   "carving",
    "marble",
-   "dome",
-   "stripes",
-   "water"
+   "water",
+   "oldstone_2",
+   "oldstone_3"
   ],
   "nodes": [
    "jama-masjid",
    "jama-masjid_1",
-   "jama-masjid_mesh",
    "jama-masjid_redstone",
    "jama-masjid_sandstonePave",
+   "jama-masjid_carving",
    "jama-masjid_marble",
-   "jama-masjid_dome",
-   "jama-masjid_stripes",
-   "jama-masjid_water"
+   "jama-masjid_water",
+   "jama-masjid_oldstone_2",
+   "jama-masjid_oldstone_3"
   ],
   "bones": 0
  },
  "landmarks/lahori-gate": {
   "file": "models/landmarks/lahori-gate.glb",
-  "bytes": 502192,
-  "triangles": 7003,
-  "vertices": 9154,
+  "bytes": 572568,
+  "triangles": 6169,
+  "vertices": 7736,
   "size": [
-   49.32,
-   34.71,
-   21.65
+   50.28,
+   35.2,
+   21.93
   ],
   "materials": [
-   "steel",
    "redstone",
-   "marble"
+   "carving",
+   "marble",
+   "oldstone_2"
   ],
   "nodes": [
    "lahori-gate",
    "lahori-gate_1",
-   "lahori-gate_mesh",
    "lahori-gate_redstone",
-   "lahori-gate_marble"
+   "lahori-gate_carving",
+   "lahori-gate_marble",
+   "lahori-gate_oldstone_2"
   ],
   "bones": 0
  },
  "landmarks/misra-yantra": {
   "file": "models/landmarks/misra-yantra.glb",
-  "bytes": 25652,
-  "triangles": 220,
-  "vertices": 364,
+  "bytes": 124820,
+  "triangles": 260,
+  "vertices": 496,
   "size": [
    12.49,
    7.85,
    10.01
   ],
   "materials": [
-   "tank",
-   "tank_2",
+   "carving",
    "marble"
   ],
   "nodes": [
    "misra-yantra",
    "misra-yantra_1",
-   "misra-yantra_mesh",
+   "misra-yantra_carving",
    "misra-yantra_marble"
   ],
   "bones": 0
  },
  "landmarks/muhammad-shah-tomb": {
   "file": "models/landmarks/muhammad-shah-tomb.glb",
-  "bytes": 594936,
-  "triangles": 6446,
-  "vertices": 8923,
+  "bytes": 550476,
+  "triangles": 6288,
+  "vertices": 8522,
   "size": [
    23.79,
-   20.76,
+   20.94,
    23.79
   ],
   "materials": [
-   "concrete",
+   "oldstone",
+   "carving",
    "marble",
-   "redstone"
+   "oldstone_2"
   ],
   "nodes": [
    "muhammad-shah-tomb",
    "muhammad-shah-tomb_1",
-   "muhammad-shah-tomb_concrete",
+   "muhammad-shah-tomb_oldstone",
+   "muhammad-shah-tomb_carving",
    "muhammad-shah-tomb_marble",
-   "muhammad-shah-tomb_redstone"
+   "muhammad-shah-tomb_oldstone_2"
+  ],
+  "bones": 0
+ },
+ "landmarks/new-parliament": {
+  "file": "models/landmarks/new-parliament.glb",
+  "bytes": 184744,
+  "triangles": 1090,
+  "vertices": 1864,
+  "size": [
+   169.94,
+   39.7,
+   194.79
+  ],
+  "materials": [
+   "marble",
+   "carving"
+  ],
+  "nodes": [
+   "new-parliament",
+   "new-parliament_1",
+   "new-parliament_marble",
+   "new-parliament_carving"
+  ],
+  "bones": 0
+ },
+ "landmarks/old-parliament": {
+  "file": "models/landmarks/old-parliament.glb",
+  "bytes": 285604,
+  "triangles": 2848,
+  "vertices": 2668,
+  "size": [
+   173.85,
+   29.8,
+   173.85
+  ],
+  "materials": [
+   "redstone",
+   "carving",
+   "marble"
+  ],
+  "nodes": [
+   "old-parliament",
+   "old-parliament_1",
+   "old-parliament_redstone",
+   "old-parliament_carving",
+   "old-parliament_marble"
   ],
   "bones": 0
  },
  "landmarks/ram-yantra": {
   "file": "models/landmarks/ram-yantra.glb",
-  "bytes": 45828,
-  "triangles": 656,
-  "vertices": 1107,
+  "bytes": 136696,
+  "triangles": 632,
+  "vertices": 734,
   "size": [
    17.32,
    7.8,
    17.32
   ],
   "materials": [
-   "tank",
-   "tank_2",
+   "carving",
    "marble"
   ],
   "nodes": [
    "ram-yantra",
    "ram-yantra_1",
-   "ram-yantra_mesh",
+   "ram-yantra_carving",
    "ram-yantra_marble"
   ],
   "bones": 0
  },
  "landmarks/red-fort-wall": {
   "file": "models/landmarks/red-fort-wall.glb",
-  "bytes": 158112,
-  "triangles": 928,
-  "vertices": 1285,
+  "bytes": 354500,
+  "triangles": 1694,
+  "vertices": 2875,
   "size": [
-   70.18,
-   30.43,
-   22.18
+   67.76,
+   29.93,
+   19.76
   ],
   "materials": [
-   "steel",
    "redstone",
-   "marble"
+   "carving",
+   "marble",
+   "oldstone_2"
   ],
   "nodes": [
    "red-fort-wall",
    "red-fort-wall_1",
-   "red-fort-wall_mesh",
    "red-fort-wall_redstone",
-   "red-fort-wall_marble"
+   "red-fort-wall_carving",
+   "red-fort-wall_marble",
+   "red-fort-wall_oldstone_2"
   ],
   "bones": 0
  },
  "landmarks/sabz-burj": {
   "file": "models/landmarks/sabz-burj.glb",
-  "bytes": 409812,
-  "triangles": 1786,
-  "vertices": 2477,
+  "bytes": 460964,
+  "triangles": 1948,
+  "vertices": 2719,
   "size": [
    15.7,
    22.33,
@@ -538,87 +660,118 @@
   "materials": [
    "redstone",
    "sandstonePave",
-   "concrete",
-   "marble"
+   "oldstone",
+   "carving",
+   "marble",
+   "oldstone_2"
   ],
   "nodes": [
    "sabz-burj",
    "sabz-burj_1",
    "sabz-burj_redstone",
    "sabz-burj_sandstonePave",
-   "sabz-burj_concrete",
-   "sabz-burj_marble"
+   "sabz-burj_oldstone",
+   "sabz-burj_carving",
+   "sabz-burj_marble",
+   "sabz-burj_oldstone_2"
   ],
   "bones": 0
  },
  "landmarks/samrat-yantra": {
   "file": "models/landmarks/samrat-yantra.glb",
-  "bytes": 31900,
-  "triangles": 332,
-  "vertices": 588,
+  "bytes": 134676,
+  "triangles": 372,
+  "vertices": 720,
   "size": [
    27.44,
    21.8,
    27.37
   ],
   "materials": [
-   "tank",
-   "tank_2",
+   "carving",
    "marble"
   ],
   "nodes": [
    "samrat-yantra",
    "samrat-yantra_1",
-   "samrat-yantra_mesh",
+   "samrat-yantra_carving",
    "samrat-yantra_marble"
   ],
   "bones": 0
  },
  "landmarks/shisha-gumbad": {
   "file": "models/landmarks/shisha-gumbad.glb",
-  "bytes": 348168,
-  "triangles": 2130,
-  "vertices": 3404,
+  "bytes": 323832,
+  "triangles": 2382,
+  "vertices": 3214,
   "size": [
    16.2,
    19.13,
    16.2
   ],
   "materials": [
-   "concrete",
+   "oldstone",
+   "carving",
    "marble",
-   "redstone"
+   "oldstone_2"
   ],
   "nodes": [
    "shisha-gumbad",
    "shisha-gumbad_1",
-   "shisha-gumbad_concrete",
+   "shisha-gumbad_oldstone",
+   "shisha-gumbad_carving",
    "shisha-gumbad_marble",
-   "shisha-gumbad_redstone"
+   "shisha-gumbad_oldstone_2"
   ],
   "bones": 0
  },
  "landmarks/sikandar-lodi-tomb": {
   "file": "models/landmarks/sikandar-lodi-tomb.glb",
-  "bytes": 432348,
-  "triangles": 3182,
-  "vertices": 5347,
+  "bytes": 406804,
+  "triangles": 3616,
+  "vertices": 5330,
   "size": [
    22.83,
-   20.45,
+   20.62,
    22.83
   ],
   "materials": [
-   "concrete",
+   "oldstone",
+   "carving",
    "marble",
-   "redstone"
+   "oldstone_2"
   ],
   "nodes": [
    "sikandar-lodi-tomb",
    "sikandar-lodi-tomb_1",
-   "sikandar-lodi-tomb_concrete",
+   "sikandar-lodi-tomb_oldstone",
+   "sikandar-lodi-tomb_carving",
    "sikandar-lodi-tomb_marble",
-   "sikandar-lodi-tomb_redstone"
+   "sikandar-lodi-tomb_oldstone_2"
+  ],
+  "bones": 0
+ },
+ "landmarks/war-memorial": {
+  "file": "models/landmarks/war-memorial.glb",
+  "bytes": 239744,
+  "triangles": 1256,
+  "vertices": 1761,
+  "size": [
+   55.54,
+   16.1,
+   55.54
+  ],
+  "materials": [
+   "redstone",
+   "marble",
+   "carving"
+  ],
+  "nodes": [
+   "war-memorial",
+   "war-memorial_1",
+   "war-memorial_redstone",
+   "war-memorial_marble",
+   "war-memorial_carving"
   ],
   "bones": 0
  },
@@ -860,12 +1013,12 @@
  },
  "people/elder": {
   "file": "models/people/elder.glb",
-  "bytes": 96316,
-  "triangles": 2415,
-  "vertices": 1452,
+  "bytes": 194004,
+  "triangles": 2102,
+  "vertices": 1620,
   "size": [
-   0.46,
-   1.73,
+   0.44,
+   1.7,
    0.59
   ],
   "materials": [
@@ -874,7 +1027,8 @@
    "bottom",
    "hair",
    "shoes",
-   "details"
+   "details",
+   "face"
   ],
   "nodes": [
    "elder",
@@ -897,22 +1051,22 @@
  },
  "people/gang-band": {
   "file": "models/people/gang-band.glb",
-  "bytes": 98200,
-  "triangles": 2292,
-  "vertices": 1495,
+  "bytes": 190836,
+  "triangles": 2395,
+  "vertices": 1905,
   "size": [
-   0.54,
-   1.74,
+   0.47,
+   1.69,
    0.33
   ],
   "materials": [
    "skin",
    "top",
    "bottom",
-   "hair",
    "accent",
    "shoes",
-   "details"
+   "details",
+   "face"
   ],
   "nodes": [
    "gang-band",
@@ -935,22 +1089,22 @@
  },
  "people/gang-boss": {
   "file": "models/people/gang-boss.glb",
-  "bytes": 94856,
-  "triangles": 2248,
-  "vertices": 1436,
+  "bytes": 203948,
+  "triangles": 2447,
+  "vertices": 1979,
   "size": [
-   0.54,
-   1.73,
-   0.35
+   0.51,
+   1.71,
+   0.33
   ],
   "materials": [
    "skin",
-   "top",
    "bottom",
    "hair",
    "accent",
    "shoes",
-   "details"
+   "details",
+   "face"
   ],
   "nodes": [
    "gang-boss",
@@ -973,11 +1127,11 @@
  },
  "people/gang-street": {
   "file": "models/people/gang-street.glb",
-  "bytes": 92476,
-  "triangles": 2216,
-  "vertices": 1393,
+  "bytes": 198344,
+  "triangles": 2468,
+  "vertices": 1881,
   "size": [
-   0.54,
+   0.47,
    1.97,
    0.33
   ],
@@ -988,7 +1142,8 @@
    "hair",
    "accent",
    "shoes",
-   "details"
+   "details",
+   "face"
   ],
   "nodes": [
    "gang-street",
@@ -1011,22 +1166,22 @@
  },
  "people/gang-suit": {
   "file": "models/people/gang-suit.glb",
-  "bytes": 87420,
-  "triangles": 2075,
-  "vertices": 1313,
+  "bytes": 195736,
+  "triangles": 2274,
+  "vertices": 1861,
   "size": [
-   0.54,
-   1.73,
-   0.35
+   0.51,
+   1.71,
+   0.32
   ],
   "materials": [
    "skin",
-   "top",
    "bottom",
    "hair",
    "accent",
    "shoes",
-   "details"
+   "details",
+   "face"
   ],
   "nodes": [
    "gang-suit",
@@ -1049,13 +1204,13 @@
  },
  "people/kurta": {
   "file": "models/people/kurta.glb",
-  "bytes": 93320,
-  "triangles": 2339,
-  "vertices": 1403,
+  "bytes": 201568,
+  "triangles": 2123,
+  "vertices": 1617,
   "size": [
-   0.46,
-   1.73,
-   0.35
+   0.44,
+   1.7,
+   0.31
   ],
   "materials": [
    "skin",
@@ -1063,7 +1218,8 @@
    "bottom",
    "hair",
    "shoes",
-   "details"
+   "details",
+   "face"
   ],
   "nodes": [
    "kurta",
@@ -1086,13 +1242,13 @@
  },
  "people/man": {
   "file": "models/people/man.glb",
-  "bytes": 87884,
-  "triangles": 2180,
-  "vertices": 1317,
+  "bytes": 191084,
+  "triangles": 2092,
+  "vertices": 1593,
   "size": [
-   0.46,
-   1.73,
-   0.35
+   0.44,
+   1.7,
+   0.28
   ],
   "materials": [
    "skin",
@@ -1100,7 +1256,8 @@
    "bottom",
    "hair",
    "shoes",
-   "details"
+   "details",
+   "face"
   ],
   "nodes": [
    "man",
@@ -1123,13 +1280,13 @@
  },
  "people/salwar": {
   "file": "models/people/salwar.glb",
-  "bytes": 101532,
-  "triangles": 2314,
-  "vertices": 1556,
+  "bytes": 234844,
+  "triangles": 2468,
+  "vertices": 1782,
   "size": [
-   0.47,
-   1.73,
-   0.37
+   0.43,
+   1.68,
+   0.32
   ],
   "materials": [
    "skin",
@@ -1138,7 +1295,8 @@
    "hair",
    "accent",
    "shoes",
-   "details"
+   "details",
+   "face"
   ],
   "nodes": [
    "salwar",
@@ -1161,13 +1319,13 @@
  },
  "people/saree": {
   "file": "models/people/saree.glb",
-  "bytes": 103900,
-  "triangles": 2394,
-  "vertices": 1600,
+  "bytes": 220148,
+  "triangles": 2565,
+  "vertices": 1699,
   "size": [
    0.41,
-   1.73,
-   0.35
+   1.69,
+   0.4
   ],
   "materials": [
    "skin",
@@ -1175,7 +1333,8 @@
    "hair",
    "accent",
    "shoes",
-   "details"
+   "details",
+   "face"
   ],
   "nodes": [
    "saree",
@@ -1198,13 +1357,13 @@
  },
  "people/sikh": {
   "file": "models/people/sikh.glb",
-  "bytes": 96788,
-  "triangles": 2390,
-  "vertices": 1456,
+  "bytes": 185200,
+  "triangles": 2310,
+  "vertices": 1727,
   "size": [
-   0.46,
-   1.79,
-   0.33
+   0.45,
+   1.75,
+   0.3
   ],
   "materials": [
    "skin",
@@ -1213,7 +1372,8 @@
    "hair",
    "accent",
    "shoes",
-   "details"
+   "details",
+   "face"
   ],
   "nodes": [
    "sikh",
@@ -1256,7 +1416,7 @@
  },
  "props/awning": {
   "file": "models/props/awning.glb",
-  "bytes": 7152,
+  "bytes": 7160,
   "triangles": 4,
   "vertices": 8,
   "size": [
@@ -1276,7 +1436,7 @@
  },
  "props/bollard": {
   "file": "models/props/bollard.glb",
-  "bytes": 12360,
+  "bytes": 12368,
   "triangles": 40,
   "vertices": 44,
   "size": [
@@ -1296,7 +1456,7 @@
  },
  "props/booth": {
   "file": "models/props/booth.glb",
-  "bytes": 14588,
+  "bytes": 14596,
   "triangles": 64,
   "vertices": 109,
   "size": [
@@ -1316,7 +1476,7 @@
  },
  "props/city-wall": {
   "file": "models/props/city-wall.glb",
-  "bytes": 131084,
+  "bytes": 130040,
   "triangles": 1380,
   "vertices": 1920,
   "size": [
@@ -1366,7 +1526,7 @@
  },
  "props/guard": {
   "file": "models/props/guard.glb",
-  "bytes": 4104,
+  "bytes": 3352,
   "triangles": 24,
   "vertices": 26,
   "size": [
@@ -1386,7 +1546,7 @@
  },
  "props/metro-entrance": {
   "file": "models/props/metro-entrance.glb",
-  "bytes": 25300,
+  "bytes": 24944,
   "triangles": 160,
   "vertices": 308,
   "size": [
@@ -1412,7 +1572,7 @@
  },
  "props/metro-sign": {
   "file": "models/props/metro-sign.glb",
-  "bytes": 15176,
+  "bytes": 15180,
   "triangles": 48,
   "vertices": 66,
   "size": [
@@ -1454,7 +1614,7 @@
  },
  "props/ramp": {
   "file": "models/props/ramp.glb",
-  "bytes": 27320,
+  "bytes": 27328,
   "triangles": 356,
   "vertices": 426,
   "size": [
@@ -1479,7 +1639,7 @@
  },
  "props/rock": {
   "file": "models/props/rock.glb",
-  "bytes": 12308,
+  "bytes": 12316,
   "triangles": 80,
   "vertices": 240,
   "size": [
@@ -1499,7 +1659,7 @@
  },
  "props/shrub": {
   "file": "models/props/shrub.glb",
-  "bytes": 59524,
+  "bytes": 260780,
   "triangles": 88,
   "vertices": 236,
   "size": [
@@ -1508,20 +1668,20 @@
    1.51
   ],
   "materials": [
-   "colour_415b24",
-   "printed_2"
+   "printed_2",
+   "printed_4"
   ],
   "nodes": [
    "shrub",
    "shrub_1",
-   "shrub_mesh",
-   "shrub_printed_2"
+   "shrub_printed_2",
+   "shrub_printed_4"
   ],
   "bones": 0
  },
  "props/signal": {
   "file": "models/props/signal.glb",
-  "bytes": 19136,
+  "bytes": 19144,
   "triangles": 158,
   "vertices": 195,
   "size": [
@@ -1545,7 +1705,7 @@
  },
  "props/stall": {
   "file": "models/props/stall.glb",
-  "bytes": 25900,
+  "bytes": 25908,
   "triangles": 298,
   "vertices": 416,
   "size": [
@@ -1606,25 +1766,25 @@
  },
  "props/tree": {
   "file": "models/props/tree.glb",
-  "bytes": 115364,
-  "triangles": 820,
-  "vertices": 1837,
+  "bytes": 325160,
+  "triangles": 826,
+  "vertices": 1849,
   "size": [
-   8.59,
-   10.22,
-   7.92
+   9.19,
+   10.49,
+   8.95
   ],
   "materials": [
-   "colour_415b24",
    "printed",
-   "printed_3"
+   "printed_3",
+   "printed_5"
   ],
   "nodes": [
    "tree",
    "tree_1",
-   "tree_mesh",
    "tree_printed",
-   "tree_printed_3"
+   "tree_printed_3",
+   "tree_printed_5"
   ],
   "bones": 0
  },
@@ -2058,19 +2218,16 @@
  },
  "trains/coach": {
   "file": "models/trains/coach.glb",
-  "bytes": 36964,
-  "triangles": 808,
-  "vertices": 1228,
+  "bytes": 199840,
+  "triangles": 1374,
+  "vertices": 2066,
   "size": [
-   3.3,
-   4.2,
-   24.2
+   3.24,
+   4.07,
+   23.56
   ],
   "materials": [
-   "colour_9e2a2b",
-   "colour_0c1418",
-   "colour_2a2c2f",
-   "colour_d8cfb8"
+   "train"
   ],
   "nodes": [
    "coach",
@@ -2079,22 +2236,78 @@
   ],
   "bones": 0
  },
- "trains/loco": {
-  "file": "models/trains/loco.glb",
-  "bytes": 44788,
-  "triangles": 936,
-  "vertices": 1504,
+ "trains/express": {
+  "file": "models/trains/express.glb",
+  "bytes": 163168,
+  "triangles": 1024,
+  "vertices": 1514,
   "size": [
-   3.19,
-   4.98,
-   19.98
+   3.24,
+   4.03,
+   23.58
   ],
   "materials": [
-   "colour_b3262b",
-   "colour_0c1418",
-   "colour_2a2c2f",
-   "colour_f3e9c8",
-   "colour_fff4dc"
+   "train"
+  ],
+  "nodes": [
+   "express",
+   "express_1",
+   "express_mesh"
+  ],
+  "bones": 0
+ },
+ "trains/express-cab": {
+  "file": "models/trains/express-cab.glb",
+  "bytes": 194392,
+  "triangles": 1360,
+  "vertices": 1849,
+  "size": [
+   3.24,
+   4.98,
+   20.28
+  ],
+  "materials": [
+   "train"
+  ],
+  "nodes": [
+   "express-cab",
+   "express-cab_1",
+   "express-cab_mesh"
+  ],
+  "bones": 0
+ },
+ "trains/guard-van": {
+  "file": "models/trains/guard-van.glb",
+  "bytes": 182380,
+  "triangles": 1620,
+  "vertices": 2572,
+  "size": [
+   3.28,
+   3.82,
+   23.55
+  ],
+  "materials": [
+   "train"
+  ],
+  "nodes": [
+   "guard-van",
+   "guard-van_1",
+   "guard-van_mesh"
+  ],
+  "bones": 0
+ },
+ "trains/loco": {
+  "file": "models/trains/loco.glb",
+  "bytes": 268532,
+  "triangles": 2668,
+  "vertices": 3834,
+  "size": [
+   3.24,
+   5.03,
+   20.3
+  ],
+  "materials": [
+   "train"
   ],
   "nodes": [
    "loco",
@@ -2105,19 +2318,16 @@
  },
  "trains/metro": {
   "file": "models/trains/metro.glb",
-  "bytes": 45360,
-  "triangles": 964,
-  "vertices": 1540,
+  "bytes": 193796,
+  "triangles": 1156,
+  "vertices": 1710,
   "size": [
-   3.12,
-   4.88,
-   21.3
+   3.29,
+   4.03,
+   21.46
   ],
   "materials": [
-   "metal",
-   "colour_0c1418",
-   "colour_2a2c2f",
-   "colour_ffc20e"
+   "train"
   ],
   "nodes": [
    "metro",
@@ -2128,25 +2338,141 @@
  },
  "trains/metro-cab": {
   "file": "models/trains/metro-cab.glb",
-  "bytes": 47764,
-  "triangles": 1000,
-  "vertices": 1612,
+  "bytes": 248940,
+  "triangles": 1722,
+  "vertices": 2402,
   "size": [
-   3.12,
-   4.21,
-   21.28
+   3.29,
+   4.98,
+   21.55
   ],
   "materials": [
-   "metal",
-   "colour_0c1418",
-   "colour_2a2c2f",
-   "colour_ffc20e",
-   "colour_fff4dc"
+   "train"
   ],
   "nodes": [
    "metro-cab",
    "metro-cab_1",
    "metro-cab_mesh"
+  ],
+  "bones": 0
+ },
+ "trains/metro-cab-airport": {
+  "file": "models/trains/metro-cab-airport.glb",
+  "bytes": 244320,
+  "triangles": 1706,
+  "vertices": 2370,
+  "size": [
+   3.29,
+   4.98,
+   21.55
+  ],
+  "materials": [
+   "train"
+  ],
+  "nodes": [
+   "metro-cab-airport",
+   "metro-cab-airport_1",
+   "metro-cab-airport_mesh"
+  ],
+  "bones": 0
+ },
+ "trains/metro-cab-magenta": {
+  "file": "models/trains/metro-cab-magenta.glb",
+  "bytes": 251536,
+  "triangles": 1706,
+  "vertices": 2370,
+  "size": [
+   3.29,
+   4.98,
+   21.55
+  ],
+  "materials": [
+   "train"
+  ],
+  "nodes": [
+   "metro-cab-magenta",
+   "metro-cab-magenta_1",
+   "metro-cab-magenta_mesh"
+  ],
+  "bones": 0
+ },
+ "trains/metro-cab-violet": {
+  "file": "models/trains/metro-cab-violet.glb",
+  "bytes": 244840,
+  "triangles": 1706,
+  "vertices": 2370,
+  "size": [
+   3.29,
+   4.98,
+   21.55
+  ],
+  "materials": [
+   "train"
+  ],
+  "nodes": [
+   "metro-cab-violet",
+   "metro-cab-violet_1",
+   "metro-cab-violet_mesh"
+  ],
+  "bones": 0
+ },
+ "trains/open-wagon": {
+  "file": "models/trains/open-wagon.glb",
+  "bytes": 168724,
+  "triangles": 1624,
+  "vertices": 2608,
+  "size": [
+   3.28,
+   3.32,
+   23.55
+  ],
+  "materials": [
+   "train"
+  ],
+  "nodes": [
+   "open-wagon",
+   "open-wagon_1",
+   "open-wagon_mesh"
+  ],
+  "bones": 0
+ },
+ "trains/power-car": {
+  "file": "models/trains/power-car.glb",
+  "bytes": 190676,
+  "triangles": 1404,
+  "vertices": 2092,
+  "size": [
+   3.24,
+   4.26,
+   23.56
+  ],
+  "materials": [
+   "train"
+  ],
+  "nodes": [
+   "power-car",
+   "power-car_1",
+   "power-car_mesh"
+  ],
+  "bones": 0
+ },
+ "trains/tank-wagon": {
+  "file": "models/trains/tank-wagon.glb",
+  "bytes": 161764,
+  "triangles": 1884,
+  "vertices": 2484,
+  "size": [
+   3.04,
+   4.07,
+   23.55
+  ],
+  "materials": [
+   "train"
+  ],
+  "nodes": [
+   "tank-wagon",
+   "tank-wagon_1",
+   "tank-wagon_mesh"
   ],
   "bones": 0
  },
