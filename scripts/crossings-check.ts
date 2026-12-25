@@ -25,7 +25,7 @@ console.log(`seed ${seed}`);
 const nothing: unknown = new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : nothing), apply: () => nothing, set: () => true });
 (globalThis as { document?: unknown }).document = { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => nothing, addEventListener() {} }) };
 const { RoadGraph } = await import('../src/world/delhi/RoadGraph.ts');
-const { Rail } = await import('../src/world/delhi/Rail.ts');
+const { Rail, NOTICE } = await import('../src/world/delhi/Rail.ts');
 const { findCrossings } = await import('../src/world/delhi/Crossings.ts');
 
 const file = new URL('../public/maps/delhi/world.json', import.meta.url);
@@ -46,6 +46,7 @@ const before = rail.trains.length, list = findCrossings(graph, rail.lines);
 const at = new Map<(typeof rail.lines)[number], number[]>();
 for (const c of list) for (const t of c.tracks) at.set(t.line, [...(at.get(t.line) ?? []), t.s0, t.s1]);
 for (const [l, s] of at) rail.keepClear(l, s);
+rail.guard(list);
 console.log(`${list.length} level crossings; ${rail.trains.length} trains (${before} before the lines were kept clear)`);
 for (const c of list) {
   const trains = rail.trains.filter((t) => c.tracks.some((k) => k.line === t.line)).length;
@@ -56,11 +57,10 @@ for (const c of list) {
 }
 check(list.length > 0, 'there are crossings');
 // Two hours of trains: the warning before each, and how long the road stays shut.
-const now = list.map(() => ({ due: Infinity, on: 0, long: 0, n: 0, warned: 0, least: Infinity }));
+const now = list.map(() => ({ shut: -1, clear: 0, down: 0, due: Infinity, on: 0, long: 0, n: 0, warned: 0, least: Infinity }));
 const DT = 0.25;
-const move = (t: unknown, dt: number) => (rail as unknown as { move: (t: unknown, dt: number) => void }).move(t, dt);
 for (let t = 0; t < 7200; t += DT) {
-  for (const k of rail.trains) if (k.dwell !== Infinity) move(k, DT);
+  rail.run(DT);
   list.forEach((c, i) => {
     let due = Infinity;
     for (const k of c.tracks) due = Math.min(due, rail.due(k.line, k.s0, k.s1));
@@ -74,15 +74,36 @@ for (let t = 0; t < 7200; t += DT) {
       s.on += DT;
       s.long = Math.max(s.long, s.on);
     } else s.on = 0;
-    s.warned = due < 21 ? s.warned + DT : 0;
+    s.warned = due < NOTICE ? s.warned + DT : 0;
+    // How long the barriers stay down (they open again as Crossings.ts does it).
+    if (due < NOTICE) {
+      s.shut = Math.max(0, s.shut);
+      s.clear = 0;
+    } else if (s.shut >= 0) s.clear += DT;
+    if (s.shut >= 0) s.down = Math.max(s.down, (s.shut += DT));
+    if (s.shut >= 0 && s.clear > 1.6 && due > NOTICE + 6) s.shut = -1;
   });
 }
 list.forEach((c, i) => {
   const s = now[i];
-  console.log(`  ${c.name || '(no name)'}: ${s.n} trains in two hours, longest ${s.long.toFixed(0)} s on the road, least warning ${s.n ? s.least.toFixed(0) : '-'} s`);
+  console.log(`  ${c.name || '(no name)'}: ${s.n} trains in two hours, longest ${s.long.toFixed(0)} s on the road, barriers down for ${s.down.toFixed(0)} s at most, least warning ${s.n ? s.least.toFixed(0) : '-'} s`);
   if (s.n) check(s.least >= 15, `${c.name}: the barriers have time to close (${s.least} s)`);
+  check(s.down <= 65, `${c.name}: the road is not shut for long (${s.down.toFixed(0)} s)`);
   check(s.long < 90, `${c.name}: no train stands on the road (${s.long} s)`);
 });
+
+// --- Races: nobody can stop a race for a train, so none with rivals goes over the tracks ------------
+const { buildEvents } = await import('../src/game/events.ts');
+const { RacePath } = await import('../src/game/RaceBots.ts');
+for (const e of buildEvents(graph, undefined, 'delhi')) {
+  if (e.kind !== 'sprint' && e.kind !== 'circuit') continue;
+  const q = new RacePath(graph, e as never, 46);
+  for (const c of list) {
+    let d = Infinity;
+    for (let i = 0; i < q.n; i++) d = Math.min(d, Math.hypot(q.x[i] - c.x, q.z[i] - c.z));
+    check(d > 15, `${e.id} keeps off the tracks at ${c.name || 'the crossing'} (${d.toFixed(0)} m)`);
+  }
+}
 
 // --- Traffic, with the player parked 45 m off -----------------------------------------------------
 const THREE = await import('three/webgpu');
@@ -105,7 +126,8 @@ for (const [n, p] of places.entries()) {
   if (only && !p.name.toLowerCase().includes(only.toLowerCase())) continue;
   // Every place starts with the same trains and its own run of chances.
   reseed(seed * 100 + n);
-  line.trains.forEach((k, i) => Object.assign(k, { s: trains0[i].s, dir: trains0[i].dir, v: trains0[i].v, dwell: trains0[i].dwell }));
+  line.trains.forEach((k, i) => Object.assign(k, { s: trains0[i].s, dir: trains0[i].dir, v: trains0[i].v, dwell: trains0[i].dwell, clear: trains0[i].clear }));
+  line.guard(gates.crossings.list);
   const t = new Traffic(city, sim as never, quiet as never);
   gates.play({ traffic: t, hooks: { frame: [] }, hud: {}, city: {}, car: { position: p } } as never, () => false, () => {});
   const px = p.x + 45, pz = p.z + 45, car = { x: px, y: 0, z: pz, yaw: 0, vx: 0, vz: 0, hw: 0.9, hl: 2, mass: 1100 };
@@ -116,7 +138,7 @@ for (const [n, p] of places.entries()) {
   const came = new Map<number, { from: number; at: number; warn: number }>();
   const still = new Map<number, number>(), was = new Map<number, number>(), bad = new Set<number>();
   for (let f = 0; f < (minutes * 60) / dt; f++) {
-    for (const k of line.trains) if (k.dwell !== Infinity) (line as unknown as { move(t: unknown, dt: number): void }).move(k, dt);
+    line.run(dt);
     t.setView(cam);
     t.update(dt, px, pz, 0, 0, 10, 'clear');
     gates.crossings.update(dt, px, pz, g as never);

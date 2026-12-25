@@ -49,6 +49,8 @@ interface Train {
   v: number;
   vmax: number;
   dwell: number;
+  /** The way to its next halt is its own (see signal): it goes when its time is up. */
+  clear: boolean;
   cars: number;
   carLen: number;
   /** Next stop index the train is heading to (−1 = line end). */
@@ -68,7 +70,13 @@ interface Train {
 
 const GAUGE_Y = 0.2;
 /** Pick-up of a mainline train (m/s²). */
-const RAIL_ACC = 0.45;
+const RAIL_ACC = 0.55;
+/** Level crossings: barriers begin to close this long before the train is on the road (s). */
+export const NOTICE = 17;
+/** A train asks the signalman for its way this long before it leaves (s): in time for a crossing right outside the station. */
+const ASK = 40;
+/** Trains that close together share one closing (s from the first on the road to the last off it); else the road has at least this long in between. */
+const SHARE = 34, BETWEEN = 45;
 /** A stop this close (m) is the one the train stands at. (Any more, and a train braking for a stop gives up on it just short.) */
 const NEXT = 0.05;
 
@@ -308,7 +316,7 @@ export class Rail {
         const kinds = Array.from({ length: cars }, (_, c): TrainKind => (metro ? (c && c < cars - 1 ? 'metro' : 'metroCab') : c === 0 ? rake.engine : c === cars - 1 ? rake.last : rake.car));
         if (!metro) main++;
         this.trains.push({
-          line: l, s: parked ? l.len / 2 : s, dir, v: 0, vmax: l.metro ? 22 : 24 + Math.random() * 6, dwell: parked ? Infinity : 2 + Math.random() * 10,
+          line: l, s: parked ? l.len / 2 : s, dir, v: 0, vmax: l.metro ? 22 : 24 + Math.random() * 6, dwell: parked ? Infinity : l.metro ? 2 + Math.random() * 10 : 5 + Math.random() * 60, clear: !!l.metro,
           cars, kinds, look, engine, carLen: l.metro ? METRO_LEN : COACH_LEN, lastStop: -2, sim: [], hornCd: 0, x: 0, z: 0, solid: false,
         });
       }
@@ -364,7 +372,7 @@ export class Rail {
       if (t.line !== l) continue;
       const half = this.trainLen(l) / 2;
       if (t.s + half > s0 && t.s - half < s1) return 0;
-      if (t.dwell === Infinity) continue;
+      if (t.dwell === Infinity || (t.dwell > 0 && !t.clear)) continue;
       // (Standing at the end of the line, it leaves the other way.)
       const dir = t.dwell > 0 && this.atEnd(t) ? -t.dir as 1 | -1 : t.dir;
       const d = dir > 0 ? s0 - t.s - half : t.s - half - s1;
@@ -389,6 +397,7 @@ export class Rail {
     if (t.dwell > 0) {
       t.dwell -= dt;
       t.v = 0;
+      if (!t.clear && t.dwell < ASK && !this.signal(t)) t.dwell = ASK + 3;
       if (t.dwell <= 0 && this.atEnd(t)) t.dir = -t.dir as 1 | -1;
     } else {
       const target = this.nextStop(t);
@@ -402,15 +411,70 @@ export class Rail {
         t.s = target;
         t.v = 0;
         t.dwell = t.line.metro ? 18 + Math.random() * 10 : 40 + Math.random() * 40;
+        t.clear = t.line.metro;
       }
     }
+  }
+
+  /** Level crossings: the tracks of each, and when trains with a clear way are on its road (first on, last off). */
+  private roads: { tracks: { line: Line; s0: number; s1: number }[]; taken: { from: number; to: number }[] }[] = [];
+  private clock = 0;
+
+  /** The level crossings, whose trains then wait for each other's gaps (see signal). */
+  guard(crossings: { tracks: { line: Line; s0: number; s1: number }[] }[]) {
+    this.roads = crossings.map((c) => ({ tracks: c.tracks, taken: [] }));
+  }
+
+  /**
+   * The signalman: may this train leave when its time is up? Run ahead to its next halt, it must come
+   * over every road together with another train or well apart from it. One after the other at half a
+   * minute's distance kept the barriers down for up to three minutes. If not, it asks again in a moment.
+   */
+  private signal(t: Train) {
+    const half = this.trainLen(t.line) / 2, now = this.clock;
+    const ways = this.roads.flatMap((r) => r.tracks.filter((k) => k.line === t.line).map((k) => ({ r, k, from: -1, to: -1 })));
+    if (ways.length) {
+      const g: Train = { ...t, clear: true };
+      const stop = this.nextStop(g, this.atEnd(t) ? (-t.dir as 1 | -1) : t.dir);
+      for (let at = now; at < now + 1200; at += 0.1) {
+        this.move(g, 0.1);
+        for (const w of ways) if (g.s + half > w.k.s0 && g.s - half < w.k.s1) {
+          if (w.from < 0) w.from = at;
+          w.to = at + 0.1;
+        }
+        if (g.s === stop && g.dwell > 0) break;
+      }
+      for (const w of ways) {
+        if (w.from < 0) continue;
+        w.r.taken = w.r.taken.filter((q) => q.to > now - BETWEEN);
+        // (With whom it shares: those near it in time, and those near them.)
+        let { from, to } = w, n = 0;
+        for (let more = true; more; ) {
+          more = false;
+          for (const q of w.r.taken) if (q.from < to + BETWEEN && q.to > from - BETWEEN && (q.from < from || q.to > to || !n)) {
+            from = Math.min(from, q.from);
+            to = Math.max(to, q.to);
+            more = ++n > 0;
+          }
+        }
+        if (n && to - from > SHARE) return false;
+      }
+      for (const w of ways) if (w.from >= 0) w.r.taken.push({ from: w.from, to: w.to });
+    }
+    return (t.clear = true);
+  }
+
+  /** Time goes on for every train. */
+  run(dt: number) {
+    this.clock += dt;
+    for (const t of this.trains) if (t.dwell !== Infinity) this.move(t, dt);
   }
 
   update(dt: number, px: number, py: number, pz: number) {
     dt = Math.min(dt, 0.1);
     let rumble = 0, k = 0;
+    this.run(dt);
     for (const t of this.trains) {
-      this.move(t, dt);
       // Sound and physics near the player.
       this.sample(t.line, t.s, this.tmp);
       t.x = this.tmp.x;

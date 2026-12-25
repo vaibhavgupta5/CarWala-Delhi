@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { SimBridge } from '../../sim/SimBridge';
 import { PAST_BOOM, type RoadGate, type Traffic } from '../../city/Traffic';
 import type { Edge, RoadGraph } from './RoadGraph';
-import type { Line, Rail } from './Rail';
+import { NOTICE, type Line, type Rail } from './Rail';
 
 /**
  * Railway level crossings, and the parts they share with the toll plazas (Toll.ts): one picture
@@ -733,8 +733,6 @@ interface Post {
   notice: number;
 }
 
-/** Barriers begin to close at least this long before the train is on the road (s); longer over a wide yard. */
-const NOTICE = 21;
 const UP = 1.42;
 export const FAR = 350;
 
@@ -754,6 +752,7 @@ export class Crossings {
     const at = new Map<Line, number[]>();
     for (const c of this.list) for (const t of c.tracks) at.set(t.line, [...(at.get(t.line) ?? []), t.s0, t.s1]);
     for (const [l, s] of at) rail.keepClear(l, s);
+    rail.guard(this.list);
     const arm = kit.arm(true);
     for (const c of this.list) this.make(c, arm);
   }
@@ -938,6 +937,11 @@ export class Crossings {
         if (Math.hypot(l.xs[i] + dx * t - x, l.zs[i] + dz * t - z) < r) return true;
       }
     return false;
+  }
+
+  /** Where people on foot are among the tracks, and what tells them to wait: from a step before one boom to a step past the other. */
+  footways() {
+    return this.stops.flatMap((gate) => (gate.tracks ?? []).map((t) => ({ edge: t.edge, s0: t.s0 + PAST_BOOM - 1, s1: t.s1 - PAST_BOOM + 1, gate })));
   }
 
   /** How each crossing stands (for checks): seconds of warning so far (−1: open) and how far up its first boom is. */

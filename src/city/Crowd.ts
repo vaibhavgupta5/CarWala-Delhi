@@ -661,6 +661,7 @@ export class Crowd {
           s = near.s;
         }
       }
+      if (this.rails.size && this.onRails(e, s)) continue;
       this.graph.sample(e, s, this.tmp);
       const d = Math.hypot(this.tmp.x - px, this.tmp.z - pz);
       if (!companion && (d < SPAWN_MIN || d > SPAWN_MAX)) continue;
@@ -1233,9 +1234,50 @@ export class Crowd {
     p.nextLat = side * Math.min(Math.abs(this.sideOffset(n, side)), room);
   }
 
+  /** Stretches of road between the booms of level crossings, by road. */
+  private rails = new Map<number, { s0: number; s1: number; gate: { shut: boolean } }[]>();
+
+  setRails(list: { edge: number; s0: number; s1: number; gate: { shut: boolean } }[]) {
+    this.rails.clear();
+    for (const r of list) this.rails.set(r.edge, [...(this.rails.get(r.edge) ?? []), r]);
+    this.noFights = list.map((r) => {
+      const p = this.graph.sample(this.graph.edges[r.edge], (r.s0 + r.s1) / 2, this.tmp);
+      return { x: p.x, z: p.z, r: (r.s1 - r.s0) / 2 + 34 };
+    });
+  }
+  /** Round the level crossings: a fight's onlookers come from 30 m and would stand on the tracks. */
+  private noFights: { x: number; z: number; r: number }[] = [];
+
+  private onRails(e: Edge, s: number) {
+    return this.rails.get(e.id)?.find((r) => s > r.s0 && s < r.s1);
+  }
+
+  /** How far this walker may still go: up to the boom of a crossing that is shut, each a little further back than the next. */
+  private toBoom(p: Ped) {
+    let d = Infinity;
+    for (const r of this.rails.get(p.edge.id) ?? []) {
+      const k = p.dir > 0 ? r.s0 - p.s : p.s - r.s1;
+      if (r.gate.shut && k > -0.5) d = Math.min(d, k);
+    }
+    // (Round the corner and straight onto the tracks.)
+    const n = p.next;
+    if (n && n !== p.edge) {
+      const rem = p.dir > 0 ? p.edge.len - p.s : p.s, from = p.nextDir > 0 ? p.corner : n.len - p.corner;
+      for (const r of this.rails.get(n.id) ?? []) {
+        const k = p.nextDir > 0 ? r.s0 - from : from - r.s1;
+        // (The corner is cut: they are on the next street's path some metres before they are counted there.)
+        if (r.gate.shut && k > r.s0 - r.s1 && rem + k > -0.5) d = Math.min(d, rem + k);
+      }
+    }
+    return d - 0.3 - (p.slot % 5) * 0.6;
+  }
+
   /** Walking a footway (or standing about on it). */
   private walk(p: Ped, dt: number, dist: number) {
     const g = this.graph;
+    // Among the tracks nobody dawdles, and with the barriers coming down everybody runs.
+    const rail = this.rails.size ? this.onRails(p.edge, p.s) : undefined;
+    if (rail) p.idle = p.wait = 0;
     p.want = NaN;
     p.face = false;
     const bad = injured(p);
@@ -1263,9 +1305,9 @@ export class Crowd {
     if (p.idle > 0) {
       p.idle -= dt;
       speed = 0;
-    } else if (p.wait <= 0 && !p.crossing && this.rnd() < dt * 0.01) p.idle = 4 + this.rnd() * 12;
+    } else if (p.wait <= 0 && !p.crossing && this.rnd() < dt * 0.01 && !rail) p.idle = 4 + this.rnd() * 12;
     // Crossing the road: stop at the kerb, look both ways (and wait for a gap), then walk straight across.
-    if (!p.crossing && p.wait <= 0 && p.dodge <= 0 && !p.edge.pedestrian && p.edge.rank >= 1 && this.rnd() < dt * 0.01 && this.crossHere(p) && this.foot.ok(p.edge, p.s, p.lat >= 0 ? -1 : 1)) {
+    if (!p.crossing && p.wait <= 0 && p.dodge <= 0 && !p.edge.pedestrian && p.edge.rank >= 1 && this.rnd() < dt * 0.01 && !rail && this.crossHere(p) && this.foot.ok(p.edge, p.s, p.lat >= 0 ? -1 : 1)) {
       p.wait = 1.1 + this.rnd() * 1.4;
       p.waited = 0;
     }
@@ -1307,6 +1349,8 @@ export class Crowd {
     // Squeezed by a building ahead: ease in (the body itself never enters one, see step()).
     if (p.lat > wl) p.lat = Math.max(wl, p.lat - 2 * dt);
     else if (p.lat < -wr) p.lat = Math.min(-wr, p.lat + 2 * dt);
+    if (rail) speed = Math.max(speed, rail.gate.shut ? paceHurt(3.4, bad) : p.walk * (bad ? INJURY.walk : 1));
+    else if (this.rails.size && speed > 0 && this.toBoom(p) <= 0) speed = 0;
     p.s += p.dir * speed * dt;
     let rem = p.dir > 0 ? p.edge.len - p.s : p.s;
     if (!p.next && rem < 5) this.planTurn(p);
@@ -1408,7 +1452,11 @@ export class Crowd {
     // (Not off the footpath.)
     const on = l > 0 ? e.swL : e.swR, kerb = e.halfW + 0.25;
     if (l <= wl && l >= -wr && (e.pedestrian || on <= 0 || Math.abs(p.latTarget) < kerb || Math.abs(l) >= kerb)) p.latTarget = l;
-    if (p.idle > 0) p.s = Math.max(0.2, Math.min(e.len - 0.2, p.s + push(ax * t.dx + az * t.dz)));
+    if (p.idle > 0) {
+      const to = Math.max(0.2, Math.min(e.len - 0.2, p.s + push(ax * t.dx + az * t.dz)));
+      // (Nobody waiting at a barrier is shoved past it.)
+      if (!this.rails.size || !this.onRails(e, to)?.gate.shut || this.onRails(e, p.s)) p.s = to;
+    }
   }
 
   /** Looks a step ahead along their line for something solid, and picks a sidestep round it. */
@@ -1484,7 +1532,7 @@ export class Crowd {
   // Fights.
 
   private canFight(p: Ped) {
-    return p.role === 0 && p.age === 'adult' && !p.stick && fitToFight(p.hurt) && p.down <= 0 && p.stagger <= 0 && p.chase <= 0 && p.flee <= 0 && !p.home && p.fadeDir === 0 && p.alpha >= 1 && !p.crossing && p.wait <= 0 && !p.removed;
+    return p.role === 0 && p.age === 'adult' && !p.stick && fitToFight(p.hurt) && p.down <= 0 && p.stagger <= 0 && p.chase <= 0 && p.flee <= 0 && !p.home && p.fadeDir === 0 && p.alpha >= 1 && !p.crossing && p.wait <= 0 && !p.removed && !this.noFights.some((c) => Math.hypot(p.x - c.x, p.z - c.z) < c.r);
   }
 
   /**

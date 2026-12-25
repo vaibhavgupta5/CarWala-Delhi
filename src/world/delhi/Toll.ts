@@ -332,6 +332,7 @@ export class RoadGates {
   play(game: Game, busy: () => boolean, pay: (fee: number) => void) {
     const { traffic } = game;
     traffic.setGates([...this.crossings.stops, ...this.tolls.stops]);
+    game.crowd?.setRails(this.crossings.footways());
     let ding = '';
     const g: GateGame = {
       traffic, busy: false, bike: false, live: false,
