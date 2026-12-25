@@ -238,10 +238,11 @@ body.cursor-idle #game { cursor: none; }
   bottom: 26px;
   width: 240px;
   pointer-events: none;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
 }
 
+/* (A box shadow: a filter, or a blurred backdrop, is worked out again for every frame of the game.) */
 .minimap canvas {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
   display: block;
   width: 240px;
   height: 240px;
@@ -385,11 +386,10 @@ body.cursor-idle #game { cursor: none; }
   font: 600 12px var(--ui-font);
   color: #f2f2f2;
   text-align: left;
-  background: rgba(12, 12, 14, 0.62);
+  background: rgba(12, 12, 14, 0.7);
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 8px;
   cursor: pointer;
-  backdrop-filter: blur(4px);
 }
 
 .gearbox button:hover { border-color: rgba(245, 197, 66, 0.7); }

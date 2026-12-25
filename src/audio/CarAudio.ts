@@ -508,7 +508,7 @@ export class CarAudio {
       const b = S.wheels + i * S.wheelStride;
       if (state[b + W.contact] < 0.5) continue;
       const over = Math.max(0, state[b + W.slipNorm] - 0.9);
-      if (state[b + W.surface] === Surface.Dirt) onDirt++;
+      if (state[b + W.surface] === Surface.Dirt || state[b + W.surface] === Surface.BrokenRoad) onDirt++;
       else slide = Math.max(slide, over);
     }
     const speed = Math.abs(state[S.speed]);

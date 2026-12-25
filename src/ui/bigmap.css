@@ -6,7 +6,7 @@
   position: fixed;
   inset: 0;
   z-index: 20;
-  background: #0f2b45;
+  background: #15181b;
   font-family: var(--ui-font);
 }
 .bigmap.hidden { display: none; }

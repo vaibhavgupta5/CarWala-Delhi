@@ -1,5 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { materialColor, mix, positionWorld, sin, smoothstep, texture, vec3, vec4 } from 'three/tsl';
+import { farGround } from './farGround';
+import { applyWaterNodes } from '../../env/Water';
+import { monumentMaterials } from './monumentTextures';
 
 /**
  * Materials for map tiles, indexed by the ids in scripts/map/mesh.ts (MAT).
@@ -11,9 +14,9 @@ import { materialColor, mix, positionWorld, sin, smoothstep, texture, vec3, vec4
 export const MAT = {
   asphalt: 0, paving: 1, sandstonePave: 2, paint: 3, concrete: 4, shutters: 5, facadeA: 6, facadeB: 7,
   roof: 8, tank: 9, grass: 10, water: 11, ballast: 12, steel: 13, redstone: 14, marble: 15, arches: 16,
-  stripes: 17, kerb: 18, dome: 19, cable: 20, grime: 21, dirt: 22,
+  stripes: 17, kerb: 18, dome: 19, cable: 20, grime: 21, dirt: 22, carving: 23, oldstone: 24,
 } as const;
-const SMOOTH = new Set<number>([MAT.steel, MAT.redstone, MAT.marble, MAT.arches, MAT.stripes, MAT.dome]);
+const SMOOTH = new Set<number>([MAT.steel, MAT.redstone, MAT.marble, MAT.arches, MAT.stripes, MAT.dome, MAT.carving, MAT.oldstone]);
 
 /** `e`, when given, is a second canvas for the emissive (night-lit) layer. */
 type Painter = (g: CanvasRenderingContext2D, w: number, h: number, rnd: () => number, e?: CanvasRenderingContext2D) => void;
@@ -664,6 +667,8 @@ const shutters: Painter = (g, w, h, rnd, e) => {
 
 /** Canvas scale used by the shop atlas (copying regions from the colour canvas into the emissive one). */
 const TEX_K = 1;
+/** House fronts are seen from the kerb: a finer canvas (a window is about 170 px wide). */
+const FACADE_K = 3;
 
 /** Four window bays × two storeys of plastered facade (tinted by vertex colour). */
 function facade(brick: boolean): Painter {
@@ -690,35 +695,109 @@ function facade(brick: boolean): Painter {
         const balcony = rnd() < 0.35;
         const ww = bw * (balcony ? 0.6 : 0.45), wh = fh * 0.55;
         const wx = x + (bw - ww) / 2, wy = y + fh * 0.22;
-        // Chhajja (sunshade ledge).
-        g.fillStyle = 'rgba(80,70,60,0.55)';
-        g.fillRect(wx - 6, wy - 8, ww + 12, 6);
-        // Window: dark glass/shutters, sometimes painted wooden shutters.
-        g.fillStyle = rnd() < 0.3 ? `hsl(${rnd() < 0.5 ? 200 : 140},40%,${30 + rnd() * 15}%)` : '#2b2f33';
+        // Chhajja (sunshade ledge): a lit edge, and its shadow down the wall.
+        g.fillStyle = '#b9b2a6';
+        g.fillRect(wx - 7, wy - 9, ww + 14, 5);
+        g.fillStyle = 'rgba(60,52,44,0.75)';
+        g.fillRect(wx - 7, wy - 4, ww + 14, 1.6);
+        const under = g.createLinearGradient(0, wy - 3, 0, wy + 12);
+        under.addColorStop(0, 'rgba(50,44,38,0.5)');
+        under.addColorStop(1, 'rgba(50,44,38,0)');
+        g.fillStyle = under;
+        g.fillRect(wx - 7, wy - 3, ww + 14, 15);
+        // The opening, set back in the wall.
+        const kind = rnd(), leaf = ['#4f7f8c', '#5d8a62', '#8a5a3c', '#d9d4c6', '#7a3f34'][Math.floor(rnd() * 5)], sash = rnd() < 0.5 ? '#e4dfd3' : '#7c5a3e';
+        g.fillStyle = '#17191b';
         g.fillRect(wx, wy, ww, wh);
-        if (e && lit() < 0.45) {
+        const panes = balcony ? 4 : 3, pw = ww / panes;
+        if (kind < 0.3) {
+          // Closed wooden shutters: louvred leaves.
+          for (let k = 0; k < panes; k++) {
+            g.fillStyle = leaf;
+            g.fillRect(wx + k * pw + 0.7, wy + 1, pw - 1.4, wh - 1.4);
+            for (let y1 = wy + 5; y1 < wy + wh - 5; y1 += 3.4) {
+              g.fillStyle = 'rgba(0,0,0,0.32)';
+              g.fillRect(wx + k * pw + 2.6, y1, pw - 5.2, 1.1);
+              g.fillStyle = 'rgba(255,255,255,0.13)';
+              g.fillRect(wx + k * pw + 2.6, y1 + 1.1, pw - 5.2, 0.8);
+            }
+          }
+        } else {
+          // Glass: the sky in its upper part, a dim room below, a curtain drawn to one side of some.
+          const glass = g.createLinearGradient(0, wy, ww * 0.25, wy + wh);
+          glass.addColorStop(0, '#8fa6b4');
+          glass.addColorStop(0.32, '#5d6f7a');
+          glass.addColorStop(0.6, '#343d42');
+          glass.addColorStop(1, '#23282b');
+          g.fillStyle = glass;
+          g.fillRect(wx, wy, ww, wh);
+          if (kind < 0.72) {
+            const hue = [38, 12, 200, 95, 330][Math.floor(rnd() * 5)], left = rnd() < 0.5, cw = ww * (0.3 + rnd() * 0.45);
+            const cx = left ? wx : wx + ww - cw;
+            for (let q = 0; q < cw; q += 2.6) {
+              g.fillStyle = `hsl(${hue} ${22 + rnd() * 12}% ${44 + (Math.floor(q / 2.6) % 2) * 9 + rnd() * 5}%)`;
+              g.fillRect(cx + q, wy, 2.7, wh);
+            }
+          }
+          g.fillStyle = 'rgba(225,238,246,0.16)';
+          g.beginPath();
+          g.moveTo(wx + ww * 0.12, wy);
+          g.lineTo(wx + ww * 0.4, wy);
+          g.lineTo(wx + ww * 0.14, wy + wh);
+          g.lineTo(wx, wy + wh);
+          g.lineTo(wx, wy + wh * 0.5);
+          g.fill();
+          // Sashes and a fanlight bar.
+          g.fillStyle = sash;
+          for (let k = 0; k <= panes; k++) g.fillRect(wx + k * pw - 1.1, wy, 2.2, wh);
+          g.fillRect(wx, wy, ww, 2.2);
+          g.fillRect(wx, wy + wh * 0.27, ww, 2);
+          g.fillRect(wx, wy + wh - 2.4, ww, 2.4);
+        }
+        // Shade of the reveal along the top and one side.
+        g.fillStyle = 'rgba(0,0,0,0.42)';
+        g.fillRect(wx, wy, ww, 3.4);
+        g.fillStyle = 'rgba(0,0,0,0.25)';
+        g.fillRect(wx, wy, 2.4, wh);
+        if (e && kind >= 0.3 && lit() < 0.6) {
           // Warm incandescent or cool tube light behind the grille.
           const warm = lit() < 0.6;
-          e.fillStyle = warm ? '#ffcf8a' : '#e6f2ff';
+          const q = e.createLinearGradient(0, wy, 0, wy + wh);
+          q.addColorStop(0, warm ? '#ffd79a' : '#eef6ff');
+          q.addColorStop(1, warm ? '#9a6030' : '#7d93ab');
+          e.fillStyle = q;
           e.globalAlpha = 0.5 + lit() * 0.5;
           e.fillRect(wx, wy, ww, wh);
           e.globalAlpha = 1;
           e.fillStyle = '#000';
-          for (let k = 1; k < 5; k++) e.fillRect(wx + (k * ww) / 5 - 1, wy, 2, wh);
+          for (let k = 0; k <= panes; k++) e.fillRect(wx + k * pw - 1.1, wy, 2.2, wh);
+          e.fillRect(wx, wy + wh * 0.27, ww, 2);
         }
-        // Iron grille.
-        g.strokeStyle = 'rgba(30,30,30,0.9)';
-        g.lineWidth = 2;
-        for (let k = 1; k < 5; k++) {
+        // Iron grille (most have one; none over a balcony's doors): thin uprights and two rails.
+        if (!balcony && rnd() < 0.75) {
+          g.strokeStyle = 'rgba(28,28,28,0.85)';
+          g.lineWidth = 0.9;
           g.beginPath();
-          g.moveTo(wx + (k * ww) / 5, wy);
-          g.lineTo(wx + (k * ww) / 5, wy + wh);
+          for (let k = 1; k < 9; k++) {
+            g.moveTo(wx + (k * ww) / 9, wy);
+            g.lineTo(wx + (k * ww) / 9, wy + wh);
+          }
+          for (const y1 of [0.33, 0.66]) {
+            g.moveTo(wx, wy + wh * y1);
+            g.lineTo(wx + ww, wy + wh * y1);
+          }
           g.stroke();
         }
+        // Sill.
+        g.fillStyle = '#cfc8ba';
+        g.fillRect(wx - 4, wy + wh + 1, ww + 8, 3);
+        g.fillStyle = 'rgba(50,44,38,0.6)';
+        g.fillRect(wx - 4, wy + wh + 4, ww + 8, 1.4);
         if (balcony) {
-          g.fillStyle = 'rgba(60,55,50,0.85)';
-          g.fillRect(wx - 4, wy + wh - 4, ww + 8, 5);
-          for (let k = 0; k <= 8; k++) g.fillRect(wx - 4 + (k * (ww + 8)) / 8, wy + wh * 0.65, 2, wh * 0.35);
+          g.fillStyle = 'rgba(52,48,44,0.92)';
+          g.fillRect(wx - 5, wy + wh * 0.62, ww + 10, 2);
+          g.fillRect(wx - 5, wy + wh - 4, ww + 10, 5);
+          for (let k = 0; k <= 16; k++) g.fillRect(wx - 5 + (k * (ww + 9)) / 16, wy + wh * 0.63, 1, wh * 0.37);
         }
         // Soot and rain run-off streaking down from the sill.
         const sg = g.createLinearGradient(0, wy + wh, 0, wy + wh + fh * 0.4);
@@ -738,17 +817,21 @@ function facade(brick: boolean): Painter {
           }
         }
       }
-    // Peeling plaster showing brick, and damp patches.
+    // Peeling plaster: ragged patches of brick and grey undercoat, mostly low on the wall.
     if (!brick)
-      for (let i = 0; i < 5; i++) {
-        const x = rnd() * w, y = rnd() * h, pw = 10 + rnd() * 26, ph = 6 + rnd() * 16;
-        g.fillStyle = 'rgba(160,92,66,0.55)';
-        g.beginPath();
-        g.ellipse(x, y, pw / 2, ph / 2, rnd(), 0, Math.PI * 2);
-        g.fill();
-        g.strokeStyle = 'rgba(255,255,255,0.5)';
-        g.lineWidth = 1;
-        g.stroke();
+      for (let i = 0; i < 6; i++) {
+        const x = rnd() * w, y = (Math.floor(rnd() * 2) + 0.84 + rnd() * 0.14) * fh, r = 3 + rnd() * 6;
+        const blob = (k: number, c: string) => {
+          g.fillStyle = c;
+          g.beginPath();
+          for (let q = 0; q < 15; q++) {
+            const a = (q / 15) * 6.2832, d = r * k * (0.6 + rnd() * 0.7);
+            g.lineTo(x + Math.cos(a) * d * 1.7, y + Math.sin(a) * d * 0.8);
+          }
+          g.fill();
+        };
+        blob(1.25, 'rgba(150,142,130,0.55)');
+        blob(0.85, 'rgba(142,98,78,0.6)');
       }
     stains(g, w, h, rnd, 12, 'rgba(70,80,60,0.18)');
     // Electricity meter boxes and cable runs on the wall.
@@ -774,6 +857,17 @@ function facade(brick: boolean): Painter {
       g.fillRect(x, rnd() * h, 3 + rnd() * 6, len);
     }
     g.globalCompositeOperation = 'source-over';
+    // Two panes of one window, always clear glass and always lit at night: the airport's curtain walls are cut from
+    // them (WARM and COOL in scripts/map/airport.ts), so they must stay in this place.
+    if (brick && e)
+      for (const [x, day, foot, lamp, low] of [[165, '#a9c6d8', '#56758a', '#ffdfa6', '#c98f4e'], [204, '#9dbbcf', '#4a6779', '#8fa3ba', '#4c5b6e']] as const)
+        for (const [c, p, q] of [[g, day, foot], [e, lamp, low]] as const) {
+          const k = c.createLinearGradient(0, 48, 0, 63);
+          k.addColorStop(0, p);
+          k.addColorStop(1, q);
+          c.fillStyle = k;
+          c.fillRect(x, 48, 15, 15);
+        }
   };
 }
 
@@ -795,7 +889,7 @@ const grass: Painter = (g, w, h, rnd) => {
 };
 
 const water: Painter = (g, w, h, rnd) => {
-  g.fillStyle = '#4b5a4f';
+  g.fillStyle = '#4a5f62';
   g.fillRect(0, 0, w, h);
   for (let i = 0; i < 400; i++) {
     g.fillStyle = `rgba(200,210,200,${0.05 + rnd() * 0.08})`;
@@ -810,38 +904,6 @@ const ballast: Painter = (g, w, h, rnd) => {
   // Sleepers across the track.
   g.fillStyle = 'rgba(70,60,50,0.9)';
   for (let y = 0; y < h; y += h / 5) g.fillRect(w * 0.12, y, w * 0.76, h / 14);
-};
-
-const redstone: Painter = (g, w, h, rnd) => {
-  g.fillStyle = '#7a3a2c';
-  g.fillRect(0, 0, w, h);
-  const rows = 8;
-  for (let j = 0; j < rows; j++) {
-    let x = j % 2 ? -w / 8 : 0;
-    while (x < w) {
-      const bw = w / 4 + (rnd() - 0.5) * 10;
-      const v = (rnd() - 0.5) * 26;
-      g.fillStyle = `rgb(${168 + v},${82 + v * 0.7},${62 + v * 0.6})`;
-      g.fillRect(x + 1, (j * h) / rows + 1, bw - 2, h / rows - 2);
-      x += bw;
-    }
-  }
-  noise(g, w, h, rnd, 4000, 120, 60, 2, 0.3);
-};
-
-const marble: Painter = (g, w, h, rnd) => {
-  g.fillStyle = '#f1efe9';
-  g.fillRect(0, 0, w, h);
-  // Pietra dura-ish inlay panels.
-  g.strokeStyle = 'rgba(120,110,100,0.45)';
-  g.lineWidth = 3;
-  g.strokeRect(w * 0.1, h * 0.1, w * 0.8, h * 0.8);
-  g.strokeStyle = 'rgba(140,60,50,0.35)';
-  g.lineWidth = 2;
-  g.beginPath();
-  g.ellipse(w / 2, h / 2, w * 0.18, h * 0.26, 0, 0, Math.PI * 2);
-  g.stroke();
-  stains(g, w, h, rnd, 6, 'rgba(160,150,130,0.18)');
 };
 
 /** One cusped Mughal arch per tile width; white marble frame on sandstone. */
@@ -970,12 +1032,34 @@ const kerb: Painter = (g, w, h, rnd) => {
 const grime: Painter = (g, w, h, rnd) => {
   g.clearRect(0, 0, w, h);
   const cw = w / 4, ch = h / 2;
-  // Dust band, all of column 0.
-  for (let i = 0; i < 18000; i++) {
-    const t = rnd() ** 1.8;
-    const v = 120 + rnd() * 50;
-    g.fillStyle = `rgba(${v + 20},${v + 6},${v - 18},${(1 - t) * 0.5})`;
-    g.fillRect(t * cw * 0.98, rnd() * h, 1.5 + rnd() * 2, 1.5 + rnd() * 2);
+  // Earth lying on the road's edge, all of column 0: thick and solid at u = 0, breaking up into
+  // drifts, tongues and loose grit (the edge of the tarmac itself never shows as a line).
+  const reach = new Float32Array(h);
+  for (const [n, a] of [[2, 0.1], [5, 0.11], [11, 0.08], [23, 0.05], [47, 0.03]] as const) {
+    const ph = rnd() * 6.2832;
+    for (let y = 0; y < h; y++) reach[y] += Math.sin((y / h) * n * 6.2832 + ph) * a;
+  }
+  const im = new ImageData(cw, h), px = im.data;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < cw; x++) {
+      const t = x / cw, edge = 0.34 + reach[y];
+      // Solid up to the drift's edge, then thinning, grain by grain.
+      const body = Math.max(0, Math.min(1, (edge - t) / 0.16 + 0.5)), haze = 0.34 * (1 - t) ** 2;
+      const grain = rnd(), a = Math.max(body * (0.72 + 0.28 * grain), haze * (0.5 + grain)) * Math.min(1, (0.985 - t) * 12);
+      const v = 122 + (rnd() - 0.5) * 46 - body * 8 + reach[y] * 60, o = (y * cw + x) * 4;
+      px[o] = v + 26;
+      px[o + 1] = v + 5;
+      px[o + 2] = v - 26;
+      px[o + 3] = Math.max(0, a) * 255;
+    }
+  putPixels(g, im, cw, h);
+  // Grit and stones scattered out over the road from it.
+  for (let i = 0; i < 1500; i++) {
+    const t = rnd() ** 1.7 * 0.9, v = 95 + rnd() * 95, q = 0.7 + rnd() ** 3 * 2.6, x = t * cw, y = rnd() * h;
+    g.fillStyle = 'rgba(40,31,21,0.5)';
+    g.fillRect(x + q * 0.4, y + q * 0.4, q, q * 0.8);
+    g.fillStyle = `rgba(${v + 12},${v},${v - 18},0.95)`;
+    g.fillRect(x, y, q, q * 0.8);
   }
   for (let i = 0; i < 80; i++) {
     // Litter: wrappers, leaves, paper.
@@ -1215,8 +1299,10 @@ export function createMapMaterials(renderer: THREE.WebGPURenderer, hooks?: Mater
   relief(MAT.concrete, tex(renderer, 256, 256, concrete, 5), 1.5, { roughness: 0.9 });
   const [shutMap, shutGlow] = tex2(renderer, 2048, 1024, shutters, 6, TEX_K);
   scaleOf.set(shutMap, TEX_K);
-  const [facAMap, facAGlow] = tex2(renderer, 512, 256, facade(false), 7);
-  const [facBMap, facBGlow] = tex2(renderer, 512, 256, facade(true), 8);
+  const [facAMap, facAGlow] = tex2(renderer, 512, 256, facade(false), 7, FACADE_K);
+  scaleOf.set(facAMap, FACADE_K);
+  const [facBMap, facBGlow] = tex2(renderer, 512, 256, facade(true), 8, FACADE_K);
+  scaleOf.set(facBMap, FACADE_K);
   relief(MAT.shutters, shutMap, 3, { emissiveMap: shutGlow, emissive: 0xffffff, roughness: 0.6, metalness: 0.25 });
   relief(MAT.facadeA, facAMap, 2.2, { emissiveMap: facAGlow, emissive: 0xffffff, roughness: 0.88 });
   relief(MAT.facadeB, facBMap, 3, { emissiveMap: facBGlow, emissive: 0xffffff, roughness: 0.9 });
@@ -1228,11 +1314,11 @@ export function createMapMaterials(renderer: THREE.WebGPURenderer, hooks?: Mater
   relief(MAT.roof, tex(renderer, 256, 256, roof, 9), 1.5, { roughness: 0.95 });
   std(MAT.tank, { roughness: 0.5 });
   std(MAT.grass, { map: tex(renderer, 256, 256, grass, 11), roughness: 1, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-  std(MAT.water, { map: tex(renderer, 256, 256, water, 12), roughness: 0.12, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  // (The picture only gives the flat stand-ins of far tiles their colour.)
+  applyWaterNodes(std(MAT.water, { map: tex(renderer, 64, 64, water, 12), polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
   std(MAT.ballast, { map: tex(renderer, 128, 128, ballast, 13), roughness: 1 });
   std(MAT.steel, { color: 0xb8b8b8, roughness: 0.35, metalness: 0.8 });
-  relief(MAT.redstone, tex(renderer, 256, 256, redstone, 15), 2.5, { roughness: 0.8 });
-  std(MAT.marble, { map: tex(renderer, 256, 256, marble, 16), roughness: 0.35 });
+  monumentMaterials(renderer, { rng, canvasTex, normalFrom }, MAT, std);
   std(MAT.arches, { map: tex(renderer, 256, 256, arches, 17), roughness: 0.75 });
   std(MAT.stripes, { map: tex(renderer, 64, 16, stripes, 18), roughness: 0.6 });
   relief(MAT.kerb, tex(renderer, 128, 96, kerb, 19), 1.2, { roughness: 0.75 });
@@ -1243,19 +1329,152 @@ export function createMapMaterials(renderer: THREE.WebGPURenderer, hooks?: Mater
     map: tex(renderer, 1024, 512, grime, 22), transparent: true, depthWrite: false, roughness: 0.9,
     polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8,
   });
-  if (hooks) for (const id of [MAT.grime, MAT.asphalt, MAT.paving, MAT.sandstonePave, MAT.concrete, MAT.paint, MAT.kerb, MAT.roof, MAT.marble, MAT.ballast, MAT.dirt]) hooks.wet(mats[id] as THREE.MeshStandardMaterial);
+  if (hooks) for (const id of [MAT.grime, MAT.asphalt, MAT.paving, MAT.sandstonePave, MAT.concrete, MAT.paint, MAT.kerb, MAT.roof, MAT.marble, MAT.ballast, MAT.dirt, MAT.oldstone]) hooks.wet(mats[id] as THREE.MeshStandardMaterial);
   return mats;
 }
 
+/** Draws pixels in the painter's own units (its canvas may be larger, and putImageData knows nothing of that). */
+function putPixels(g: CanvasRenderingContext2D, im: ImageData, w: number, h: number) {
+  const c = document.createElement('canvas');
+  c.width = im.width;
+  c.height = im.height;
+  c.getContext('2d')!.putImageData(im, 0, 0);
+  g.drawImage(c, 0, 0, w, h);
+}
+
+/**
+ * 4.5 m of trodden Delhi earth: brown soil packed hard in places and drifted with pale dust in
+ * others, crumbs and clods, half-buried stones, faint tyre tracks, dry leaves and wisps of grass.
+ * It is worked out as a height first, and lit from it, so the crumbs stand up off the ground.
+ */
+const earth: Painter = (g, w, h, rnd) => {
+  const H = new Float32Array(w * h), tone = new Float32Array(w * h);
+  // Smooth noise that wraps: a lattice of random values, blended.
+  const noiseTo = (out: Float32Array, n: number, amp: number) => {
+    const L = new Float32Array(n * n).map(() => rnd() - 0.5), e = (t: number) => t * t * (3 - 2 * t);
+    for (let y = 0; y < h; y++) {
+      const fy = (y / h) * n, y0 = Math.floor(fy), v = e(fy - y0), r0 = (y0 % n) * n, r1 = ((y0 + 1) % n) * n;
+      for (let x = 0; x < w; x++) {
+        const fx = (x / w) * n, x0 = Math.floor(fx), u = e(fx - x0), c0 = x0 % n, c1 = (x0 + 1) % n;
+        out[y * w + x] += amp * ((L[r0 + c0] * (1 - u) + L[r0 + c1] * u) * (1 - v) + (L[r1 + c0] * (1 - u) + L[r1 + c1] * u) * v);
+      }
+    }
+  };
+  noiseTo(tone, 3, 1);
+  noiseTo(tone, 7, 0.8);
+  noiseTo(tone, 17, 0.4);
+  for (const [n, a] of [[6, 1.1], [14, 0.9], [36, 0.8], [90, 0.9], [200, 0.8]] as const) noiseTo(H, n, a);
+  // Two old tyre tracks, wandering, their lugs pressed in.
+  for (const c of [0.22, 0.6]) {
+    const ph = rnd() * 6.28;
+    for (let y = 0; y < h; y++) {
+      const cx = (c + Math.sin((y / h) * 6.2832 + ph) * 0.05) * w;
+      for (let d = -11; d <= 11; d++) {
+        const o = y * w + ((Math.round(cx + d) + w) % w);
+        H[o] -= 0.55 * (1 - Math.abs(d) / 13) + ((y + Math.abs(d)) % 8 < 3 ? 0.3 : 0);
+        tone[o] -= 0.12;
+      }
+    }
+  }
+  // Clods and stones: little domes, thickest where the ground is loose.
+  const stone = new Uint8Array(w * h);
+  for (let i = 0; i < 5200; i++) {
+    const x0 = rnd() * w, y0 = rnd() * h, loose = tone[(y0 | 0) * w + (x0 | 0)];
+    if (rnd() > 0.45 + loose) continue;
+    const big = rnd() ** 5, R = 0.8 + big * 5.5, rock = rnd() < 0.3, k = 0.6 + rnd() * 0.6, up = 0.7 + big * 2.4;
+    for (let y = Math.floor(-R); y <= R; y++)
+      for (let x = Math.floor(-R); x <= R; x++) {
+        const q = (x * x + (y * y) / (k * k)) / (R * R);
+        if (q >= 1) continue;
+        const o = ((Math.floor(y0 + y) + h) % h) * w + ((Math.floor(x0 + x) + w) % w);
+        H[o] += up * Math.sqrt(1 - q);
+        stone[o] = rock ? 1 : 2;
+      }
+  }
+  const im = new ImageData(w, h), px = im.data;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const o = y * w + x, dust = Math.max(0, Math.min(1, tone[o] * 1.5 + 0.5));
+      // Light from the upper left; hollows keep some shade.
+      const slope = H[o] - H[((y + 1) % h) * w + ((x + 1) % w)];
+      const lit = Math.max(0.58, Math.min(1.34, 1 - slope * 0.2 + H[o] * 0.045)) * (0.95 + rnd() * 0.1);
+      const st = stone[o] === 1 ? 0.75 : 0;
+      const c = (a: number, b: number, grey: number) => (a + (b - a) * dust) * (1 - st) + grey * st;
+      px[o * 4] = c(120, 172, 158) * lit;
+      px[o * 4 + 1] = c(91, 142, 148) * lit;
+      px[o * 4 + 2] = c(62, 104, 132) * lit;
+      px[o * 4 + 3] = 255;
+    }
+  putPixels(g, im, w, h);
+  // Wisps of dry grass in clumps, then dead leaves and the odd scrap of paper.
+  for (let i = 0; i < 20; i++) {
+    const cx = rnd() * w, cy = rnd() * h;
+    for (let k = 0; k < 24; k++) {
+      const x = cx + (rnd() - 0.5) * 32, y = cy + (rnd() - 0.5) * 32, a = rnd() * 6.28, l = 3 + rnd() * 7;
+      g.strokeStyle = `hsla(${52 + rnd() * 34} ${28 + rnd() * 22}% ${24 + rnd() * 20}% / 0.85)`;
+      g.lineWidth = 0.7;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+      g.stroke();
+    }
+  }
+  for (let i = 0; i < 80; i++) {
+    g.save();
+    g.translate(rnd() * w, rnd() * h);
+    g.rotate(rnd() * 6.28);
+    g.fillStyle = i % 12 ? `hsl(${28 + rnd() * 20} ${38 + rnd() * 25}% ${22 + rnd() * 20}%)` : 'rgba(206,204,196,0.9)';
+    g.beginPath();
+    g.ellipse(0, 0, 2.4 + rnd() * 1.4, 1, 0, 0, 6.2832);
+    g.fill();
+    g.restore();
+  }
+};
+
+/** 6 m of old cast concrete: big slabs, worn and stained, cracked, with grit and weeds in the joints. */
+const oldConcrete: Painter = (g, w, h, rnd) => {
+  const n = 3, s = w / n;
+  g.fillStyle = '#6f6558';
+  g.fillRect(0, 0, w, h);
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const v = 150 + rnd() * 24;
+      g.fillStyle = `rgb(${v + 3},${v - 1},${v - 11})`;
+      g.fillRect(i * s + 1.6, j * s + 1.6, s - 3.2, s - 3.2);
+    }
+  for (let i = 0; i < 46000; i++) {
+    const v = 105 + rnd() * 90;
+    g.fillStyle = `rgba(${v},${v - 3},${v - 10},${0.15 + rnd() * 0.3})`;
+    g.fillRect(rnd() * w, rnd() * h, 0.6 + rnd(), 0.6 + rnd());
+  }
+  stains(g, w, h, rnd, 16, 'rgba(66,58,46,0.26)');
+  stains(g, w, h, rnd, 12, 'rgba(186,170,140,0.26)');
+  for (let i = 0; i < 9; i++) {
+    let x = rnd() * w, y = rnd() * h, a = rnd() * 6.28;
+    g.strokeStyle = 'rgba(48,42,34,0.8)';
+    g.lineWidth = 0.9 + rnd() * 0.8;
+    g.beginPath();
+    g.moveTo(x, y);
+    for (let k = 0; k < 22; k++) {
+      a += (rnd() - 0.5) * 1.1;
+      x += Math.cos(a) * 5;
+      y += Math.sin(a) * 5;
+      g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+  for (let i = 0; i < 420; i++) {
+    const along = rnd() * w, at = Math.floor(rnd() * n) * s + (rnd() - 0.5) * 4, [x, y] = rnd() < 0.5 ? [along, at] : [at, along];
+    g.fillStyle = `hsla(${50 + rnd() * 50} 30% ${24 + rnd() * 18}% / 0.75)`;
+    g.fillRect(x, y, 1 + rnd() * 2, 1 + rnd() * 2);
+  }
+};
+
 /** Dusty ground between roads (the sim's base slab). */
 export function createGroundMaterial(renderer: THREE.WebGPURenderer) {
-  const t = tex(renderer, 256, 256, (g, w, h, rnd) => {
-    g.fillStyle = '#9a8a72';
-    g.fillRect(0, 0, w, h);
-    noise(g, w, h, rnd, 14000, 140, 60, 3);
-    stains(g, w, h, rnd, 18, 'rgba(70,60,45,0.25)');
-  }, 21);
-  t.repeat.set(400, 400);
+  const t = tex(renderer, 512, 512, earth, 21), slabs = tex(renderer, 512, 512, oldConcrete, 22);
+  // 4.5 m to the picture; the slab moves in steps of 450 m (Game.ts), so nothing slides.
+  t.repeat.set(2000, 2000);
   // West of the Ridge road (the expressway and the airport) the city gives way to dry scrub: ochre
   // dust with tufts of yellowed grass, greener in broad patches.
   const scrub = tex(renderer, 512, 512, (g, w, h, rnd) => {
@@ -1277,11 +1496,23 @@ export function createGroundMaterial(renderer: THREE.WebGPURenderer) {
       g.stroke();
     }
   }, 57);
-  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 1, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
+  const m = new THREE.MeshStandardMaterial({
+    map: t, normalMap: normalFrom(renderer, t, 2.2), roughness: 1, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2,
+  });
+  m.normalMap!.repeat.copy(t.repeat);
   const p = positionWorld.xz;
+  // Earth and old concrete meet along ragged edges; both drift in tone so that the repeats don't show.
+  const broad = texture(t, p.div(61)).g, mid = texture(slabs, p.div(23)).g;
+  const paved = smoothstep(0.64, 0.72, sin(p.x.mul(0.043).add(sin(p.y.mul(0.031)).mul(1.9))).mul(sin(p.y.mul(0.039).add(p.x.mul(0.017)))).mul(0.5).add(0.5).add(mid.sub(0.3).mul(0.5)));
+  // Old concrete only in places, and earth blown over most of that.
+  const soil = materialColor.rgb, drift = smoothstep(0.28, 0.5, texture(t, p.div(17)).r.add(texture(slabs, p.div(6)).g.mul(-0.35)).add(0.12));
+  const town = mix(soil, texture(slabs, p.div(6)).rgb.mul(vec3(0.86, 0.8, 0.7)), paved.mul(drift.mul(0.75).oneMinus())).mul(broad.mul(1.5).add(mid.mul(0.8)).add(0.44));
   const patch = sin(p.x.mul(0.011).add(sin(p.y.mul(0.017)).mul(1.7))).mul(sin(p.y.mul(0.013).add(p.x.mul(0.005)))).mul(0.5).add(0.5);
   const wild = smoothstep(-900, -700, p.x.add(sin(p.y.mul(0.03)).mul(40)));
-  const dry = texture(scrub, p.div(9)).rgb.mul(mix(vec3(1), vec3(0.72, 0.86, 0.58), patch));
-  (m as unknown as { colorNode: unknown }).colorNode = vec4(mix(materialColor.rgb, dry, wild), 1);
+  // (Bare earth between the scrub, in ragged patches.)
+  const bare = smoothstep(0.34, 0.5, texture(t, p.div(37)).r.mul(0.7).add(texture(t, p.div(11)).g.mul(0.5)).sub(patch.mul(0.12)));
+  const dry = mix(texture(scrub, p.div(9)).rgb.mul(mix(vec3(1), vec3(0.72, 0.86, 0.58), patch)), soil.mul(1.15), bare);
+  const far = farGround();
+  (m as unknown as { colorNode: unknown }).colorNode = vec4(mix(mix(town, dry, wild), far.rgb, far.a), 1);
   return m;
 }

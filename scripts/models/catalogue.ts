@@ -49,7 +49,7 @@ export const GROUPS: Group[] = [
     ],
   },
   {
-    id: 'people', title: 'People', text: 'Rigged with a 13-bone skeleton (hips, spine, head, arms, legs, feet), arms at the sides. No animations are included. Skin, top, bottom, hair, accent and shoes are separate materials, so clothes can be recoloured.', sheet: 5, singles: ['saree', 'sikh', 'gang-boss', 'gang-street'],
+    id: 'people', title: 'People', text: 'Rigged with a 13-bone skeleton (hips, spine, head, arms, legs, feet), arms at the sides. No animations are included. Skin, face, top, bottom, hair, accent and shoes are separate materials sharing one small picture for shades and folds, so clothes can be recoloured (the skin and hair of the face are in its picture).', sheet: 5, singles: ['saree', 'sikh', 'gang-boss', 'gang-street'],
     items: [
       e('man', 'Man', 'Shirt and trousers'), e('kurta', 'Man in kurta', 'Kurta pyjama'), e('salwar', 'Woman in salwar kameez', 'Salwar kameez with a dupatta'), e('saree', 'Woman in saree', 'Draped saree and blouse'), e('sikh', 'Sikh man', 'Turban and beard'),
       e('elder', 'Old man', 'Kurta, white hair and glasses'), e('gang-boss', 'Gang boss', 'Dinner suit, scarf and gold pistol'), e('gang-suit', 'Gangster in a suit', 'Dinner suit and pistol'), e('gang-street', 'Street gangster', 'Vest and dhoti, with a lathi'), e('gang-band', 'Street gangster with a headband', 'Vest and dhoti, with a country pistol'),
@@ -72,8 +72,12 @@ export const GROUPS: Group[] = [
     ],
   },
   {
-    id: 'trains', title: 'Trains', text: 'Rolling stock of the metro and the main line. Colours are plain materials.', sheet: 2,
-    items: [e('metro-cab', 'Metro driving car', 'Delhi Metro end car, 21.3 m'), e('metro', 'Metro car', 'Delhi Metro middle car'), e('loco', 'Electric locomotive', 'Main-line electric locomotive'), e('coach', 'Railway coach', 'Main-line passenger coach')],
+    id: 'trains', title: 'Trains', text: 'Rolling stock of the metro and the main line, at real size. Each car is one mesh with one painted picture; the lamps and lit signs are in a second one.', sheet: 4, singles: ['metro-cab', 'loco'],
+    items: [
+      e('metro-cab', 'Metro driving car', 'Steel end car of the Blue, Yellow and Red Lines, 21.3 m'), e('metro', 'Metro car', 'Middle car with four doors a side'), e('metro-cab-violet', 'Metro driving car, Violet Line', 'The later steel type, with one wide windscreen'), e('metro-cab-magenta', 'Metro driving car, Magenta Line', 'The driverless type with a black mask'), e('metro-cab-airport', 'Airport line driving car', 'White, with a dark window band and red arcs'),
+      e('loco', 'Electric locomotive', 'Six-axle main-line locomotive with two pantographs'), e('coach', 'Railway coach', 'Air-conditioned main-line coach, red over grey'), e('power-car', 'Generator car', 'The louvred car at the end of a coach train'), e('express-cab', 'Express driving car', 'White and blue self-propelled express'), e('express', 'Express car', 'Middle car of the express'),
+      e('open-wagon', 'Open wagons', 'A pair of open wagons with coal'), e('tank-wagon', 'Tank wagons', 'A pair of oil tank wagons'), e('guard-van', 'Guard\'s van', 'A wagon and the guard\'s van that ends a goods train'),
+    ],
   },
   {
     id: 'landmarks', title: 'Landmarks', text: 'Delhi\'s monuments at real size, built on their OpenStreetMap footprints. The front faces +z.', sheet: 4,
@@ -86,6 +90,8 @@ export const GROUPS: Group[] = [
       e('muhammad-shah-tomb', 'Tomb of Muhammad Shah Sayyid', 'Octagonal tomb in Lodhi Garden'), e('sikandar-lodi-tomb', 'Tomb of Sikandar Lodi', 'Octagonal tomb in Lodhi Garden'), e('isa-khan-tomb', 'Isa Khan\'s Tomb', 'Octagonal tomb beside Humayun\'s Tomb'),
       e('sabz-burj', 'Sabz Burj', 'The tiled tomb on the Nizamuddin roundabout'), e('shisha-gumbad', 'Shisha Gumbad', 'Square tomb in Lodhi Garden'), e('bara-gumbad', 'Bara Gumbad', 'Domed gateway with its mosque and guest house'),
       e('firoz-shah-tomb', 'Firoz Shah Tughlaq\'s Tomb', 'The tomb at Hauz Khas'), e('hauz-khas-madrasa', 'Hauz Khas Madrasa', 'The two wings of the college by the tank'),
+      e('fatehpuri-masjid', 'Fatehpuri Masjid', 'The mosque at the west end of Chandni Chowk'), e('war-memorial', 'National War Memorial', 'Obelisk, flame and rings of name walls'),
+      e('old-parliament', 'Old Parliament House', 'The round, colonnaded house of 1927'), e('new-parliament', 'New Parliament House', 'The three-cornered house of 2023'), e('connaught-place', 'Connaught Place colonnade', 'The white verandahs round the Inner Circle'),
     ],
   },
   {

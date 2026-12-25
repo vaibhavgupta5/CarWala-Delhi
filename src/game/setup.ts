@@ -32,8 +32,15 @@ export async function setupGame(game: Game, loading: HTMLElement) {
     sim: game.sim, scene: game.scene, camera: game.camera, renderer: game.r.renderer, env: game.env, hitTakers: game.hitTakers, hooks: game.hooks, audio: game.audio,
     get paused() { return game.paused; }, get frozen() { return game.frozen; },
   });
-  game.hooks.frame.push((dt) => airport.update(dt, game.car.position.x, game.car.position.z));
-  new SpeedRun(game, prog, airport);
+  game.hooks.frame.push((dt) => {
+    airport.update(dt, game.car.position.x, game.car.position.z);
+    // The radar and the big map show its planes, the big map from anywhere in the city.
+    game.minimap.planes = airport.planes;
+    if (game.minimap.bigOpen) airport.peek();
+  });
+  const speedRun = new SpeedRun(game, prog, airport);
+  // Level crossings and tolls (which stand open and charge nothing in events and speed runs).
+  game.bundle.gates.play(game, () => speedRun.running || (!!prog.active && prog.state !== 'done'), (fee) => prog.addCoins(-fee));
   const menu = new Menu(game, prog, garage);
   devCheats(game, prog);
   const net = new Net(game, prog, import.meta.env.VITE_SERVER ?? '');

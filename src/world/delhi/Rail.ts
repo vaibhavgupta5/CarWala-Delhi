@@ -1,14 +1,14 @@
 import * as THREE from 'three/webgpu';
-import { flushInstances } from '../../render/instancing';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { SimBridge } from '../../sim/SimBridge';
 import type { RawRail, RoadGraph } from './RoadGraph';
+import { KINDS, NEAR, TrainMeshes, mainLivery, metroLivery, type Livery, type TrainKind } from './trainModels';
 
 /**
  * Trains on the map's rail lines. Delhi Metro sets (six stainless-steel cars
  * with the line's colour band) run the metro lines, stopping at their
- * stations; Indian Railways rakes (a locomotive and coaches) run the
- * mainline. Underground metro trains are simulated too (they show on the
+ * stations; Indian Railways trains (a locomotive with coaches or goods
+ * wagons, or a Vande Bharat style set) run the mainline. Their looks are in
+ * trainModels.ts. Underground metro trains are simulated too (they show on the
  * map) but not drawn. Cars near the player become kinematic physics boxes,
  * so a level crossing is as unforgiving as in real life.
  */
@@ -37,6 +37,8 @@ export interface Line {
   len: number;
   /** Stop positions (arc length) and station names. */
   stops: { s: number; name: string }[];
+  /** Where trains stand (arc length of the train's middle), from one end of the line to the other. */
+  halts: number[];
 }
 
 interface Train {
@@ -57,158 +59,97 @@ interface Train {
   x: number;
   z: number;
   solid: boolean;
-}
-
-interface Kind {
-  parts: { geo: THREE.BufferGeometry; mat: THREE.Material; tinted: boolean }[];
+  /** What each car is, front to back, and how it is painted. */
+  kinds: TrainKind[];
+  look: Livery;
+  /** The locomotive's paint, where it isn't the train's. */
+  engine: Livery;
 }
 
 const GAUGE_Y = 0.2;
+/** Pick-up of a mainline train (m/s²). */
+const RAIL_ACC = 0.45;
+/** A stop this close (m) is the one the train stands at. (Any more, and a train braking for a stop gives up on it just short.) */
+const NEXT = 0.05;
 
-function roundedSection(w: number, h: number, r: number, floor: number) {
-  const s = new THREE.Shape();
-  const hw = w / 2;
-  s.moveTo(-hw + 0.06, floor);
-  s.lineTo(hw - 0.06, floor);
-  s.lineTo(hw, floor + 0.35);
-  s.lineTo(hw, floor + h - r);
-  s.quadraticCurveTo(hw, floor + h, hw - r, floor + h);
-  s.lineTo(-hw + r, floor + h);
-  s.quadraticCurveTo(-hw, floor + h, -hw, floor + h - r);
-  s.lineTo(-hw, floor + 0.35);
-  s.closePath();
-  return s;
+/** The map's lines, cut where one turns back on itself (some are drawn through a switch and back): a train there would fold in two. */
+function unfolded(rails: RawRail[]): RawRail[] {
+  return rails.flatMap((r) => {
+    const p = r.pts, n = p.length / 2, out: RawRail[] = [];
+    let from = 0;
+    for (let i = 1; i < n; i++) {
+      const k = i * 2, end = i === n - 1;
+      if (!end && (p[k] - p[k - 2]) * (p[k + 2] - p[k]) + (p[k + 1] - p[k - 1]) * (p[k + 3] - p[k + 1]) >= 0) continue;
+      out.push({ ...r, pts: p.slice(from * 2, k + 2), y: r.y.slice(from, i + 1) });
+      from = i;
+    }
+    return out;
+  });
 }
 
-/** Extrudes a cross-section (x-y) along z, centred on z = 0. */
-function extrudeZ(shape: THREE.Shape, len: number) {
-  const g = new THREE.ExtrudeGeometry(shape, { depth: len, bevelEnabled: false, curveSegments: 4 });
-  g.translate(0, 0, -len / 2);
-  return g;
-}
-
-function box(w: number, h: number, d: number, x: number, y: number, z: number) {
-  return new THREE.BoxGeometry(w, h, d).translate(x, y, z);
-}
-
-function bogies(len: number, track: number) {
-  const out: THREE.BufferGeometry[] = [];
-  for (const bz of [-len * 0.36, len * 0.36]) {
-    out.push(box(track * 0.85, 0.32, 2.6, 0, 0.62, bz));
-    for (const az of [-0.95, 0.95])
-      for (const sx of [-1, 1]) out.push(new THREE.CylinderGeometry(0.43, 0.43, 0.12, 12).rotateZ(Math.PI / 2).translate(sx * track * 0.5, 0.43, bz + az));
+/**
+ * The map's lines, with long mainline ways that carry straight on from one another (the Ring Railway is
+ * drawn in two) as one, so trains run through instead of turning back at the join.
+ */
+function joined(rails: RawRail[]): RawRail[] {
+  const out = rails.slice();
+  const long = (r: RawRail) => {
+    let l = 0;
+    for (let i = 2; i < r.pts.length; i += 2) l += Math.hypot(r.pts[i] - r.pts[i - 2], r.pts[i + 1] - r.pts[i - 1]);
+    return l > 3000;
+  };
+  /** One end of a line: where it is and which way it leaves (over its last 6 m or more). */
+  const end = (r: RawRail, last: boolean) => {
+    const n = r.pts.length / 2, at = (k: number) => (last ? n - 1 - k : k) * 2;
+    const x = r.pts[at(0)], z = r.pts[at(0) + 1];
+    let k = 1;
+    while (k < n - 1 && Math.hypot(r.pts[at(k)] - x, r.pts[at(k) + 1] - z) < 6) k++;
+    const dx = x - r.pts[at(k)], dz = z - r.pts[at(k) + 1], l = Math.hypot(dx, dz) || 1;
+    return { x, z, dx: dx / l, dz: dz / l, y: r.y[last ? n - 1 : 0] ?? 0 };
+  };
+  const turned = (r: RawRail): RawRail => {
+    const pts: number[] = [];
+    for (let i = r.pts.length - 2; i >= 0; i -= 2) pts.push(r.pts[i], r.pts[i + 1]);
+    return { ...r, pts, y: r.y.slice().reverse() };
+  };
+  const main = out.filter((r) => !r.m && long(r));
+  for (;;) {
+    let best: { a: RawRail; b: RawRail; ea: boolean; eb: boolean } | null = null, bc = 0.97;
+    for (let i = 0; i < main.length; i++)
+      for (let j = i + 1; j < main.length; j++)
+        for (const ea of [true, false])
+          for (const eb of [true, false]) {
+            const p = end(main[i], ea), q = end(main[j], eb), c = -(p.dx * q.dx + p.dz * q.dz);
+            if (c <= bc || Math.hypot(p.x - q.x, p.z - q.z) > 1 || Math.abs(p.y - q.y) > 0.5) continue;
+            bc = c;
+            best = { a: main[i], b: main[j], ea, eb };
+          }
+    if (!best) return out;
+    const a = best.ea ? best.a : turned(best.a), b = best.eb ? turned(best.b) : best.b;
+    const one: RawRail = { ...a, n: a.n || b.n, pts: a.pts.concat(b.pts.slice(2)), y: a.y.concat(b.y.slice(1)) };
+    for (const list of [out, main]) {
+      list.splice(list.indexOf(best.b), 1);
+      list[list.indexOf(best.a)] = one;
+    }
   }
-  return out;
-}
-
-/** A Delhi Metro car: stainless body, window band, plug doors, line-colour band, roof AC, pantograph. */
-function metroCar(len: number, cab: boolean, glass: THREE.Material, steel: THREE.Material, dark: THREE.Material, band: THREE.Material, light: THREE.Material): Kind {
-  const W = 3.05, floor = 1.05, H = 2.85;
-  const body = extrudeZ(roundedSection(W, H, 0.45, floor), cab ? len - 1.6 : len);
-  if (cab) body.translate(0, 0, -0.8);
-  const glassParts: THREE.BufferGeometry[] = [];
-  const darkParts: THREE.BufferGeometry[] = [...bogies(len, 1.676)];
-  const bandParts: THREE.BufferGeometry[] = [];
-  const steelParts: THREE.BufferGeometry[] = [body];
-  const lightParts: THREE.BufferGeometry[] = [];
-  const doors = 4, usable = len - (cab ? 3.2 : 1.6);
-  for (const sx of [-1, 1]) {
-    // Window band, broken by the doors.
-    for (let i = 0; i <= doors; i++) {
-      const z0 = -usable / 2 + (usable / doors) * (i - 0.5) + 0.75, z1 = -usable / 2 + (usable / doors) * (i + 0.5) - 0.75;
-      const a = Math.max(-usable / 2, z0), b = Math.min(usable / 2, z1);
-      if (b - a > 0.4) glassParts.push(box(0.03, 0.95, b - a, sx * (W / 2 + 0.005), floor + 1.55, (a + b) / 2 - (cab ? 0.8 : 0)));
-    }
-    for (let i = 0; i < doors; i++) {
-      const z = -usable / 2 + (usable / doors) * (i + 0.5) - (cab ? 0.8 : 0);
-      // Door leaves (darker steel) with their tall windows and the seam.
-      darkParts.push(box(0.02, 1.95, 1.42, sx * (W / 2 + 0.008), floor + 1.0, z));
-      glassParts.push(box(0.03, 0.9, 0.5, sx * (W / 2 + 0.02), floor + 1.45, z - 0.36), box(0.03, 0.9, 0.5, sx * (W / 2 + 0.02), floor + 1.45, z + 0.36));
-    }
-    // Line colour band under the windows.
-    bandParts.push(box(0.02, 0.2, (cab ? len - 1.6 : len) - 0.1, sx * (W / 2 + 0.012), floor + 0.82, cab ? -0.8 : 0));
-  }
-  // Roof: AC pods.
-  for (const z of [-len * 0.28, len * 0.28]) steelParts.push(box(1.7, 0.32, 3.4, 0, floor + H + 0.15, z));
-  if (!cab) {
-    // Pantograph frame (every other car carries one; keeping it on all middle cars is close enough).
-    darkParts.push(box(1.4, 0.06, 0.06, 0, floor + H + 0.95, 0), box(0.05, 0.9, 0.05, 0, 0, 0).rotateX(0.4).translate(0.35, floor + H + 0.5, -0.17), box(0.05, 0.9, 0.05, 0, 0, 0).rotateX(0.4).translate(-0.35, floor + H + 0.5, -0.17));
-  }
-  darkParts.push(box(W - 0.3, 0.45, len - 2, 0, floor - 0.2, 0)); // underframe equipment
-  if (cab) {
-    // Raked cab: a sloped glass nose with the headlamps and the destination board.
-    const z0 = len / 2 - 1.6;
-    const nose = new THREE.BoxGeometry(W - 0.08, H - 0.15, 1.6, 1, 1, 1);
-    const P = nose.getAttribute('position') as THREE.BufferAttribute;
-    for (let i = 0; i < P.count; i++) {
-      const y = P.getY(i), z = P.getZ(i);
-      // Lean the top back and round the bottom forward.
-      if (z > 0) P.setZ(i, z - (y > 0 ? 0.65 : 0.05));
-    }
-    nose.computeVertexNormals();
-    nose.translate(0, floor + (H - 0.15) / 2, z0 + 0.8);
-    steelParts.push(nose);
-    glassParts.push(box(W - 0.5, 1.15, 0.04, 0, floor + 1.75, z0 + 1.16).rotateX(0));
-    lightParts.push(box(0.36, 0.14, 0.05, -0.95, floor + 0.55, z0 + 1.55), box(0.36, 0.14, 0.05, 0.95, floor + 0.55, z0 + 1.55));
-    bandParts.push(box(W - 0.3, 0.2, 0.05, 0, floor + 0.82, z0 + 1.52));
-    darkParts.push(box(1.6, 0.22, 0.05, 0, floor + 2.5, z0 + 0.97)); // destination display
-  }
-  const parts: Kind['parts'] = [
-    { geo: mergeGeometries(steelParts.map((g) => g.toNonIndexed()))!, mat: steel, tinted: false },
-    { geo: mergeGeometries(glassParts.map((g) => g.toNonIndexed()))!, mat: glass, tinted: false },
-    { geo: mergeGeometries(darkParts.map((g) => g.toNonIndexed()))!, mat: dark, tinted: false },
-    { geo: mergeGeometries(bandParts.map((g) => g.toNonIndexed()))!, mat: band, tinted: true },
-  ];
-  if (lightParts.length) parts.push({ geo: mergeGeometries(lightParts.map((g) => g.toNonIndexed()))!, mat: light, tinted: false });
-  return { parts };
-}
-
-/** An LHB-style coach (red with a grey window band) or a WAP-7-style locomotive. */
-function railCar(len: number, loco: boolean, glass: THREE.Material, paint: THREE.Material, dark: THREE.Material, stripe: THREE.Material, light: THREE.Material): Kind {
-  const W = 3.24, floor = 1.25, H = 2.95;
-  const shell = loco ? box(W - 0.1, H - 0.2, len - 0.6, 0, floor + (H - 0.2) / 2, 0) : extrudeZ(roundedSection(W, H, 0.5, floor), len);
-  const paintParts = [shell];
-  const glassParts: THREE.BufferGeometry[] = [];
-  const darkParts: THREE.BufferGeometry[] = [...bogies(len, 1.676), box(W - 0.4, 0.5, len - 3, 0, floor - 0.25, 0)];
-  const stripeParts: THREE.BufferGeometry[] = [];
-  const lightParts: THREE.BufferGeometry[] = [];
-  if (loco) {
-    for (const end of [-1, 1]) {
-      glassParts.push(box(W - 0.6, 0.85, 0.04, 0, floor + 2.0, end * (len / 2 - 0.29)));
-      lightParts.push(box(0.3, 0.2, 0.04, 0, floor + 2.65, end * (len / 2 - 0.28)), box(0.2, 0.2, 0.04, -1.0, floor + 0.7, end * (len / 2 - 0.28)), box(0.2, 0.2, 0.04, 1.0, floor + 0.7, end * (len / 2 - 0.28)));
-      stripeParts.push(box(W - 0.08, 0.25, 0.04, 0, floor + 1.25, end * (len / 2 - 0.3)));
-    }
-    for (const sx of [-1, 1]) {
-      stripeParts.push(box(0.02, 0.25, len - 0.62, sx * (W / 2 - 0.04), floor + 1.25, 0));
-      for (const z of [-len / 2 + 1.2, len / 2 - 1.2]) glassParts.push(box(0.03, 0.7, 0.8, sx * (W / 2 - 0.04), floor + 2.0, z));
-      for (let z = -len / 2 + 3; z < len / 2 - 3; z += 1.4) darkParts.push(box(0.02, 0.9, 0.9, sx * (W / 2 - 0.04), floor + 1.95, z)); // louvres
-    }
-    // Roof: pantographs.
-    for (const z of [-len * 0.3, len * 0.3]) darkParts.push(box(1.5, 0.06, 0.06, 0, floor + H + 0.75, z), box(0.05, 0.85, 0.05, 0, 0, 0).rotateX(0.45).translate(0, floor + H + 0.37, z - 0.18));
-  } else {
-    for (const sx of [-1, 1]) {
-      stripeParts.push(box(0.02, 1.05, len - 0.4, sx * (W / 2 + 0.008), floor + 1.7, 0));
-      for (let z = -len / 2 + 2.6; z < len / 2 - 2.4; z += 1.9) glassParts.push(box(0.03, 0.72, 1.25, sx * (W / 2 + 0.016), floor + 1.72, z));
-      for (const z of [-len / 2 + 1.1, len / 2 - 1.1]) darkParts.push(box(0.02, 2.0, 0.85, sx * (W / 2 + 0.01), floor + 1.0, z));
-    }
-    // Gangway bellows at the ends.
-    for (const end of [-1, 1]) darkParts.push(box(1.3, 2.2, 0.4, 0, floor + 1.3, end * (len / 2 + 0.15)));
-  }
-  const parts: Kind['parts'] = [
-    { geo: mergeGeometries(paintParts.map((g) => g.toNonIndexed()))!, mat: paint, tinted: true },
-    { geo: mergeGeometries(glassParts.map((g) => g.toNonIndexed()))!, mat: glass, tinted: false },
-    { geo: mergeGeometries(darkParts.map((g) => g.toNonIndexed()))!, mat: dark, tinted: false },
-    { geo: mergeGeometries(stripeParts.map((g) => g.toNonIndexed()))!, mat: stripe, tinted: false },
-  ];
-  if (lightParts.length) parts.push({ geo: mergeGeometries(lightParts.map((g) => g.toNonIndexed()))!, mat: light, tinted: false });
-  return { parts };
 }
 
 const METRO_CARS = 6, METRO_LEN = 21.3;
 const RAIL_COACHES = 12, COACH_LEN = 23.5, LOCO_LEN = 20.5;
 const PHYS_R = 90;
 /** Trains further off than this are lost in the haze (m). */
-const FAR = 480;
+const FAR = 900;
+
+/** The mainline's trains, in turn: what follows the locomotive, what comes last, and the paint of both. */
+const RAKES: { engine: TrainKind; car: TrainKind; last: TrainKind; tint: string; engineTint: string }[] = [
+  { engine: 'loco', car: 'coach', last: 'power', tint: '#b3252b', engineTint: '#e9e2cf' },
+  { engine: 'loco', car: 'boxes', last: 'van', tint: '#7a3527', engineTint: '#3f6b48' },
+  { engine: 'vbCab', car: 'vb', last: 'vbCab', tint: '#ffffff', engineTint: '#ffffff' },
+  { engine: 'loco', car: 'coach', last: 'power', tint: '#3d78ad', engineTint: '#e9e2cf' },
+  { engine: 'loco', car: 'tanks', last: 'van', tint: '#c4bba0', engineTint: '#3f6b48' },
+  { engine: 'loco', car: 'coach', last: 'power', tint: '#a8232c', engineTint: '#ece9e2' },
+  { engine: 'loco', car: 'boxes', last: 'van', tint: '#2f6d9e', engineTint: '#e9e2cf' },
+];
 
 export class Rail {
   readonly root = new THREE.Group();
@@ -220,7 +161,7 @@ export class Rail {
   readonly trains: Train[] = [];
   /** A mainline train sounds its horn near the player (volume 0..1). */
   onHorn: ((vol: number) => void) | null = null;
-  private meshes: { kind: 'metro' | 'metroCab' | 'coach' | 'loco'; im: THREE.InstancedMesh; tinted: boolean }[] = [];
+  private meshes!: TrainMeshes;
   private poseBuf = new Float32Array(64 * 5);
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
@@ -228,13 +169,12 @@ export class Rail {
   private p = new THREE.Vector3();
   private one = new THREE.Vector3(1, 1, 1);
   private flip = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
-  private col = new THREE.Color();
   /** Proximity rumble 0..1 for the audio. */
   rumble = 0;
 
   constructor(graph: RoadGraph, private sim: SimBridge) {
     this.root.name = 'rail';
-    for (const r of graph.rails) {
+    for (const r of joined(unfolded(graph.rails))) {
       const n = r.pts.length / 2;
       if (n < 2) continue;
       const xs = new Float32Array(n), zs = new Float32Array(n), ys = new Float32Array(n), cum = new Float32Array(n);
@@ -245,7 +185,7 @@ export class Rail {
         if (i) cum[i] = cum[i - 1] + Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]);
       }
       const metro = !!r.m;
-      this.lines.push({ raw: r, metro, underground: ys[0] < -1, colour: lineColour(r), xs, zs, ys, cum, len: cum[n - 1], stops: [] });
+      this.lines.push({ raw: r, metro, underground: ys[0] < -1, colour: lineColour(r), xs, zs, ys, cum, len: cum[n - 1], stops: [], halts: [] });
     }
     // Stations: project each onto the nearest line of its kind.
     const named = new Map<string, { x: number; z: number; m: number }>();
@@ -273,7 +213,10 @@ export class Rail {
         this.metroAccess.push({ name, x: st.x, z: st.z });
       }
     }
-    for (const l of this.lines) l.stops.sort((a, b) => a.s - b.s);
+    for (const l of this.lines) {
+      l.stops.sort((a, b) => a.s - b.s);
+      this.keepClear(l, []);
+    }
     // Entrances take the name of the nearest station.
     for (const a of this.metroAccess) {
       if (a.name) continue;
@@ -286,8 +229,8 @@ export class Rail {
         }
       }
     }
-    this.buildMeshes();
     this.spawnTrains();
+    this.buildMeshes();
   }
 
   private project(l: Line, x: number, z: number) {
@@ -325,46 +268,10 @@ export class Rail {
   }
 
   private buildMeshes() {
-    const glass = new THREE.MeshPhysicalMaterial({ color: 0x0c1418, roughness: 0.04, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03 });
-    const steel = new THREE.MeshStandardMaterial({ color: 0xc7cbd0, roughness: 0.32, metalness: 0.85 });
-    const dark = new THREE.MeshStandardMaterial({ color: 0x2a2c2f, roughness: 0.7, metalness: 0.4 });
-    const band = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, metalness: 0.2 });
-    const light = new THREE.MeshStandardMaterial({ color: 0xfff4dc, emissive: 0xfff0d0, emissiveIntensity: 2.5 });
-    const paint = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45, metalness: 0.15 });
-    const greyBand = new THREE.MeshStandardMaterial({ color: 0xd8cfb8, roughness: 0.5, metalness: 0.1 });
-    const locoStripe = new THREE.MeshStandardMaterial({ color: 0xf3e9c8, roughness: 0.5 });
-    const kinds = {
-      metro: metroCar(METRO_LEN, false, glass, steel, dark, band, light),
-      metroCab: metroCar(METRO_LEN, true, glass, steel, dark, band, light),
-      coach: railCar(COACH_LEN, false, glass, paint, dark, greyBand, light),
-      loco: railCar(LOCO_LEN, true, glass, paint, dark, locoStripe, light),
-    };
-    const count = { metro: 0, metroCab: 0, coach: 0, loco: 0 };
-    for (const l of this.lines) {
-      if (l.underground) continue;
-      const n = this.trainsFor(l);
-      if (l.metro) {
-        count.metroCab += n * 2;
-        count.metro += n * (METRO_CARS - 2);
-      } else {
-        count.loco += n;
-        count.coach += n * RAIL_COACHES;
-      }
-    }
-    for (const k of Object.keys(kinds) as (keyof typeof kinds)[]) {
-      if (!count[k]) continue;
-      for (const part of kinds[k].parts) {
-        const im = new THREE.InstancedMesh(part.geo, part.mat, count[k]);
-        // Colour buffer must exist before the first draw, or the material compiles without it.
-        if (part.tinted) for (let i = 0; i < count[k]; i++) im.setColorAt(i, this.col.set('#ffffff'));
-        im.count = 0;
-        im.castShadow = true;
-        im.receiveShadow = true;
-        im.frustumCulled = false;
-        this.root.add(im);
-        this.meshes.push({ kind: k, im, tinted: part.tinted });
-      }
-    }
+    const count = Object.fromEntries(KINDS.map((k) => [k, 0])) as Record<TrainKind, number>;
+    for (const t of this.trains) if (!t.line.underground) for (const k of t.kinds) count[k]++;
+    this.meshes = new TrainMeshes(count);
+    this.root.add(this.meshes.root);
   }
 
   private trainLen(l: Line) {
@@ -384,35 +291,94 @@ export class Rail {
       return l.len >= tl * 1.1 && h === 0 ? 1 : 0;
     }
     if (l.len < tl * 1.6) return 0;
-    return l.len > 2600 ? 2 : 1;
+    return l.len > 6000 ? 3 : l.len > 2600 ? 2 : 1;
   }
 
   private spawnTrains() {
+    let main = 0;
     for (const l of this.lines) {
+      const metro = l.metro ? metroLivery(l.raw.n, l.colour, l.xs[l.xs.length - 1] - l.xs[0], l.zs[l.zs.length - 1] - l.zs[0]) : null;
       const n = this.trainsFor(l);
       const tl = this.trainLen(l);
       for (let i = 0; i < n; i++) {
         const dir: 1 | -1 = i % 2 ? -1 : 1;
         const s = tl / 2 + Math.random() * (l.len - tl);
-        const parked = this.siding(l);
+        const parked = this.siding(l), rake = RAKES[main % RAKES.length], cars = l.metro ? METRO_CARS : RAIL_COACHES + 1;
+        const look = metro ?? mainLivery(rake.tint, main), engine = metro ?? mainLivery(rake.engineTint);
+        const kinds = Array.from({ length: cars }, (_, c): TrainKind => (metro ? (c && c < cars - 1 ? 'metro' : 'metroCab') : c === 0 ? rake.engine : c === cars - 1 ? rake.last : rake.car));
+        if (!metro) main++;
         this.trains.push({
           line: l, s: parked ? l.len / 2 : s, dir, v: 0, vmax: l.metro ? 22 : 24 + Math.random() * 6, dwell: parked ? Infinity : 2 + Math.random() * 10,
-          cars: l.metro ? METRO_CARS : RAIL_COACHES + 1, carLen: l.metro ? METRO_LEN : COACH_LEN, lastStop: -2, sim: [], hornCd: 0, x: 0, z: 0, solid: false,
+          cars, kinds, look, engine, carLen: l.metro ? METRO_LEN : COACH_LEN, lastStop: -2, sim: [], hornCd: 0, x: 0, z: 0, solid: false,
         });
       }
     }
   }
 
+  /**
+   * Trains on this line never stand across these places (arc lengths of its level crossings): stations
+   * and turning points move to the nearest spot with the whole train clear of them, and a line too
+   * short for that has no train.
+   */
+  keepClear(l: Line, at: number[]) {
+    const half = this.trainLen(l) / 2;
+    const stand = (s: number) => {
+      const s0 = Math.max(half, Math.min(l.len - half, s));
+      for (let d = 0; d < l.len; d += 4)
+        for (const q of [s0 - d, s0 + d]) if (q >= half && q <= l.len - half && at.every((c) => Math.abs(c - q) >= half + 14)) return q;
+      return null;
+    };
+    l.halts = [half, ...l.stops.map((st) => st.s), l.len - half].map(stand).filter((s) => s !== null).sort((a, b) => a - b);
+    // (Two pushed to nearly the same spot are one stop.)
+    l.halts = l.halts.filter((s, i) => !i || s - l.halts[i - 1] > 30);
+    if (!at.length) return;
+    // (One moving train on a shorter line: two would keep its barriers down for minutes on end.)
+    let moving = 0;
+    for (let i = this.trains.length - 1; i >= 0; i--) {
+      const t = this.trains[i];
+      if (t.line !== l) continue;
+      const s = stand(t.s);
+      if (s === null || (l.halts[l.halts.length - 1] - l.halts[0] < 60 && t.dwell !== Infinity) || (t.dwell !== Infinity && l.len < 6000 && ++moving > 1)) this.trains.splice(i, 1);
+      else t.s = s;
+    }
+  }
+
   /** The next stop ahead of a train (arc length of its centre there), or the line end. */
-  private nextStop(t: Train) {
-    const half = this.trainLen(t.line) / 2;
-    const end = t.dir > 0 ? t.line.len - half : half;
-    let best = end;
-    for (const st of t.line.stops) {
-      const at = Math.max(half, Math.min(t.line.len - half, st.s));
-      if ((at - t.s) * t.dir > 2 && Math.abs(at - t.s) < Math.abs(best - t.s)) best = at;
+  private nextStop(t: Train, dir = t.dir) {
+    const h = t.line.halts;
+    if (dir > 0) {
+      for (let i = 0; i < h.length; i++) if (h[i] - t.s > NEXT) return h[i];
+      return h[h.length - 1];
+    }
+    for (let i = h.length - 1; i >= 0; i--) if (t.s - h[i] > NEXT) return h[i];
+    return h[0];
+  }
+
+  /**
+   * Seconds until a train is on the stretch s0..s1 of a line (0: one is on it now; Infinity: none is on
+   * its way there, or it stops at a station first).
+   */
+  due(l: Line, s0: number, s1: number) {
+    let best = Infinity;
+    for (const t of this.trains) {
+      if (t.line !== l) continue;
+      const half = this.trainLen(l) / 2;
+      if (t.s + half > s0 && t.s - half < s1) return 0;
+      if (t.dwell === Infinity) continue;
+      // (Standing at the end of the line, it leaves the other way.)
+      const dir = t.dwell > 0 && this.atEnd(t) ? -t.dir as 1 | -1 : t.dir;
+      const d = dir > 0 ? s0 - t.s - half : t.s - half - s1;
+      if (d < 0 || (this.nextStop(t, dir) - t.s) * dir < d) continue;
+      const v = t.v, reach = (t.vmax * t.vmax - v * v) / (2 * RAIL_ACC);
+      const run = d < reach ? (Math.sqrt(v * v + 2 * RAIL_ACC * d) - v) / RAIL_ACC : (t.vmax - v) / RAIL_ACC + (d - reach) / t.vmax;
+      best = Math.min(best, Math.max(0, t.dwell) + run);
     }
     return best;
+  }
+
+  private atEnd(t: Train) {
+    const h = t.line.halts;
+    return t.dir > 0 ? t.s >= h[h.length - 1] - 1 : t.s <= h[0] + 1;
   }
 
   private tmp = { x: 0, y: 0, z: 0, dx: 0, dz: 0 };
@@ -423,17 +389,14 @@ export class Rail {
     if (t.dwell > 0) {
       t.dwell -= dt;
       t.v = 0;
-      if (t.dwell <= 0) {
-        const half = this.trainLen(t.line) / 2;
-        if ((t.dir > 0 && t.s >= t.line.len - half - 1) || (t.dir < 0 && t.s <= half + 1)) t.dir = -t.dir as 1 | -1;
-      }
+      if (t.dwell <= 0 && this.atEnd(t)) t.dir = -t.dir as 1 | -1;
     } else {
       const target = this.nextStop(t);
       const dist = (target - t.s) * t.dir;
       const brake = t.line.metro ? 1.1 : 0.7;
       const vStop = Math.sqrt(Math.max(0, 2 * brake * dist));
       const want = Math.min(t.vmax, vStop);
-      t.v = want > t.v ? Math.min(want, t.v + (t.line.metro ? 1.0 : 0.45) * dt) : Math.max(want, t.v - brake * 1.6 * dt);
+      t.v = want > t.v ? Math.min(want, t.v + (t.line.metro ? 1.0 : RAIL_ACC) * dt) : Math.max(want, t.v - brake * 1.6 * dt);
       t.s += t.v * dt * t.dir;
       if (dist < 0.6 && t.v < 0.6) {
         t.s = target;
@@ -471,8 +434,9 @@ export class Rail {
   private carPose(t: Train, i: number) {
     const l = t.line;
     const metro = l.metro;
-    const off = metro ? (i + 0.5) * METRO_LEN : i === 0 ? LOCO_LEN / 2 : LOCO_LEN + (i - 0.5) * COACH_LEN;
-    const len = metro ? METRO_LEN : i === 0 ? LOCO_LEN : COACH_LEN;
+    // (A driver's car at the back is as long as the one in front.)
+    const len = metro ? METRO_LEN : i === 0 || t.kinds[i] === 'vbCab' ? LOCO_LEN : COACH_LEN;
+    const off = metro ? (i + 0.5) * METRO_LEN : i === 0 ? LOCO_LEN / 2 : LOCO_LEN + (i - 1) * COACH_LEN + len / 2;
     const half = this.trainLen(l) / 2;
     const c = t.s + t.dir * (half - off);
     const a = this.sample(l, c + t.dir * len * 0.36, this.tmp);
@@ -491,13 +455,6 @@ export class Rail {
     return o;
   }
   private pose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, len: 0 };
-  /** Parsed train colours, so a hex string isn't re-parsed for every car every frame. */
-  private colours = new Map<string, THREE.Color>();
-  private colourOf(hex: string) {
-    let c = this.colours.get(hex);
-    if (!c) this.colours.set(hex, (c = new THREE.Color(hex)));
-    return c;
-  }
 
   private syncPhysics(t: Train, px: number, py: number, pz: number, k: number) {
     if (t.line.underground) return k;
@@ -529,50 +486,26 @@ export class Rail {
   eye = new THREE.Vector3();
   private ball = new THREE.Sphere(new THREE.Vector3(), 14);
 
-  /** Seen, or near enough for its shadow to be. Trains further off than the haze reaches never are. */
-  private shown(x: number, y: number, z: number) {
-    if (!this.view) return true;
-    const d = Math.hypot(x - this.eye.x, z - this.eye.z);
-    if (d < 60) return true;
-    this.ball.center.set(x, y + 2, z);
-    return d < FAR && this.view.intersectsSphere(this.ball);
-  }
-
   private render() {
-    const n = { metro: 0, metroCab: 0, coach: 0, loco: 0 };
-    const put = (kind: keyof typeof n, x: number, y: number, z: number, yaw: number, pitch: number, colour: string, flip: boolean) => {
-      this.e.set(pitch, yaw, 0);
-      this.q.setFromEuler(this.e);
-      if (flip) this.q.multiply(this.flip);
-      this.p.set(x, y, z);
-      this.m.compose(this.p, this.q, this.one);
-      const i = n[kind]++;
-      for (const mm of this.meshes) {
-        if (mm.kind !== kind) continue;
-        mm.im.setMatrixAt(i, this.m);
-        if (mm.tinted) mm.im.setColorAt(i, this.colourOf(colour));
-      }
-    };
+    const eye = this.eye;
     for (const t of this.trains) {
-      if (t.line.underground || (this.view && Math.hypot(t.x - this.eye.x, t.z - this.eye.z) > FAR + this.trainLen(t.line) / 2 + 20)) continue;
+      if (t.line.underground || (this.view && Math.hypot(t.x - eye.x, t.z - eye.z) > FAR + this.trainLen(t.line) / 2 + 20)) continue;
       for (let i = 0; i < t.cars; i++) {
-        const c = this.carPose(t, i);
-        if (!this.shown(c.x, c.y, c.z)) continue;
-        if (t.line.metro) {
-          const cab = i === 0 || i === t.cars - 1;
-          put(cab ? 'metroCab' : 'metro', c.x, c.y, c.z, c.yaw, c.pitch, t.line.colour, i === t.cars - 1);
-        } else {
-          // Locomotive in railway red and cream; coaches alternate LHB red and the odd blue ICF.
-          const colour = i === 0 ? '#b3262b' : (i * 7 + this.trains.indexOf(t)) % 5 === 0 ? '#2f4f8f' : '#9e2a2b';
-          put(i === 0 ? 'loco' : 'coach', c.x, c.y, c.z, c.yaw, c.pitch, colour, false);
-        }
+        const c = this.carPose(t, i), d = this.view ? Math.hypot(c.x - eye.x, c.z - eye.z) : 0, last = i === t.cars - 1, kind = t.kinds[i];
+        this.ball.center.set(c.x, c.y + 2, c.z);
+        const seen = !this.view || this.view.intersectsSphere(this.ball);
+        // (Out of the picture, one near by may still throw its shadow into it.)
+        if (d > FAR || (!seen && d > NEAR)) continue;
+        this.e.set(c.pitch, c.yaw, 0);
+        this.q.setFromEuler(this.e);
+        // The driver's car at the back faces the other way.
+        const back = last && (kind === 'metroCab' || kind === 'vbCab');
+        if (back) this.q.multiply(this.flip);
+        this.m.compose(this.p.set(c.x, c.y, c.z), this.q, this.one);
+        this.meshes.put(kind, this.m, c.len, i ? t.look : t.engine, t.dir, last ? 0 : 1, d, seen);
       }
     }
-    for (const mm of this.meshes) {
-      mm.im.count = n[mm.kind];
-      mm.im.visible = mm.im.count > 0;
-      if (mm.im.count) flushInstances(mm.im);
-    }
+    this.meshes.flush();
   }
 
   /** Where each train is (for the map): centre, heading, colour. */
@@ -613,6 +546,6 @@ export class Rail {
   dispose() {
     for (const t of this.trains) for (const id of t.sim) if (id) this.sim.removeNpc(id);
     this.trains.length = 0;
-    for (const mm of this.meshes) mm.im.dispose();
+    this.meshes.dispose();
   }
 }

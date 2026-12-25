@@ -8,7 +8,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { type P, Projection, cleanRing, positive, signedArea, centroid, pointInPoly, dist, sub, norm, dot, at, mulberry32, add, scale } from './geo.ts';
 import { TileWorld, MAT, SURF, setSeamClip, type ClipPlane } from './mesh.ts';
-import { buildRoadNet, carriagewaysNear, emitRoads, type OsmWay, type Edge, ROAD_Y, PIERS, pierStats, parapetGaps } from './roads.ts';
+import { buildRoadNet, carriagewaysNear, emitRoads, type OsmWay, type Edge, ROAD_Y, PIERS, pierStats, parapetGaps, openDeck, elevAt } from './roads.ts';
 import { emitHighway } from './highway.ts';
 import { Occupancy, emitBuilding, heightFor, infill, buildingStats, type BuildingDef } from './buildings.ts';
 import { isGreen, isWater, isOpenArea, ground, emitWater, emitRailways, emitPlatform, emitWall, railStats } from './areas.ts';
@@ -20,7 +20,8 @@ import { emitGate, emitWallPoly, emitWallLine, emitJamaMasjid, emitIndiaGate, em
 import { emitHeritage } from './landmarks-heritage.ts';
 import { markSkyline, setLandmarkRoads } from './landmarks-kit.ts';
 import { ZONES, seamsOf } from './zones.ts';
-import { prepareAirport, emitAirport } from './airport.ts';
+import { prepareAirport, emitAirport, landside } from './airport.ts';
+import { openFronts } from './airport-town.ts';
 
 const zoneId = process.argv[2] ?? 'starter';
 const zone = ZONES[zoneId];
@@ -106,10 +107,12 @@ if (zone.corridor) {
     return d;
   };
   const far = zone.corridor.streets;
+  const whole = (zone.corridor.whole ?? []).map(([s, w, n, e]) => [proj.project(s, w), proj.project(n, e)]);
   const keep = ways.filter((w) => {
     const h = w.tags.highway;
     if (!w.tags.building && (!h || MAIN.test(h))) return true;
     const pts = ring(w);
+    if (whole.some(([a, b]) => pts.some((p) => p[0] > Math.min(a[0], b[0]) && p[0] < Math.max(a[0], b[0]) && p[1] > Math.min(a[1], b[1]) && p[1] < Math.max(a[1], b[1])))) return true;
     return w.tags.building ? pts.length > 0 && mainRoadDist(centroid(pts)) < far : pts.some((p) => mainRoadDist(p) < far);
   });
   ways.length = 0;
@@ -192,6 +195,8 @@ const occ = new Occupancy(edgeAt('east', minX), edgeAt('south', minZ), edgeAt('w
 // --- Roads -----------------------------------------------------------------
 const net = buildRoadNet(ways, pos);
 setLandmarkRoads(net); // monuments keep their colliders off the carriageways
+const fronts = airfield && openFronts(net, airfield.fronts);
+if (fronts) openDeck.at = fronts.open;
 emitRoads(world, net);
 for (const e of net.edges) {
   // Carriageway, then each side's footpath separately (many roads have one on one side only).
@@ -306,11 +311,12 @@ for (const w of ways) {
   } else if (t.building && (t.building === 'wall' || t.historic === 'citywalls') && closed(w)) {
     const c = centroid(positive(pts));
     if (beyondSeam(c)) continue;
-    const h = parseFloat(t.height ?? '') || 10;
+    // (The forecourts in front of the fort's gates are lower than its walls, and OSM says so.)
+    const h = parseFloat(t.height ?? '') || (inFort(c) ? 18 : 10);
     setSeamClip(false);
-    for (const w of [world, sky]) emitWallPoly(w, pts, inFort(c) ? Math.max(h, 18) : h);
+    for (const w of [world, sky]) emitWallPoly(w, pts, h);
     setSeamClip(true);
-    for (let i = 0; i < pts.length - 1; i++) wallSegs.push({ a: pts[i], b: pts[i + 1], h: inFort(c) ? Math.max(h, 18) : h });
+    for (let i = 0; i < pts.length - 1; i++) wallSegs.push({ a: pts[i], b: pts[i + 1], h });
     occ.markPoly(pts, 1);
     walls++;
   } else if (t.barrier === 'city_wall') {
@@ -363,7 +369,7 @@ if (humayun) {
 
 // More monuments rebuilt from their footprints (gurdwaras, Jantar Mantar, the Lodi tombs, Hauz
 // Khas; see landmarks-heritage.ts). Their OSM buildings are not built again as plain blocks.
-const heritage = emitHeritage({ zone: zone.id, world, sky, ways, ring, closed, net, occ, beyondSeam });
+const heritage = emitHeritage({ zone: zone.id, world, sky, ways, ring, closed, net, occ, beyondSeam, rels, assemble });
 
 const airport = airfield && emitAirport(airfield, { world, sky, net, occ });
 if (airport) console.log('  airport:', JSON.stringify(airport.stats));
@@ -431,6 +437,7 @@ for (const b of defs) gridBuilding(b.poly);
 // Kachcha tracks through the parks, the golf course and the ridge (before infill keeps clear of them).
 const tracks = emitTracks(world, ways, pos, net, occ, inBuilding);
 const infilled = infill(world, net, occ, (b) => {
+  if (airfield && landside(centroid(b.poly))) return;
   if (!zone.corridor || mainRoadDist(centroid(b.poly)) < zone.corridor.infill) defs.push(b);
 }, zone.id === 'central' || zone.id === 'link' || !!zone.corridor);
 // A building straddling a seam is built whole by the zone holding its centre (the other side
@@ -464,8 +471,10 @@ const highway = emitHighway(world, net, (p) => inBuilding(p) || nearMonument(p),
   return out.slice(0, 3).sort((a, b) => 'ULR'.indexOf(a[0]) - 'ULR'.indexOf(b[0])).map(([k, n]) => [k, n]);
 });
 const greenRings = areaPolys.filter((a) => isGreen(a.tags) || a.tags.historic === 'castle').flatMap((a) => a.rings.map((r) => positive(r)));
-// New Delhi's cables run underground.
-const furniture = emitFurniture(world, net, occ, greenRings, zone.id !== 'central');
+// New Delhi's cables run underground, and the airport's.
+const furniture = emitFurniture(world, net, occ, greenRings, zone.id !== 'central' && zone.id !== 'airport');
+// (The terminals' kerbs get no street trees; their footpaths are there again for those on foot.)
+fronts?.done();
 airport?.clear();
 
 // --- Map edge --------------------------------------------------------------------------
@@ -491,7 +500,8 @@ function spawnOn(name: RegExp, target: P, toward?: P) {
   const { p, dir, i } = at(best.e.pts, best.e.cum, best.d);
   let h = dir;
   if (!best.e.spec.oneway && toward && dot(h, sub(toward, p)) < 0) h = [-h[0], -h[1]];
-  const y = best.e.elev[i - 1] ?? 0;
+  // (On a ramp, the height right there.)
+  const y = zone.id === 'airport' ? elevAt(best.e, best.d) : best.e.elev[i - 1] ?? 0;
   return { x: +p[0].toFixed(2), y: +(y + ROAD_Y + 1.2).toFixed(2), z: +p[1].toFixed(2), yaw: +Math.atan2(h[0], h[1]).toFixed(4) };
 }
 /** Buildings by 32 m cell, for line-of-sight checks from start points. */
@@ -684,9 +694,9 @@ const ZONE_SPAWNS: Record<string, [string, RegExp, number, number, Kind][]> = {
     ['Vasant Kunj Malls', /Nelson Mandela/i, 28.5415, 77.156, 'road'],
   ],
   airport: [
-    ['Terminal 3', /^$/, 28.55559, 77.08547, 'road'],
-    ['Terminal 1', /.+/i, 28.5607, 77.1205, 'road'],
-    ['Aerocity', /.+/i, 28.5488, 77.1213, 'road'],
+    ['Terminal 3', /Departure Road/i, 28.55413, 77.08671, 'road'],
+    ['Terminal 1', /Terminal 1/i, 28.56183, 77.12017, 'road'],
+    ['Aerocity', /.*/, 28.55135, 77.12060, 'road'],
   ],
 };
 /**

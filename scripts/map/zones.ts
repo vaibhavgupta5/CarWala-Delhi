@@ -19,7 +19,7 @@ export interface ZoneDef {
    * buildings within `streets`, generated buildings within `infill`. For the wide outer parts,
    * which would otherwise be several times the download of the centre.
    */
-  corridor?: { streets: number; infill: number };
+  corridor?: { streets: number; infill: number; /** Built in full whatever the distance: [south, west, north, east]. */ whole?: [number, number, number, number][] };
 }
 
 /** Central Delhi's centre: the scale shared by the three joined zones. */
@@ -68,7 +68,8 @@ export const ZONES: Record<string, ZoneDef> = {
     bbox: [28.535, 77.06, 28.58, 77.125],
     origin: [28.5575, 77.0925],
     scaleLat: JOINED_SCALE,
-    corridor: { streets: 170, infill: 30 },
+    // (Terminal 1's own roads; Aerocity.)
+    corridor: { streets: 170, infill: 30, whole: [[28.56075, 77.11909, 28.56639, 77.12359], [28.5483, 77.1197, 28.55407, 77.12584]] },
   },
   south: {
     id: 'south',

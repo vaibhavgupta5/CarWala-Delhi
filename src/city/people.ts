@@ -2,14 +2,16 @@
  * Draws people on foot: one skinned body per person, posed on the GPU.
  *
  * Each type of person (TYPES) is a ready-made mesh at three levels of detail in public/people.bin, built
- * by scripts/people/bake-people.ts from the shapes in scripts/people/bodies.ts. Every vertex knows which
+ * by scripts/people/bake-people.ts from what scripts/people/bodies.ts dresses them in. Every vertex knows which
  * limb it belongs to and how much of the two joints of that limb it takes (up to 2 weights: hip and knee,
  * shoulder and elbow, or the neck); the vertex shader turns it by that share of each joint's angle, so a
  * bent knee or elbow stays round. The shadow pass uses the same shader on the far mesh.
  *
  * Per person the GPU gets one row of a small float texture: matrix, the 15 joint angles of crowdLogic.ts
- * (J), fade, tints. Rows are sorted by type and distance, so each mesh draws a run of them, and one
- * upload a frame covers everybody. All the meshes share one material (one shader to compile).
+ * (J), fade, tints, face, paunch. Rows are sorted by type and distance, so each mesh draws a run of them, and one
+ * upload a frame covers everybody. All the meshes share one material (one shader to compile) and one picture in
+ * two layers, also in people.bin: shades of the tints (faces, seams, prints, the light in the folds), and which
+ * way the surface faces (folds, features) with where hair grows on the skin.
  *
  * Use, once a frame:
  *   people.begin();
@@ -21,27 +23,30 @@
  * - `shadow` 0..1: how solid the shadow is (0 none). Only people at lod <= 1 cast one.
  * - `look`: tints and features, made once per person (makeLook()). `stain` and `soak`: a small dark-red patch
  *   on the clothes of someone who was hurt, where (packStain() in crowdLogic.ts) and how wide (m, 0 none).
+ *   `face`: which of FACES they have; `fat`: how far their belly stands out (m, 0 to about 0.1).
  *
  * The gangs (Gangs.ts) have a small set of their own, `new People(GANG_TYPES, 25, { pole: true, receive: true })`:
  * `pole` adds the long stick that points its own way (aim(), after put()), `receive` lets shadows fall on them.
  *
  * To add a type:
- * 1. bodies.ts: write a function returning a Body (pieces for clothes, `headPieces`, `arms`, `shoe`; decals
- *    for lapels or buttons) and add it at the end of BODIES. Each piece names the tint it takes: skin,
- *    top, bottom, hair, accent, shoes, or its own fixed colour (`shade`).
+ * 1. bodies.ts: write a function returning a Body (`flesh`, clothes, shoes, hair) and add it at the end of
+ *    BODIES. Each piece names the tint it takes: skin, top, bottom, hair, accent, shoes, or its own fixed
+ *    colours, and the cells of the picture it is laid into (CELLS in bake-people.ts).
  * 2. Optional things are pieces with a `part` number (PART in bodies.ts, the same bits as FEATURE here), drawn
- *    only for people whose look has that bit in `features`. Things in the right hand have rig 'hand' (HELD, or
- *    the Body's own `held`). No extra meshes or draw calls.
+ *    only for people whose look has that bit in `features`. No extra meshes or draw calls.
  * 3. Run the bake script and add the type's name to TYPES or GANG_TYPES.
  */
 import * as THREE from 'three/webgpu';
 import {
-  attribute, bool, dot, float, floor, Fn, fract, instanceIndex, int, ivec2, max, min, mix, mod, normalLocal, positionPrevious,
-  screenCoordinate, select, smoothstep, sin, cos, textureLoad, uniform, varyingProperty, vec2, vec3, vec4,
+  attribute, bool, dot, float, floor, Fn, fract, instanceIndex, int, ivec2, max, min, mix, mod, normalLocal, normalMap, positionPrevious,
+  screenCoordinate, select, smoothstep, sin, cos, texture, textureLoad, uniform, uv, varyingProperty, vec2, vec3, vec4,
 } from 'three/tsl';
 import { SHADOW_LAYER } from '../render/layers';
 
-/** Ordinary people (in public/people.bin, as are the gangs' two). */
+/**
+ * Ordinary people (in public/people.bin, as are the gangs' two). `sikh` is anyone in a tucked-in shirt with belt and
+ * trousers: with `turban` and `beard`, or without them an office man, or a constable (khaki tints, `cap`).
+ */
 export const TYPES = ['man', 'kurta', 'salwar', 'saree', 'sikh'] as const;
 export type PersonType = (typeof TYPES)[number];
 
@@ -49,7 +54,12 @@ export type PersonType = (typeof TYPES)[number];
 export const GANG_TYPES = ['suit', 'vest'] as const;
 
 /** Optional parts of a body (bits). A suit has its trousers and shoes only with `legs`. */
-export const FEATURE = { moustache: 1, glasses: 2, stick: 4, phone: 8, pistol: 16, lathi: 32, knife: 64, katta: 128, scarf: 256, band: 512, legs: 1024 } as const;
+export const FEATURE = { moustache: 1, glasses: 2, stick: 4, phone: 8, pistol: 16, lathi: 32, knife: 64, katta: 128, scarf: 256, band: 512, legs: 1024,
+  // Hair: men's (neither: cropped, or bald with that face), women's. Then what only some wear or carry (not every type has all).
+  parted: 2048, mop: 4096, bun: 8192, plait: 16384, dupatta: 32768, turban: 65536, beard: 131072, cap: 262144, bag: 524288, pack: 1048576, box: 2097152,
+} as const;
+/** Faces, in the order they are painted in (scripts/people/faces.ts). The third man is about 45, the fourth old and balding. */
+export const FACES = { young: 0, rough: 1, middle: 2, old: 3, girl: 4, woman: 5, granny: 6, child: 7 } as const;
 
 /** Distances (m) from the camera where the detail changes, and over how many metres. */
 const NEAR = 18, MID = 54, BAND = 3;
@@ -66,13 +76,30 @@ export interface Look {
   head: number;
   stain: number;
   soak: number;
+  face: number;
+  fat: number;
 }
-export const makeLook = (): Look => ({ tints: new Float32Array(6), features: 0, head: 1, stain: 0, soak: -0 });
+export const makeLook = (): Look => ({ tints: new Float32Array(6), features: 0, head: 1, stain: 0, soak: -0, face: -1, fat: -0 });
+/** Gives a look without one a face, and hair or a hat to go with it, always the same for the same clothes. */
+function finish(type: string, l: Look) {
+  const t = l.tints, h = (Math.imul(t[0] + 3 * t[1], 0x9e3779b1) ^ Math.imul(t[2] + 7 * t[4] + l.features, 0x85ebca6b)) >>> 8, a = h % 3, b = (h >> 5) % 10, F = FEATURE;
+  if (type === 'salwar' || type === 'saree') {
+    l.face = a ? FACES.girl : FACES.woman;
+    l.features |= (b < 5 ? F.bun : F.plait) | (type === 'salwar' && b % 3 ? F.dupatta : 0);
+  } else {
+    l.face = a;
+    // (Khaki: on duty.)
+    if (type === 'sikh') l.features |= t[1] === 0xb59a62 ? F.cap | F.moustache : b < 5 ? F.turban | F.beard | F.moustache : F.parted | (b < 8 ? F.bag : 0);
+    else if (type === 'man' || type === 'kurta') l.features |= b < 5 ? F.parted : b < 7 && type === 'man' ? F.mop : 0;
+  }
+}
 
 /** Texels a person, people a row of the texture. */
-const STRIDE = 10, FLOATS = STRIDE * 4, ACROSS = 25;
+const STRIDE = 11, FLOATS = STRIDE * 4, ACROSS = 25;
 /** The row's last joint (how far the arms are folded in, 0 to 2 rad) shares a number with the feature bits: steps of 1/FOLD rad above bit 11. */
 const FOLD = 1000, FOLD_BIT = 11;
+/** What the first picture's 200 of 255 stands for: the tint as it is. */
+const EVEN = 200 / 255;
 /** Runs of people of one type: shadow only, near, near + middle, middle with a shadow, middle, middle + far, far. */
 const RUNS = 7;
 
@@ -80,6 +107,10 @@ type Level = { at: number; v: number; i: number };
 interface Baked {
   q: number;
   types: { name: string; shoulder: [number, number]; lods: Level[]; geo: THREE.BufferGeometry[] }[];
+  faces: { n: number; step: number };
+  pictures: { at: number; size: number }[];
+  /** Shades of the tints; directions (x, y) and hair. */
+  maps: THREE.Texture[];
 }
 
 let baked: Baked | null = null;
@@ -93,7 +124,7 @@ export function loadPeople(): Promise<Baked | null> {
       try {
         const r = await fetch(`${import.meta.env.BASE_URL}people.bin`);
         if (!r.ok) throw new Error(`people.bin: ${r.status}`);
-        return (baked = parse(await r.arrayBuffer()));
+        return (baked = await parse(await r.arrayBuffer()));
       } catch (e) {
         if (n >= 3) {
           console.warn('people.bin could not be loaded: nobody will be seen on foot', e);
@@ -106,7 +137,7 @@ export function loadPeople(): Promise<Baked | null> {
   return loading;
 }
 
-function parse(buf: ArrayBuffer): Baked {
+async function parse(buf: ArrayBuffer): Promise<Baked> {
   const len = new DataView(buf).getUint32(0, true), o = 4 + len;
   const h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len))) as Baked;
   for (const t of h.types)
@@ -119,9 +150,18 @@ function parse(buf: ArrayBuffer): Baked {
       g.setAttribute('rig', bytes(1));
       g.setAttribute('paint', bytes(2));
       g.setAttribute('extra', bytes(3));
-      g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf, b + v * 16, i), 1));
+      g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(buf, b + v * 16, v * 2), 2, true));
+      g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf, b + v * 20, i), 1));
       return g;
     });
+  h.maps = await Promise.all(h.pictures.map(async ({ at, size }) => {
+    const pic = await createImageBitmap(new Blob([new Uint8Array(buf, o + at, size)], { type: 'image/webp' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    const t = new THREE.Texture(pic as unknown as HTMLImageElement);
+    t.flipY = false;
+    t.anisotropy = 4;
+    t.needsUpdate = true;
+    return t;
+  }));
   return h;
 }
 
@@ -132,9 +172,11 @@ void loadPeople();
 type N = any;
 
 /** The one material: poses, colours and dithers whoever is in the row. `info`: first row, level (-1 shadow), shoulder x, y. */
-function material(tex: THREE.DataTexture, poles: boolean) {
+function material(tex: THREE.DataTexture, poles: boolean, { maps, faces }: Baked) {
   const info: N = (uniform(new THREE.Vector4()) as N).onObjectUpdate(({ object }: N) => object.userData.info);
   const vTint: N = varyingProperty('vec3', 'vTint');
+  const vHair: N = varyingProperty('vec3', 'vHair');
+  const vAt: N = varyingProperty('vec2', 'vAt');
   const vRough: N = varyingProperty('float', 'vRough');
   const vShare: N = varyingProperty('vec2', 'vShare');
   // How far from the middle of the stain, in its radii (the gangs have none: their rows hold the pole's angles there).
@@ -146,10 +188,13 @@ function material(tex: THREE.DataTexture, poles: boolean) {
     const row: N = int(instanceIndex).add(int(info.x)).toVar();
     const col: N = row.mod(int(ACROSS)).mul(int(STRIDE)).toVar(), line: N = row.div(int(ACROSS)).toVar();
     const T = (i: number): N => (textureLoad(tex, ivec2(col.add(int(i)), line)) as N).toVar();
-    const m0 = T(0), m1 = T(1), m2 = T(2), a = T(3), b = T(4), c = T(5), d = T(6), t0 = T(7), t1 = T(8), e = T(9);
+    const m0 = T(0), m1 = T(1), m2 = T(2), a = T(3), b = T(4), c = T(5), d = T(6), t0 = T(7), t1 = T(8), e = T(9), f = T(10);
     const rig: N = attribute('rig', 'vec4'), paint: N = attribute('paint', 'vec4'), extra: N = attribute('extra', 'vec4');
-    const own: N = attribute('position', 'vec3'), n0: N = attribute('normal', 'vec4');
+    const own0: N = attribute('position', 'vec3'), n0: N = attribute('normal', 'vec4');
     const limb: N = floor(rig.x.mul(255).add(0.5)).toVar();
+    // Which tint, and how much of a paunch reaches here (pushed out from the spine, whatever is worn over it).
+    const paintW: N = floor(paint.w.mul(255).add(0.5)).toVar(), slot: N = mod(paintW, 8).toVar(), out: N = vec3(own0.x.mul(0.6), 0, own0.z);
+    const own: N = own0.add(out.mul(floor(paintW.div(8)).div(31).mul(f.z).div(out.length().max(0.02)))).toVar();
     // A pole's vertices all go where the right fist goes, and spread from there at the end.
     const pole: N = limb.equal(4), p0: N = poles ? select(pole, vec3(info.z.negate(), info.w.sub(0.61), 0.012), own).toVar() : own;
     const arm: N = poles ? limb.equal(1).or(pole) : limb.equal(1), head: N = limb.equal(2), skirt: N = limb.equal(3);
@@ -157,7 +202,7 @@ function material(tex: THREE.DataTexture, poles: boolean) {
     // Cloth round both legs: its front goes with whichever leg is further forward and its back with the one further
     // back, more so the wider the stride, or that leg would come out through the slack between them (kneeling, running).
     // (Not a dhoti's pleats, in the bottom colour: they hang between the legs.)
-    const ahead: N = a.x.lessThan(a.y), loose: N = paint.w.mul(255).sub(2).abs().greaterThan(0.5);
+    const ahead: N = a.x.lessThan(a.y), loose: N = slot.sub(2).abs().greaterThan(0.5);
     const wide: N = select(loose, smoothstep(0.45, 1.2, a.x.sub(a.y).abs()), float(0));
     const toL: N = min(rig.y.mul(1.9), 1).toVar(), toR: N = max(rig.y.mul(1.9).sub(0.9), 0).toVar();
     const taut: N = mix(select(ahead, toR, toL), select(ahead, toL, toR), smoothstep(-0.06, 0.06, p0.z));
@@ -251,26 +296,29 @@ function material(tex: THREE.DataTexture, poles: boolean) {
     }
     // Parts this person doesn't have shrink to nothing.
     const part: N = floor(extra.w.mul(255).add(0.5)).toVar();
-    const has: N = part.lessThan(0.5).or(int(t1.z).shiftRight(int(max(part.sub(1), 0))).bitAnd(int(1)).equal(int(1)));
+    const bits: N = select(part.lessThan(FOLD_BIT + 0.5), int(t1.z), int(f.x)), nth: N = select(part.lessThan(FOLD_BIT + 0.5), part.sub(1), part.sub(FOLD_BIT + 1));
+    const has: N = part.lessThan(0.5).or(bits.shiftRight(int(max(nth, 0))).bitAnd(int(1)).equal(int(1)));
     const q: N = select(has, vec3(x, y, z), vec3(0, 1, 0)).toVar();
     const world: N = vec3(dot(m0.xyz, q).add(m0.w), dot(m1.xyz, q).add(m1.w), dot(m2.xyz, q).add(m2.w)).toVar();
     if (poles) world.y.subAssign(select(pole, floor(e.w.div(8)).mul(0.01), float(0)));
     const nn: N = vec3(nx, ny, nz).div(m0.xyz.mul(m0.xyz).add(m1.xyz.mul(m1.xyz)).add(m2.xyz.mul(m2.xyz))).toVar();
     normalLocal.assign(vec3(dot(m0.xyz, nn), dot(m1.xyz, nn), dot(m2.xyz, nn)).normalize());
 
-    // Colour: this vertex's shade of the person's tint.
-    const slot: N = floor(paint.w.mul(255).add(0.5)).toVar();
-    const packed: N = select(slot.lessThan(1.5), select(slot.lessThan(0.5), t0.x, t0.y), select(slot.lessThan(3.5), select(slot.lessThan(2.5), t0.z, t0.w), select(slot.lessThan(4.5), t1.x, select(slot.lessThan(5.5), t1.y, float(0xffffff))))).toVar();
-    const rgb: N = vec3(floor(packed.div(65536)), floor(mod(packed.div(256), 256)), mod(packed, 256)).div(255);
-    vTint.assign(rgb.mul(paint.xyz).pow(vec3(2.2)));
+    // Colour: this vertex's shade of the person's tint (7: a face, whose picture is that person's own).
+    const face: N = slot.greaterThan(6.5);
+    const packed: N = select(slot.lessThan(1.5).or(face), select(slot.lessThan(0.5).or(face), t0.x, t0.y), select(slot.lessThan(3.5), select(slot.lessThan(2.5), t0.z, t0.w), select(slot.lessThan(4.5), t1.x, select(slot.lessThan(5.5), t1.y, float(0xffffff))))).toVar();
+    const rgb = (v: N) => vec3(floor(v.div(65536)), floor(mod(v.div(256), 256)), mod(v, 256)).div(255);
+    vTint.assign(rgb(packed).mul(paint.xyz));
+    vHair.assign(rgb(t0.w));
+    vAt.assign((uv() as N).add(vec2(select(face, f.y.mul(faces.step), float(0)), 0)));
     vRough.assign(extra.z);
     if (!poles) {
       // Run down the cloth a little, so it shows below the hand on the wound.
       // On the clothes only (tints 1, 2, 4, 5 and fixed colours), and on the sleeves only when the arm is hurt.
       const at: N = int(t1.w).toVar(), cy: N = float(at.shiftRight(int(7)).bitAnd(int(255))).div(100).toVar();
-      const cx: N = float(at.bitAnd(int(127))).sub(50).div(100), out: N = select(at.shiftRight(int(15)).equal(int(1)), own.z.negate(), own.z);
-      const cloth: N = slot.greaterThan(0.5).and(slot.sub(3).abs().greaterThan(0.5)).and(limb.equal(2).not()).and(arm.not().or(cy.greaterThan(1.2)));
-      vStain.assign(select(e.w.greaterThan(0).and(cloth), vec3(own.x.sub(cx), own.y.sub(cy).add(0.085).mul(0.72), max(float(0.05).sub(out), 0)).div(max(e.w, 0.001)), vec3(9, 0, 0)));
+      const cx: N = float(at.bitAnd(int(127))).sub(50).div(100), side2: N = select(at.shiftRight(int(15)).equal(int(1)), own.z.negate(), own.z);
+      const cloth: N = slot.greaterThan(0.5).and(face.not()).and(slot.sub(3).abs().greaterThan(0.5)).and(limb.equal(2).not()).and(arm.not().or(cy.greaterThan(1.2)));
+      vStain.assign(select(e.w.greaterThan(0).and(cloth), vec3(own.x.sub(cx), own.y.sub(cy).add(0.085).mul(0.72), max(float(0.05).sub(side2), 0)).div(max(e.w, 0.001)), vec3(9, 0, 0)));
     }
     // Which part of the dither pattern this level draws (see `lod`); the shadow has its own strength.
     const lo: N = info.y.sub(e.x).clamp(0, 1), hi: N = info.y.add(1).sub(e.x).clamp(0, 1);
@@ -282,12 +330,17 @@ function material(tex: THREE.DataTexture, poles: boolean) {
 
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.8 });
   m.positionNode = (pose as N)();
-  if (poles) m.colorNode = vec4(vTint, 1);
+  // The tint in this place's shade, and where hair grows (brows, stubble, a cropped head) that of the hair.
+  const shade: N = texture(maps[0], vAt), way: N = texture(maps[1], vAt);
+  const skin: N = mix(vTint, vHair, way.z).mul(shade.xyz.div(EVEN)).pow(vec3(2.2));
+  const nx: N = way.x.mul(2).sub(1), ny: N = way.y.mul(2).sub(1);
+  m.normalNode = normalMap(vec3(way.xy, float(1).sub(nx.mul(nx)).sub(ny.mul(ny)).max(0.05).sqrt().mul(0.5).add(0.5)) as N);
+  if (poles) m.colorNode = vec4(skin, 1);
   else {
     // Soaked in: a ragged edge, darkest in the middle, the cloth still showing through.
     const rag: N = sin(vStain.x.mul(5.1).add(vStain.y.mul(2.3))).mul(sin(vStain.y.mul(4.3).sub(vStain.x.mul(1.7)))).mul(0.16);
     const soaked: N = float(1).sub(smoothstep(0.55, 1, dot(vStain, vStain).sqrt().add(rag)));
-    m.colorNode = vec4(mix(vTint, vec3(0.085, 0.006, 0.006), soaked.mul(0.88)), 1);
+    m.colorNode = vec4(mix(skin, vec3(0.085, 0.006, 0.006), soaked.mul(0.88)), 1);
   }
   m.roughnessNode = vRough;
   // Screen-door transparency: people fade without sorting, and the shadow fades with them.
@@ -313,7 +366,8 @@ export class People {
   private n = 0;
   /** Per type: near, middle, far, shadow. */
   private meshes: THREE.Mesh[][] = [];
-  private mat: THREE.MeshStandardNodeMaterial;
+  private mat: THREE.MeshStandardNodeMaterial | null = null;
+  private pole: boolean;
 
   constructor(names: readonly string[] = TYPES, cap = 400, opts: { pole?: boolean; receive?: boolean } = {}) {
     this.receive = !!opts.receive;
@@ -326,18 +380,19 @@ export class People {
     this.counts = new Int32Array(names.length * RUNS + 1);
     this.tex = new THREE.DataTexture(this.data, ACROSS * STRIDE, lines, THREE.RGBAFormat, THREE.FloatType);
     this.tex.needsUpdate = true;
-    this.mat = material(this.tex, !!opts.pole);
+    this.pole = !!opts.pole;
     if (baked) this.build(baked);
     else void loadPeople().then((b) => b && this.build(b));
   }
 
   private build(b: Baked) {
+    const mat = (this.mat = material(this.tex, this.pole, b));
     for (const name of this.names) {
       const t = b.types.find((q) => q.name === name);
       if (!t) throw new Error(`people.bin has no "${name}"`);
       this.meshes.push(
         [t.geo[0], t.geo[1], t.geo[2], t.geo[2]].map((g, level) => {
-          const m = new THREE.Mesh(g, this.mat) as THREE.Mesh & { count: number };
+          const m = new THREE.Mesh(g, mat) as THREE.Mesh & { count: number };
           m.frustumCulled = false;
           m.matrixAutoUpdate = false;
           m.userData.info = new THREE.Vector4(0, level < 3 ? level : -1, t.shoulder[0], t.shoulder[1]);
@@ -366,6 +421,7 @@ export class People {
 
   put(type: number, lod: number, shadow: number, m: ArrayLike<number>, j: ArrayLike<number>, stoop: number, fade: number, look: Look) {
     if (this.n >= this.cap) return;
+    if (look.face < 0) finish(this.names[type], look);
     const run = type * RUNS + (lod < 0 ? 0 : lod === 0 ? 1 : lod < 1 ? 2 : lod === 1 ? (shadow > 0 ? 3 : 4) : lod < 2 ? 5 : 6);
     const i = this.n++, s = this.stage, o = i * FLOATS, t = look.tints;
     this.run[i] = run;
@@ -377,13 +433,16 @@ export class People {
     s[o + 26] = stoop;
     s[o + 27] = fade;
     for (let k = 0; k < 6; k++) s[o + 28 + k] = t[k];
-    s[o + 34] = look.features + (1 << FOLD_BIT) * Math.round(FOLD * Math.max(0, Math.min(2, j[14] || 0)));
+    s[o + 34] = (look.features & ((1 << FOLD_BIT) - 1)) + (1 << FOLD_BIT) * Math.round(FOLD * Math.max(0, Math.min(2, j[14] || 0)));
     // (With a pole, aim() writes over these two.)
     s[o + 35] = look.stain;
     s[o + 39] = look.soak;
     s[o + 36] = lod;
     s[o + 37] = look.head;
     s[o + 38] = shadow;
+    s[o + 40] = look.features >>> FOLD_BIT;
+    s[o + 41] = look.face;
+    s[o + 42] = look.fat;
   }
 
   /** Points the pole of whoever was put() last along (x, y, z), a direction in the frame of that matrix, `drop` m below the fist. */
@@ -424,6 +483,6 @@ export class People {
 
   dispose() {
     this.tex.dispose();
-    this.mat.dispose();
+    this.mat?.dispose();
   }
 }

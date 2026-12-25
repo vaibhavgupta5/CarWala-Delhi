@@ -2,12 +2,12 @@ import { fixed } from '../../render/fixed';
 import { mapJson } from '../mapJson';
 import { retire } from '../../render/retire';
 import * as THREE from 'three/webgpu';
-import { REFLECT_LAYER, SHADOW_LAYER } from '../../render/layers';
 import type { SimBridge, Surface } from '../../sim/SimBridge';
 import { createGroundMaterial, createMapMaterials, MAT, type MaterialHooks } from './materials';
 import { createPropKit, type PropKit } from './props';
-import { Breakables, BREAKABLE_PROPS } from './Breakables';
-import { parseTile, type TileData } from './tileFormat';
+import { Breakables, BREAKABLE_PROPS, type BreakKind } from './Breakables';
+import { PART, parseTile, Role, type StreetTile } from './tileFormat';
+import { Streets, type PropChunk, type StreetPiece } from './Streets';
 import { WORLD } from '../zones';
 import { uniform, positionWorld, cameraPosition, float, exp, mix, vec4 } from 'three/tsl';
 
@@ -27,6 +27,8 @@ class SkylineMaterial extends THREE.MeshStandardNodeMaterial {
     this.roughness = src.roughness;
     this.metalness = src.metalness;
     this.side = src.side;
+    // Monuments are floodlit at night (monumentTextures.ts), so their skyline copies are too.
+    this.emissiveNode = (src as THREE.MeshStandardMaterial & { emissiveNode?: THREE.Node | null }).emissiveNode ?? null;
     this.fog = false;
     // Wins over the tile's coplanar flat stand-in when both draw.
     this.polygonOffset = true;
@@ -69,6 +71,7 @@ export interface MapAssets {
   mats: THREE.Material[];
   kit: PropKit;
   skyMats: Map<number, THREE.Material>;
+  renderer: THREE.WebGPURenderer;
 }
 
 interface Manifest {
@@ -112,15 +115,14 @@ interface Tile {
   info: TileInfo;
   key: string;
   state: State;
-  data?: TileData;
-  group?: THREE.Group;
+  data?: StreetTile;
+  /** Its place in the shared street buffers. */
+  piece?: StreetPiece;
+  /** What is drawn by itself (direction boards). */
+  boards?: THREE.Mesh;
   colliders: number[];
   /** Build steps left: mesh first, then one step per collider. */
   pending: (() => void)[];
-  /** Merged stand-ins for shadows and reflections. */
-  proxies?: THREE.Mesh[];
-  /** Prop instances with the distance (m, to the tile) past which they are not drawn. */
-  props?: { im: THREE.InstancedMesh; cut: number }[];
   /** Shop awnings, 8 numbers each: x, y, z, yaw, width, height, depth, colour. */
   awnings?: Float32Array;
   dist: number;
@@ -128,6 +130,10 @@ interface Tile {
 
 /** Load tiles whose footprint comes within this distance of the car; unload past UNLOAD. */
 const LOAD = 460;
+/** Which street materials cast a shadow and which are in the far stand-in, by id: the rest (roads, lawns) do the second only. */
+const ROLES = Object.values(MAT).map((m) =>
+  m === MAT.grime ? Role.None : m === MAT.cable ? Role.Shadow
+  : m === MAT.asphalt || m === MAT.paint || m === MAT.grass || m === MAT.water || m === MAT.sandstonePave || m === MAT.dirt ? Role.Stand : Role.Both);
 /** Prop id of shop awnings (scripts/map/mesh.ts PROP). */
 const AWNING = 5;
 const UNLOAD = 620;
@@ -158,12 +164,13 @@ const still = (o: THREE.Object3D) => {
  */
 export class DelhiWorld {
   readonly root = new THREE.Group();
-  /** The streamed tiles' meshes and props (hidden from the car's reflection probe). */
+  /** The streamed tiles' streets and props, drawn from shared buffers. */
+  readonly streets: Streets;
+  /** The streets and props as one sees them (hidden from the car's reflection probe). */
   readonly tilesRoot = new THREE.Group();
   /**
-   * One merged, flat-coloured mesh per tile, seen only by the sun's shadow camera (layer
-   * SHADOW_LAYER) and the reflection probe (REFLECT_LAYER): they stand in for the tile's
-   * dozen per-material meshes in those passes, one draw call instead of ten or more.
+   * What only the sun's shadow camera and the reflection probe see: the same buffers, with one flat-coloured
+   * material standing in for a tile's dozen.
    */
   readonly proxyRoot = new THREE.Group();
   readonly spawns: Spawn[];
@@ -177,6 +184,8 @@ export class DelhiWorld {
   /** Poles, street lights and young trees the car can knock down. */
   readonly breakables: Breakables;
   readonly stats: StreamStats = { loaded: 0, pending: 0, fetching: 0, colliders: 0, worstStepMs: 0 };
+  /** Goes up whenever a tile starts or stops being drawn (see shownTiles). */
+  shownVersion = 0;
   private tiles: Tile[];
   private byKey: Map<string, Tile>;
   /** The tiles near enough to matter, picked again each time the car has gone SCAN metres. */
@@ -186,7 +195,7 @@ export class DelhiWorld {
   private mats: THREE.Material[];
   private kit: PropKit;
   private fetching = 0;
-  private proxyMat: THREE.MeshStandardMaterial;
+  private renderer: THREE.WebGPURenderer;
   private night = 0;
   /** (Shared: every map draws with the same materials, and reading a big texture back takes a while.) */
   private static matTint = new Map<number, THREE.Color>();
@@ -219,7 +228,7 @@ export class DelhiWorld {
     const mats = createMapMaterials(renderer, hooks);
     const kit = createPropKit(mats);
     for (const l of kit.lamps) hooks?.night(l, 6);
-    return { mats, kit, skyMats: new Map() };
+    return { mats, kit, skyMats: new Map(), renderer };
   }
 
   /** The ground under the streets: one plane that goes along with the car (see Game.render). */
@@ -253,6 +262,8 @@ export class DelhiWorld {
     this.mats = assets.mats;
     this.kit = assets.kit;
     this.skyMats = assets.skyMats;
+    this.renderer = assets.renderer;
+    this.streets = new Streets(this.renderer, this.mats, this.kit, proxyMat);
     this.root.name = `delhi-${m.zone}`;
     this.breakables = new Breakables(sim);
     // From just under `below`, so roofs and awnings don't count as the ground. (Asked of the physics:
@@ -267,12 +278,13 @@ export class DelhiWorld {
     this.proxyRoot.matrixAutoUpdate = false;
     this.root.add(this.tilesRoot, this.proxyRoot, this.skylineRoot);
     this.skylineRoot.matrixAutoUpdate = false;
+    this.tilesRoot.add(this.streets.main);
+    this.proxyRoot.add(this.streets.shadow, this.streets.reflect);
     // Thousands of parts that never move: walked only when something was added or the whole map moved.
     for (const g of [this.tilesRoot, this.proxyRoot, this.skylineRoot]) fixed(g);
-    this.proxyMat = proxyMat;
 
     this.worker = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' });
-    this.worker.onmessage = (e: MessageEvent<{ ok: true; data: TileData } | { ok: false; key: string; error: string }>) => {
+    this.worker.onmessage = (e: MessageEvent<{ ok: true; data: StreetTile } | { ok: false; key: string; error: string }>) => {
       this.fetching--;
       if (this.disposed) return;
       const msg = e.data;
@@ -327,6 +339,7 @@ export class DelhiWorld {
     }
     this.skyline = [];
     this.waiters = [];
+    this.streets.dispose();
     this.worker.terminate();
     if (this.signMat) {
       this.signMat.map?.dispose();
@@ -423,25 +436,23 @@ export class DelhiWorld {
         if (this.fetching >= MAX_FETCHES) break;
         t.state = 'fetching';
         this.fetching++;
-        this.worker.postMessage({ key: t.key, url: `/maps/${t.info.file}`, at: t.info.at });
+        this.worker.postMessage({ key: t.key, url: `/maps/${t.info.file}`, at: t.info.at, roles: ROLES });
       }
     }
     this.build(budgetMs);
-    // Far blocks (in the haze) draw their one-mesh stand-in instead of a mesh per material;
+    // Far blocks (in the haze) draw as their flat stand-in instead of a mesh per material;
     // at night they keep their detail further out, for the lit windows on the skyline.
-    const near = DelhiWorld.reach, lod = (this.night > 0.3 ? 340 : 230) * near;
+    this.streets.detail = DelhiWorld.detail;
+    this.streets.reach = DelhiWorld.reach;
+    const lod = (this.night > 0.3 ? 340 : 230) * DelhiWorld.reach;
     for (const t of tiles) {
-      if (!t.group) continue;
-      const far = t.dist > lod && !!t.proxies?.[1];
-      t.group.visible = !far;
-      if (t.proxies?.[1]) {
-        if (far) t.proxies[1].layers.enable(0);
-        else t.proxies[1].layers.disable(0);
-      }
-      // (A negative cut is street clutter's own distance, scaled by the graphics detail.)
-      if (!far && t.props) for (const p of t.props) p.im.visible = t.dist < (p.cut < 0 ? -p.cut * DelhiWorld.detail : p.cut * near);
+      if (!t.piece) continue;
+      t.piece.dist = t.dist;
+      t.piece.far = t.dist > lod;
+      if (t.boards) t.boards.visible = !t.piece.far;
     }
-    for (const sk of this.skyline) sk.group.visible = sk.dist < SKYLINE + 400 && !(sk.tile.group?.visible && sk.tile.state === 'loaded');
+    this.streets.sort();
+    for (const sk of this.skyline) sk.group.visible = sk.dist < SKYLINE + 400 && !(sk.tile.piece?.on && !sk.tile.piece.far && sk.tile.state === 'loaded');
     let loaded = 0, pending = 0;
     for (const t of tiles) {
       if (t.state === 'loaded') loaded++;
@@ -492,16 +503,9 @@ export class DelhiWorld {
       m.frustumCulled = false;
       group.add(m);
     };
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
-    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]), 3));
-    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(6), 2));
-    geo.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(12), 4, true));
-    geo.setIndex([0, 1, 2]);
-    // (Flat-shaded materials come without normals in the tiles.)
-    const flat = geo.clone();
-    flat.deleteAttribute('normal');
-    for (const mat of Object.values(this.mats)) if (mat) add(new THREE.Mesh((mat as THREE.MeshStandardMaterial).flatShading ? flat : geo, mat));
+    const geo = Streets.speck();
+    for (const mat of Object.values(this.mats)) if (mat) add(new THREE.Mesh(geo, mat));
+    add(new THREE.Mesh(Streets.speck(true), proxyMat));
     for (const parts of this.kit.kinds) {
       for (const part of parts ?? []) {
         const im = new THREE.InstancedMesh(part.geo, part.mat, 1);
@@ -546,83 +550,40 @@ export class DelhiWorld {
 
   private queueBuild(t: Tile) {
     const d = t.data!;
-    const { header, buffer, base } = d;
     t.pending.push(() => {
-      const group = new THREE.Group();
-      group.matrixAutoUpdate = false;
-      for (const m of header.meshes) {
-        const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buffer, base + m.pos, m.verts * 3), 3));
-        if (m.nrm >= 0) g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(buffer, base + m.nrm, m.verts * 3), 3));
-        g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(buffer, base + m.uv, m.verts * 2), 2));
-        g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(buffer, base + m.col, m.verts * 4), 4, true));
-        const idx = m.idx16 ? new Uint16Array(buffer, base + m.idx, m.tris * 3) : new Uint32Array(buffer, base + m.idx, m.tris * 3);
-        g.setIndex(new THREE.BufferAttribute(idx, 1));
-        g.computeBoundingSphere();
-        const mesh = new THREE.Mesh(g, this.mats[m.mat]);
-        mesh.matrixAutoUpdate = false;
-        const flatGround = m.mat === MAT.asphalt || m.mat === MAT.grime || m.mat === MAT.paint || m.mat === MAT.grass || m.mat === MAT.water || m.mat === MAT.sandstonePave || m.mat === MAT.dirt;
-        // The tile's shadow comes from its proxy (see proxyRoot), not from each material's mesh.
-        mesh.castShadow = false;
-        mesh.receiveShadow = true;
-        mesh.userData.caster = !flatGround && m.mat !== MAT.grime && m.mat !== MAT.water;
-        mesh.userData.mat = m.mat;
-        group.add(mesh);
-      }
-      const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-      const color = new THREE.Color();
-      for (const pr of header.props) {
-        const parts = this.kit.kinds[pr.kind];
-        if (!parts) continue;
-        const data = new Float32Array(buffer, base + pr.data, pr.count * 8);
-        if (pr.kind === AWNING) t.awnings = data.slice();
-        const brk = BREAKABLE_PROPS[pr.kind];
-        const ims: { im: THREE.InstancedMesh; part: (typeof parts)[number] }[] = [];
-        for (const part of parts) {
-          const im = new THREE.InstancedMesh(part.geo, part.mat, pr.count);
-          for (let i = 0; i < pr.count; i++) {
-            const o = i * 8;
-            p.set(data[o], data[o + 1], data[o + 2]);
-            q.setFromAxisAngle(up, data[o + 3]);
-            s.set(data[o + 4], data[o + 5], data[o + 6]);
-            im.setMatrixAt(i, mtx.compose(p, q, s));
-            if (part.tinted) {
-              const rgb = data[o + 7];
-              im.setColorAt(i, color.setRGB(((rgb >> 16) & 255) / 255, ((rgb >> 8) & 255) / 255, (rgb & 255) / 255, THREE.SRGBColorSpace));
-            }
-          }
-          im.computeBoundingSphere();
-          // Each prop mesh spans the whole tile, so frustum culling rarely drops it; cull by distance
-          // instead, by size: AC units and signs go at ~120 m, poles ~180 m, trees ~260 m.
-          if (!part.geo.boundingSphere) part.geo.computeBoundingSphere();
-          (t.props ??= []).push({ im, cut: part.cut !== undefined ? -part.cut : Math.min(360, Math.max(110, 70 + part.geo.boundingSphere!.radius * 48)) });
-          im.castShadow = part.shadow;
-          im.receiveShadow = true;
-          im.matrixAutoUpdate = false;
-          group.add(im);
-          ims.push({ im, part });
+      const piece = this.streets.add(d);
+      t.piece = piece;
+      // Straight after this one, before the colliders.
+      t.pending.unshift(...this.streets.fill(piece, (s) => this.flatten(s)), ...d.props.map((g) => () => {
+        const c = this.streets.addProps(piece, g);
+        if (g.kind === AWNING) t.awnings = g.data.slice();
+        const brk = BREAKABLE_PROPS[g.kind];
+        if (c && brk) this.addPosts(brk, t.key, c);
+      }), () => {
+        const boards = this.signsByTile.get(t.key);
+        if (boards) {
+          t.boards = this.boardMesh(boards);
+          still(t.boards);
+          this.tilesRoot.add(t.boards);
         }
-        if (brk) for (let i = 0; i < pr.count; i++) this.breakables.add(brk, t.key, data, i * 8, ims, i);
-      }
-      const boards = this.signsByTile.get(t.key);
-      if (boards) group.add(this.boardMesh(boards));
-      group.updateMatrixWorld(true);
-      group.traverse(still);
-      this.tilesRoot.add(group);
-      t.group = group;
+        piece.on = true;
+        this.shownVersion++;
+      });
     });
-    t.pending.push(() => this.buildProxies(t));
-    for (const c of header.colliders) {
+    for (const c of d.colliders) {
       t.pending.push(() => {
-        const pos = new Float32Array(buffer, base + c.pos, c.verts * 3);
-        const idx = new Uint32Array(buffer, base + c.idx, c.tris * 3);
-        const id = this.sim.addTrimesh(pos, idx, c.surface as Surface);
+        const id = this.sim.addTrimesh(c.pos, c.idx, c.surface as Surface);
         if (id) {
           t.colliders.push(id);
           this.stats.colliders++;
         }
       });
     }
+    t.pending.push(() => (d.colliders = []));
+  }
+
+  private addPosts(kind: BreakKind, key: string, c: PropChunk) {
+    for (let i = 0; i < c.group.count; i++) this.breakables.add(kind, key, c.group.data, i * 8, c, i);
   }
 
   /** One mesh of board faces for a tile, on the shared board atlas. */
@@ -658,8 +619,18 @@ export class DelhiWorld {
     return m;
   }
 
+  /** Every tile of the map with its bounds. */
+  get tileBoxes() {
+    return this.tiles.map((t) => ({ key: t.key, min: t.info.min, max: t.info.max }));
+  }
+
+  /** The tiles drawn now, in full or as their flat stand-in, with their bounds. */
+  *shownTiles(): Iterable<{ key: string; min: [number, number, number]; max: [number, number, number] }> {
+    for (const t of this.around) if (t.piece?.on) yield { key: t.key, min: t.info.min, max: t.info.max };
+  }
+
   /** A material's average colour (its colour × its texture's mean), linear. */
-  private tint(id: number) {
+  tint(id: number) {
     let c = DelhiWorld.matTint.get(id);
     if (c) return c;
     const m = this.mats[id] as THREE.MeshStandardMaterial;
@@ -700,79 +671,38 @@ export class DelhiWorld {
   }
 
   /**
-   * Merges a tile's meshes into two flat-coloured stand-ins: the shadow casters (for the sun's
-   * shadow map) and everything (for the car's reflection probe, ground included).
+   * A tile's colours for its flat stand-in: each vertex's own times its material's average. The fourth number
+   * marks walls with windows.
    */
-  private buildProxies(t: Tile) {
-    if (!t.group) return;
-    // (Direction board faces are left out: they have no tile vertex colours.)
-    const meshes = t.group.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && !o.userData.board && !!o.geometry.index && !!o.geometry.attributes.color);
-    const merge = (list: THREE.Mesh[], colour: boolean) => {
-      let nv = 0, ni = 0;
-      for (const m of list) {
-        nv += m.geometry.attributes.position.count;
-        ni += m.geometry.index!.count;
+  private flatten(t: StreetTile) {
+    const out = new Uint8Array(t.verts * 4), { col, parts } = t;
+    // (A material's vertices lie together, in the order of `parts`.)
+    let v = 0;
+    for (let o = 0, k = 0; o < parts.length; o += PART, k++) {
+      const mat = parts[o], c = this.tint(mat), end = v + t.counts[k];
+      const walls = mat === MAT.facadeA || mat === MAT.facadeB || mat === MAT.shutters ? 255 : 0;
+      for (; v < end; v++) {
+        const i = v * 4;
+        out[i] = col[i] * c.r;
+        out[i + 1] = col[i + 1] * c.g;
+        out[i + 2] = col[i + 2] * c.b;
+        out[i + 3] = walls;
       }
-      if (!nv) return null;
-      const pos = new Float32Array(nv * 3), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
-      const col = colour ? new Uint8Array(nv * 3) : null;
-      let v = 0, k = 0;
-      for (const m of list) {
-        const g = m.geometry, p = g.attributes.position.array as Float32Array, ix = g.index!.array;
-        pos.set(p, v * 3);
-        for (let i = 0; i < ix.length; i++) idx[k + i] = ix[i] + v;
-        if (col) {
-          const vc = g.attributes.color.array as Uint8Array, tc = this.tint(m.userData.mat as number);
-          const tr = tc.r * 255, tg = tc.g * 255, tb = tc.b * 255;
-          for (let i = 0, cnt = g.attributes.position.count; i < cnt; i++) {
-            col[(v + i) * 3] = (vc[i * 4] / 255) * tr;
-            col[(v + i) * 3 + 1] = (vc[i * 4 + 1] / 255) * tg;
-            col[(v + i) * 3 + 2] = (vc[i * 4 + 2] / 255) * tb;
-          }
-        }
-        v += g.attributes.position.count;
-        k += ix.length;
-      }
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
-      geo.setIndex(new THREE.BufferAttribute(idx, 1));
-      geo.computeBoundingSphere();
-      const mesh = new THREE.Mesh(geo, this.proxyMat);
-      mesh.matrixAutoUpdate = false;
-      mesh.updateMatrixWorld(true);
-      return mesh;
-    };
-    // [shadow casters, stand-in] (an empty mesh where a tile has none, so the slots stay fixed)
-    const shadow = merge(meshes.filter((m) => m.userData.caster), false) ?? Object.assign(new THREE.Mesh(), { visible: false });
-    shadow.castShadow = true;
-    shadow.layers.set(SHADOW_LAYER);
-    const stand = merge(meshes.filter((m) => m.userData.mat !== MAT.grime && m.userData.mat !== MAT.cable), true);
-    t.proxies = stand ? [shadow, stand] : [shadow];
-    if (stand) {
-      stand.layers.set(REFLECT_LAYER);
-      stand.receiveShadow = true;
     }
-    for (const m of t.proxies) {
-      still(m);
-      this.proxyRoot.add(m);
-    }
+    return out;
   }
 
   private unload(t: Tile) {
     this.breakables.dropTile(t.key);
-    if (t.proxies) {
-      for (const m of t.proxies) {
-        this.proxyRoot.remove(m);
-        retire(m);
-      }
-      t.proxies = undefined;
+    if (t.piece) {
+      if (t.piece.on) this.shownVersion++;
+      this.streets.remove(t.piece);
+      t.piece = undefined;
     }
-    if (t.group) {
-      this.tilesRoot.remove(t.group);
-      retire(t.group);
-      t.group = undefined;
-      t.props = undefined;
+    if (t.boards) {
+      this.tilesRoot.remove(t.boards);
+      retire(t.boards);
+      t.boards = undefined;
     }
     for (const id of t.colliders) this.sim.removeStatic(id);
     this.stats.colliders -= t.colliders.length;

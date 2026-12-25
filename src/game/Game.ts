@@ -1,3 +1,4 @@
+import { hitDamage } from './damage';
 import * as THREE from 'three/webgpu';
 import { FixedLoop } from '../core/FixedLoop';
 import { SimBridge, S } from '../sim/SimBridge';
@@ -150,7 +151,7 @@ export class Game {
     this.car = new CarView(this.scene);
     this.car.ray = (ox, oy, oz, dx, dy, dz, max) => this.sim.raycast(ox, oy, oz, dx, dy, dz, max);
     this.scene.add(this.car.root);
-    this.scene.add(this.skid.mesh, this.skid.smoke);
+    this.scene.add(this.skid.mesh);
     this.audio.onStart = (ctx, out) => {
       this.city.start(ctx, out);
       this.env.startAudio(ctx, out);
@@ -732,8 +733,9 @@ export class Game {
     this.env.carGround = this.car.car?.groundY ?? -0.45;
     this.env.update(dt, p, this.camera);
     this.world.setNight(this.env.night);
-    this.world.setHaze(this.env.fog);
+    this.world.setHaze(this.env.skyline);
     this.world.update(p.x, p.z, 3);
+    if (!this.indoors) this.bundle.far.update(p.x, p.z);
     // The ground slab under the streets goes along with the car, in whole texture repeats.
     const gx = Math.round(p.x / GROUND_STEP) * GROUND_STEP, gz = Math.round(p.z / GROUND_STEP) * GROUND_STEP;
     if (gx !== this.ground.position.x || gz !== this.ground.position.z) {
@@ -819,7 +821,7 @@ export class Game {
     }
     // Rain and dust grade the picture.
     const w = this.indoors ? 'clear' : (this.env.state.weather as WeatherKind);
-    this.post.setGrade(w === 'rain' ? 0.85 : w === 'dust' ? 0.9 : w === 'fog' ? 0.8 : 1.08, w === 'dust' ? 0.06 : w === 'rain' ? -0.02 : 0.02);
+    this.post.setGrade(w === 'rain' ? 0.92 : w === 'dust' ? 0.95 : w === 'fog' ? 0.85 : 1.2, w === 'dust' ? 0.06 : w === 'rain' ? -0.02 : 0.02);
     this.post.setBloom(this.indoors ? 0.02 : 0.25 + this.env.night * 0.5);
     // The shop is lit like the street at noon whatever the hour outside, so the car's
     // colours in the garage match what you'll see driving in daylight.
@@ -892,6 +894,10 @@ export class Game {
   private hits = new HitMeter();
   private hitBody: Body2 = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, hw: 1, hl: 2, mass: 1100 };
 
+  /** The last hit that did harm: when (ms), and how much. */
+  private hurtAt = 0;
+  private hurtBy = 0;
+
   private handleImpact(dv: number) {
     const s = this.sim.curr;
     if (dv > 7) this.hazard = 10;
@@ -913,8 +919,14 @@ export class Game {
     const owned = d.owned[d.current];
     // (Armour hardly notices.)
     const tough = def.stats.toughness * armour;
-    // ~45% gentler than it was for knocks and scrapes; a big smash (Δv > 9 m/s) still costs plenty.
-    owned.damage = Math.min(1, owned.damage + (dv * 0.0065 + Math.max(0, dv - 9) * 0.005) / (0.5 + tough * 0.1));
+    // Scraping along a wall is one hit after another: within half a second only what is worse than the last counts.
+    const hurt = hitDamage(dv, tough);
+    const now = performance.now(), fresh = now - this.hurtAt > 500;
+    if (fresh || hurt > this.hurtBy) {
+      owned.damage = Math.min(1, owned.damage + (fresh ? hurt : hurt - this.hurtBy));
+      this.hurtBy = hurt;
+    }
+    if (hurt > 0) this.hurtAt = now;
     if (dv > 4) d.stats.crashes++;
     this.save.touch();
     this.audio.crash(dv);

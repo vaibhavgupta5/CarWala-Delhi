@@ -421,7 +421,9 @@ export function emitJunctions(world: TileWorld, net: RoadNet, islands: Island[],
     // A real junction: three or more arms, or two that aren't one road carrying on.
     if (arms.length < 3) continue;
     const major = arms.filter((a) => a.e.spec.rank >= 3 && a.e.len > 25).length;
-    const signalised = !onRing && major >= 2 && arms.some((a) => a.e.spec.rank >= 4 || a.e.spec.lanesTotal >= 3);
+    // Only a ramp's fork or merge, where no street crosses: nobody stops there (see quietEnds in roads.ts).
+    const merge = arms.every((a) => a.e.bare?.[a.atStart ? 0 : 1]);
+    const signalised = !merge && !onRing && major >= 2 && arms.some((a) => a.e.spec.rank >= 4 || a.e.spec.lanesTotal >= 3);
     for (let ai = 0; ai < arms.length; ai++) {
       const A = arms[ai], e = A.e, s = e.spec;
       if (ringEdges.has(e) || s.sandstone || s.rank < 2) continue;
@@ -451,12 +453,12 @@ export function emitJunctions(world: TileWorld, net: RoadNet, islands: Island[],
       if (onRing) {
         for (let o = lat0 + 0.3; o < lat1 - 0.3; o += 1.2) paint(world, [pt(sl, o), pt(sl + 0.3, o), pt(sl + 0.3, Math.min(lat1 - 0.3, o + 0.6)), pt(sl, Math.min(lat1 - 0.3, o + 0.6))], y);
         stats.giveWay++;
-      } else {
+      } else if (!merge) {
         paint(world, [pt(sl, lat0 + 0.2), pt(sl + 0.35, lat0 + 0.2), pt(sl + 0.35, lat1 - 0.2), pt(sl, lat1 - 0.2)], y);
         stats.stopLines++;
       }
       // Lane arrows on the main approaches: the left lane may turn left, the right one right.
-      if (s.rank >= 3 && avail > 24 && !onRing) {
+      if (s.rank >= 3 && avail > 24 && !onRing && !merge) {
         const lanes = s.oneway ? s.lanesTotal : Math.max(1, Math.floor(s.lanesTotal / 2));
         const lw = (lat1 - lat0) / lanes;
         for (let k = 0; k < lanes; k++) {

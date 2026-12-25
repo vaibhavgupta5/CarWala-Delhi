@@ -7,7 +7,12 @@ import { RoadGraph, type WorldJson } from './delhi/RoadGraph';
 import { Rail } from './delhi/Rail';
 import { Ramps } from './delhi/Ramps';
 import { SpeedBreakers, MetroEntrances } from './delhi/StreetFeatures';
+import { RoadGates } from './delhi/Toll';
+import { roadEndSigns } from './delhi/roadEnds';
 import { Boundary } from './delhi/Boundary';
+import { FarCity } from './delhi/FarCity';
+import { paintFarGround } from './delhi/farGround';
+import { MAT } from './delhi/materials';
 import { Minimap } from '../ui/Minimap';
 import { buildEvents } from '../game/events';
 import { WORLD } from './zones';
@@ -24,7 +29,11 @@ export interface City {
   ramps: Ramps;
   breakers: SpeedBreakers;
   metro: MetroEntrances;
+  /** Level crossings and toll plazas. */
+  gates: RoadGates;
   boundary: Boundary;
+  /** The skyline beyond the loaded streets. */
+  far: FarCity;
   /** Every piece above. */
   root: THREE.Group;
   /** The minimap's picture of the city, drawn a little at a time. */
@@ -43,21 +52,28 @@ export async function openCity({ sim, assets, hooks }: CityContext): Promise<Cit
     mapJson<WorldJson>(`/maps/${WORLD.id}/world.json`).then((j) => new RoadGraph(j)),
   ]);
   const rail = new Rail(graph, sim);
-  const ramps = new Ramps(graph, sim, WORLD.id, rampAvoid(graph, world, rail));
+  // Level crossings and toll plazas: first, as the roads rise a little over the tracks.
+  const gates = new RoadGates(graph, rail, sim, hooks.night);
+  const ramps = new Ramps(graph, sim, WORLD.id, [...rampAvoid(graph, world, rail), ...gates.keepOff()]);
   // Speed breakers (clear of ramps and spawn points) and the metro's street entrances.
   const breakers = new SpeedBreakers(graph, sim, WORLD.id, [
     ...ramps.list.map((r) => ({ x: r.x, z: r.z, r: 60 })),
     ...world.spawns.map((s) => ({ x: s.x, z: s.z, r: 30 })),
+    ...gates.keepOff(),
   ]);
   const stations = new Set(rail.metroStations.map((s) => `${s.x},${s.z}`));
   const metro = new MetroEntrances(graph, sim, rail.metroAccess.filter((a) => !stations.has(`${a.x},${a.z}`)));
   const boundary = new Boundary(world.rects, sim, hooks);
+  boundary.addSigns(roadEndSigns(graph, world.rects));
+  const far = new FarCity(graph, world.tileBoxes, world, world.tint(MAT.facadeA), world.tint(MAT.roof));
+  paintFarGround(graph);
   const root = new THREE.Group();
   root.name = 'city';
-  root.add(world.root, rail.root, ramps.root, breakers.root, metro.root, boundary.root);
+  root.add(world.root, rail.root, ramps.root, breakers.root, metro.root, gates.root, boundary.root, far.root);
   // Ramps, speed breakers and metro entrances all over the city: some 2,700 parts, none of which moves.
-  for (const g of [ramps.root, breakers.root, metro.root]) fixed(g);
-  return { world, graph, rail, ramps, breakers, metro, boundary, root, map: Minimap.prepare(graph) };
+  for (const g of [ramps.root, breakers.root, metro.root, gates.root, boundary.root]) fixed(g);
+  boundary.root.traverse((o) => ((o as THREE.Object3D & { still?: boolean }).still = true));
+  return { world, graph, rail, ramps, breakers, metro, gates, boundary, far, root, map: Minimap.prepare(graph) };
 }
 
 /**

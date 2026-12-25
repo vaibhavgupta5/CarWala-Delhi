@@ -129,7 +129,7 @@ export function buildKinds(): Record<string, { half: [number, number, number]; c
 }
 
 /** Skin tones of people on foot (drawn by people.ts). */
-export const SKIN_TONES = [0xf0c9a0, 0xe0b088, 0xc99670, 0xb07a55, 0x9a6845, 0x7d5236, 0x6a4430];
+export const SKIN_TONES = [0xd9aa80, 0xcb9870, 0xba845c, 0xa8734e, 0x94623f, 0x7d5236, 0x6a4430];
 
 /** Turban colours: navy, saffron, white, black, maroon, pink, sky. */
 export const TURBANS = [0x1c2a5a, 0xf08a1c, 0xf4f4f2, 0x15161a, 0x7a1c2a, 0xe36b9a, 0x6fa8dc];

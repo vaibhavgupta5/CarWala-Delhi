@@ -4,8 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Edge, RoadGraph, Sample } from '../world/delhi/RoadGraph';
 import { CLOTHES, SAREES, SCHOOL_BOTTOMS, SCHOOL_TOPS, SKIN_TONES, TROUSERS, TURBANS } from './meshes';
 import { flushInstances } from '../render/instancing';
-import { FEATURE, makeLook, People, peopleLod, peopleShadow, TYPES, type Look as Figure } from './people';
-import { distanceFade, fells, FightDirector, fitToFight, FOLDED, INJURY, injurable, J, LEG, lineBlocked, moveAmount, nextBeat, NJ, packStain, paceHurt, phaseRate, runBlend, threatens, walkPose, woundFor, WOUNDS, type BlowKind, type Harm } from './crowdLogic';
+import { FACES, FEATURE, makeLook, People, peopleLod, peopleShadow, TYPES, type Look as Figure } from './people';
+import { distanceFade, fells, FightDirector, fitToFight, FOLDED, INJURY, injurable, J, LEG, lineBlocked, moveAmount, nextBeat, NJ, onFoot, packStain, paceHurt, phaseRate, runBlend, threatens, walkPose, woundFor, WOUNDS, type BlowKind, type Harm, type OnFoot } from './crowdLogic';
 
 const CAP = 560;
 /** Puffs of dust and flying chappals at once. */
@@ -215,8 +215,12 @@ interface Look {
 
 /** Sidesteps tried round something in the way. */
 const AVOID = [0.7, -0.7, 1.3, -1.3];
+/** How close (m, middle to middle) people come to each other on a footway. */
+const PERSONAL = 0.62;
 /** Colours the crowd's logic doesn't choose: hair, saree blouses, shoes, chappals. */
 const HAIR = [0x17120f, 0x1d1512, 0x120f0e, 0x2a1c14];
+const PACKS = [0x24305f, 0x8e2a2a, 0x2a4a3a, 0x1d1f22, 0xc05a1c], OFFICE = [0xdfe6f0, 0xf4f4f2, 0xbcd0e4, 0xe8dcc8, 0xc8b8d4], DARK = [0x2d3440, 0x1d1f22, 0x3a3a44, 0x4a4033];
+const KHAKI = 0xb59a68, DENIM = [0x3a5078, 0x2c3c5c, 0x5a78a8], BOXES = [0xd8501c, 0xb8202c, 0x1f7a4a];
 const BLOUSES = [0x1f4f3f, 0x6a1c2a, 0x15161a, 0xb8862b, 0x24305f, 0x8c2a6a, 0xe8d8b8];
 const SHOES = [0x201612, 0x3a2418, 0x15161a, 0x4a3323, 0xc9c9c4];
 const CHAPPALS = [0x4a2f1c, 0x6a4a2a, 0x2a1d16, 0x15161a, 0x8a5a2a];
@@ -334,6 +338,8 @@ export class Crowd {
   private types = new Uint8Array(CAP);
   private walkable: Edge[];
   private walkSet = new Set<number>();
+  /** Those edges, and which stretches of them run into a flyover's ramp. */
+  private foot: OnFoot;
   /** Bounding box of each walkable edge (minX, maxX, minZ, maxZ), for the scan below. */
   private box = new Float32Array(0);
   /**
@@ -396,8 +402,9 @@ export class Crowd {
     this.chappal = mk(mergeGeometries([sole, strap])!, new THREE.MeshStandardMaterial({ roughness: 0.75 }));
     this.all = [this.dust, this.chappal];
     for (let i = CAP - 1; i >= 0; i--) this.free.push(i);
-    this.walkable = graph.edges.filter((e) => e.len > 10 && (e.swL > 0 || e.swR > 0 || e.rank <= 1 || e.pedestrian));
-    for (const e of this.walkable) this.walkSet.add(e.id);
+    this.foot = onFoot(graph);
+    this.walkable = this.foot.list;
+    this.walkSet = this.foot.walk;
     this.boxes();
     this.warmUp();
   }
@@ -591,6 +598,7 @@ export class Crowd {
   }
 
   private make(slot: number, edge: Edge, s: number, x: number, y: number, z: number, yaw: number, look: Look, walk: number): Ped {
+    this.figures[slot].fat = look.age === 'child' ? -0 : Math.max(0, look.build - 0.97) * (look.fem ? 0.16 : 0.32);
     // Fractional fields start as D0 (see there); the rest are whole numbers, flags or objects.
     const p: Ped = {
       slot, edge, s, dir: 1, lat: D0, latTarget: D0, speed: walk, walk, phase: this.rnd() * 6, x, y, z, yaw,
@@ -621,9 +629,9 @@ export class Crowd {
     return p;
   }
 
-  /** Spawns someone next to `lead`, walking (or standing) with them. */
-  private companion(lead: Ped, px: number, pz: number, fill: boolean) {
-    const s = Math.min(lead.edge.len - 0.5, Math.max(0.5, lead.s + (this.rnd() - 0.5) * 3));
+  /** Spawns the `j`-th companion of `lead`, walking (or standing) with them: before, behind, before … an arm's length apart. */
+  private companion(lead: Ped, px: number, pz: number, fill: boolean, j: number) {
+    const s = Math.min(lead.edge.len - 0.5, Math.max(0.5, lead.s + (j & 1 ? -1 : 1) * (0.7 + 0.75 * (j >> 1) + this.rnd() * 0.3)));
     const n = this.peds.length;
     this.spawn(px, pz, fill, { edge: lead.edge, s, lead });
     if (this.peds.length === n) return;
@@ -664,7 +672,7 @@ export class Crowd {
       if (!companion && this.rnd() > 0.3 + this.graph.builtUp(this.tmp.x, this.tmp.z) / 14) continue;
       // On the footway, short of any building that overhangs it; on a side that has one free.
       const wl = Math.max(0, this.graph.walkway(e, s, 1) - 0.3), wr = Math.max(0, this.graph.walkway(e, s, -1) - 0.3);
-      const pathL = e.pedestrian || e.swL <= 0 || wl > e.halfW + 0.4, pathR = e.pedestrian || e.swR <= 0 || wr > e.halfW + 0.4;
+      const pathL = this.foot.ok(e, s, 1) && (e.pedestrian || e.swL <= 0 || wl > e.halfW + 0.4), pathR = this.foot.ok(e, s, -1) && (e.pedestrian || e.swR <= 0 || wr > e.halfW + 0.4);
       let side: 1 | -1 = this.rnd() < 0.5 ? 1 : -1;
       if (!companion && !(side > 0 ? pathL : pathR)) {
         side = side > 0 ? -1 : 1;
@@ -692,7 +700,7 @@ export class Crowd {
       // Families, friends and knots of men chatting outside a shop: people come in groups.
       if (!companion && this.rnd() < 0.38) {
         const k = 1 + Math.floor(this.rnd() ** 1.6 * 4);
-        for (let j = 0; j < k; j++) this.companion(p, px, pz, fill);
+        for (let j = 0; j < k; j++) this.companion(p, px, pz, fill, j);
       }
       return;
     }
@@ -725,8 +733,9 @@ export class Crowd {
    * footpath (straight off the road if they're on it). `away`: walk on away from them.
    */
   private rejoin(p: Ped, away?: { x: number; z: number } | null) {
-    const near = this.graph.nearest(p.x, p.z, 25, (e) => this.walkSet.has(e.id)) ?? this.graph.nearest(p.x, p.z, 40);
-    if (!near) {
+    const near = this.graph.nearest(p.x, p.z, 40, (e) => this.walkSet.has(e.id));
+    // (Up on a flyover the street below is no way back.)
+    if (!near || Math.abs(this.graph.sample(near.edge, near.s, this.tmp).y - p.y) > 2.5) {
       p.fadeDir = -1;
       p.role = 3;
       return;
@@ -849,8 +858,8 @@ export class Crowd {
 
   /**
    * Picks a slot's body and colours. `extra` is the turban, or grey hair on the elderly. What the
-   * crowd's logic has no say in (blouse, dupatta, shoes, moustache, glasses) follows from the rest,
-   * so it takes no random numbers.
+   * crowd's logic has no say in (face, hair, blouse, dupatta, shoes, bags; which men are office workers,
+   * constables or riders with a delivery box) follows from the rest, so it takes no random numbers.
    */
   private dress(slot: number, who: Pick<Look, 'fem' | 'kurta' | 'sikh' | 'saree' | 'age' | 'stick'>, top: number, bottom: number, skin: number, extra: number) {
     let h = (Math.imul(slot + 1, 0x9e3779b1) ^ Math.imul(top + skin, 0x85ebca6b) ^ extra) >>> 0;
@@ -859,8 +868,11 @@ export class Crowd {
       return (h ^= h >>> 13) >>> 0;
     };
     const pick = (a: readonly number[]) => a[next() % a.length];
-    const { fem, sikh, saree, age } = who, old = age === 'old', child = age === 'child';
-    const type: (typeof TYPES)[number] = sikh ? 'sikh' : saree ? 'saree' : fem ? 'salwar' : who.kurta ? 'kurta' : 'man';
+    const chance = (percent: number) => next() % 100 < percent, F = FEATURE;
+    const { fem, sikh, saree, age } = who, old = age === 'old', child = age === 'child', plain = !fem && !sikh && !who.kurta && !child;
+    // In a tucked-in shirt with belt and trousers: a Sikh man, a constable, or on the way to the office.
+    const police = plain && !old && chance(4), office = plain && !police && chance(30);
+    const type: (typeof TYPES)[number] = sikh || police || office ? 'sikh' : saree ? 'saree' : fem ? 'salwar' : who.kurta ? 'kurta' : 'man';
     this.types[slot] = TYPES.indexOf(type);
     const f = this.figures[slot], t = f.tints;
     t[0] = skin;
@@ -869,8 +881,42 @@ export class Crowd {
     t[3] = old && !sikh ? extra : old ? 0xc9c4bb : pick(HAIR);
     t[4] = sikh ? extra : saree ? pick(BLOUSES) : next() % 2 ? bottom : pick(SAREES);
     t[5] = pick(type === 'man' || type === 'sikh' ? SHOES : CHAPPALS);
-    f.features = (!child && !fem && next() % 100 < 55 ? FEATURE.moustache : 0) | (next() % 100 < (old ? 45 : child ? 4 : 12) ? FEATURE.glasses : 0) | (who.stick ? FEATURE.stick : 0);
-    f.head = child ? 1.22 : 1;
+    let bits = (chance(old ? 45 : child ? 4 : 12) ? F.glasses : 0) | (who.stick ? F.stick : 0);
+    if (child) {
+      // Off to school in uniform, or out to play.
+      const school = SCHOOL_BOTTOMS.includes(bottom);
+      f.face = FACES.child;
+      bits |= (fem ? F.plait : chance(60) ? F.parted : 0) | (school ? F.pack : 0);
+      if (school) t[4] = pick(PACKS);
+      if (school && fem) t[2] = 0xf4f1ea;
+    } else if (fem) {
+      const young = !old && chance(saree ? 35 : 60);
+      f.face = old ? FACES.granny : young ? FACES.girl : FACES.woman;
+      bits |= old || chance(saree ? 75 : 35) ? F.bun : F.plait;
+      if (!saree && (old || chance(young ? 50 : 85))) bits |= F.dupatta;
+      else if (!saree) t[2] = pick(DENIM);
+    } else {
+      const face = old ? (chance(65) ? FACES.old : FACES.middle) : chance(40) ? FACES.young : chance(50) ? FACES.rough : FACES.middle, beard = sikh || (who.kurta && chance(old ? 45 : 22));
+      f.face = face;
+      bits |= (beard ? F.beard : 0) | (beard || chance(face === FACES.young ? 35 : 65) ? F.moustache : 0);
+      if (sikh) bits |= F.turban;
+      else if (police) {
+        bits |= F.cap | F.moustache;
+        t[1] = t[2] = t[4] = KHAKI;
+        t[5] = 0x3a2418;
+      } else if (face !== FACES.old) bits |= chance(50) ? F.parted : face === FACES.young && type === 'man' ? F.mop : 0;
+      if (office) {
+        t[1] = pick(OFFICE);
+        t[2] = pick(DARK);
+        t[5] = 0x15161a;
+        if (chance(60)) bits |= F.bag;
+      } else if (type === 'man' && !old && chance(5)) {
+        bits |= F.box;
+        t[4] = t[1] = pick(BOXES);
+      }
+    }
+    f.features = bits;
+    f.head = child ? 1.2 : 1;
   }
 
   clear() {
@@ -901,8 +947,9 @@ export class Crowd {
     this.car.x += shift.x;
     this.car.z += shift.z;
     this.graph = graph;
-    this.walkable = graph.edges.filter((e) => e.len > 10 && (e.swL > 0 || e.swR > 0 || e.rank <= 1 || e.pedestrian));
-    this.walkSet = new Set(this.walkable.map((e) => e.id));
+    this.foot = onFoot(graph);
+    this.walkable = this.foot.list;
+    this.walkSet = this.foot.walk;
     this.boxes();
     const keep: Ped[] = [];
     for (const p of this.peds) {
@@ -1167,8 +1214,9 @@ export class Crowd {
   private planTurn(p: Ped) {
     const node = p.dir > 0 ? p.edge.b : p.edge.a;
     const adj = this.graph.adj[node].map((id) => this.graph.edges[id]).filter((e) => e !== p.edge && e.len > 6);
-    const walk = adj.filter((e) => this.walkSet.has(e.id));
-    const opts = walk.length ? walk : adj;
+    // (Never up a ramp or into the lanes of a road without a footpath: with nowhere else to go they turn round.)
+    const walkSide = (p.latTarget >= 0 ? 1 : -1) * p.dir;
+    const opts = adj.filter((e) => this.walkSet.has(e.id) && (e.a === node ? this.foot.ok(e, 5, walkSide) || this.foot.ok(e, 5, -walkSide) : this.foot.ok(e, e.len - 5, walkSide) || this.foot.ok(e, e.len - 5, -walkSide)));
     if (!opts.length) {
       p.next = p.edge;
       return;
@@ -1177,10 +1225,10 @@ export class Crowd {
     p.next = n;
     p.nextDir = n.a === node ? 1 : -1;
     // Offsets are in each edge's a→b frame: keep to the same side of the walker.
-    const walkSide = (p.latTarget >= 0 ? 1 : -1) * p.dir;
-    const side = (walkSide * p.nextDir) as 1 | -1;
     p.corner = Math.min(4, p.edge.len * 0.4, n.len * 0.4);
     const ns = p.nextDir > 0 ? p.corner : n.len - p.corner;
+    let side = (walkSide * p.nextDir) as 1 | -1;
+    if (!this.foot.ok(n, p.nextDir > 0 ? 5 : n.len - 5, side)) side = -side as 1 | -1;
     const room = Math.max(0, this.graph.walkway(n, ns, side) - 0.3);
     p.nextLat = side * Math.min(Math.abs(this.sideOffset(n, side)), room);
   }
@@ -1207,12 +1255,17 @@ export class Crowd {
         p.next = null;
       }
     }
+    // The footpath ahead runs into a ramp: turn back.
+    if (!p.crossing && ((this.frame + p.slot) & 15) === 0 && !this.foot.ok(p.edge, p.s + p.dir * 5, p.latTarget) && this.foot.ok(p.edge, p.s, p.latTarget)) {
+      p.dir = -p.dir as 1 | -1;
+      p.next = null;
+    }
     if (p.idle > 0) {
       p.idle -= dt;
       speed = 0;
     } else if (p.wait <= 0 && !p.crossing && this.rnd() < dt * 0.01) p.idle = 4 + this.rnd() * 12;
     // Crossing the road: stop at the kerb, look both ways (and wait for a gap), then walk straight across.
-    if (!p.crossing && p.wait <= 0 && p.dodge <= 0 && !p.edge.pedestrian && p.edge.rank >= 1 && this.rnd() < dt * 0.01 && this.crossHere(p)) {
+    if (!p.crossing && p.wait <= 0 && p.dodge <= 0 && !p.edge.pedestrian && p.edge.rank >= 1 && this.rnd() < dt * 0.01 && this.crossHere(p) && this.foot.ok(p.edge, p.s, p.lat >= 0 ? -1 : 1)) {
       p.wait = 1.1 + this.rnd() * 1.4;
       p.waited = 0;
     }
@@ -1311,6 +1364,7 @@ export class Crowd {
     p.y = ty + 0.03 + p.kerb;
     // A post or a parked car in the way: step round it (or wait, or turn back).
     if (dist < 50 && speed > 0.2 && !p.crossing && p.dodge <= 0 && ((this.frame + p.slot) & 3) === 0 && (this.posts || this.cars.length)) this.probe(p, t, wl, wr);
+    if (dist < 70 && !p.crossing && p.dodge <= 0 && ((this.frame + p.slot) & 3) === 0) this.makeSpace(p, t, wl, wr);
     // Bystanders near an accident stop and turn to stare.
     const inc = this.incident;
     if (inc.t > 0 && p.slot % 10 < 7) {
@@ -1329,6 +1383,32 @@ export class Crowd {
     p.idle = 0;
     const t = this.graph.sample(p.edge, p.s, this.tmp);
     if (((g.x - p.x) * t.dx + (g.z - p.z) * t.dz) * p.dir > 0 && !p.next) p.dir = -p.dir as 1 | -1;
+  }
+
+  /** Nobody stands in anybody else: whoever is closer than PERSONAL shuffles aside (those standing about, also along the path). */
+  private makeSpace(p: Ped, t: Sample, wl: number, wr: number) {
+    let ax = 0, az = 0;
+    for (const q of this.peds) {
+      const dx = p.x - q.x, dz = p.z - q.z, d2 = dx * dx + dz * dz;
+      if (d2 >= PERSONAL * PERSONAL || q === p || q.down > 0) continue;
+      const d = Math.sqrt(d2);
+      // (One right inside the other: which way each goes is settled by their numbers.)
+      if (d < 0.02) {
+        const k = p.slot > q.slot ? 1 : -1;
+        ax += t.dz * k + t.dx * k;
+        az += t.dz * k - t.dx * k;
+      } else {
+        ax += (dx / d) * (1 - d / PERSONAL);
+        az += (dz / d) * (1 - d / PERSONAL);
+      }
+    }
+    if (!ax && !az) return;
+    const push = (v: number) => Math.max(-0.07, Math.min(0.07, v * 0.25));
+    const side = push(ax * t.dz - az * t.dx), l = p.latTarget + side, e = p.edge;
+    // (Not off the footpath.)
+    const on = l > 0 ? e.swL : e.swR, kerb = e.halfW + 0.25;
+    if (l <= wl && l >= -wr && (e.pedestrian || on <= 0 || Math.abs(p.latTarget) < kerb || Math.abs(l) >= kerb)) p.latTarget = l;
+    if (p.idle > 0) p.s = Math.max(0.2, Math.min(e.len - 0.2, p.s + push(ax * t.dx + az * t.dz)));
   }
 
   /** Looks a step ahead along their line for something solid, and picks a sidestep round it. */
@@ -2539,7 +2619,9 @@ export class Crowd {
         }
       }
       const sc = p.size;
-      this.scl.set(sc * p.build, sc, sc * (0.55 + 0.45 * p.build));
+      // (Heavy people are broader; the rest of it is in front, see `fat`.)
+      const broad = 0.4 + 0.6 * p.build;
+      this.scl.set(sc * broad, sc, sc * (0.4 + 0.6 * broad));
       const down = p.down > 0;
       // Ease the joints toward this moment's pose.
       // Far away, re-pose every other frame (at twice the step); nobody can tell at 45 m.

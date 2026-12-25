@@ -11,6 +11,10 @@ export interface TrainDot {
 }
 
 export const ROUTE = '#b25cff';
+/** Fast-travel places. */
+export const TRAVEL = '#3fd0c9';
+/** Planes in the air, and on the ground. */
+export const FLYING = '#ffe14d', GROUNDED = '#eef2f5';
 const MONUMENT = '#e8b64c';
 
 type G = CanvasRenderingContext2D;
@@ -76,6 +80,42 @@ export function disc(g: G, x: number, y: number, r: number, color: string, glyph
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(glyph, x, y + 0.5);
+}
+
+/** A plane from above, nose along `angle` (0 = up the screen), `r` from its middle to its nose. */
+export function plane(g: G, x: number, y: number, angle: number, r: number, color: string) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(angle);
+  g.scale(r / 10, r / 10);
+  g.beginPath();
+  g.moveTo(0, -10);
+  g.quadraticCurveTo(1.5, -8.5, 1.5, -6);
+  g.lineTo(1.5, -2.8);
+  g.lineTo(9.6, 2.6);
+  g.lineTo(9.6, 4.4);
+  g.lineTo(1.5, 2);
+  g.lineTo(1.1, 6.6);
+  g.lineTo(3.8, 8.6);
+  g.lineTo(3.8, 10);
+  g.lineTo(0, 9);
+  g.lineTo(-3.8, 10);
+  g.lineTo(-3.8, 8.6);
+  g.lineTo(-1.1, 6.6);
+  g.lineTo(-1.5, 2);
+  g.lineTo(-9.6, 4.4);
+  g.lineTo(-9.6, 2.6);
+  g.lineTo(-1.5, -2.8);
+  g.lineTo(-1.5, -6);
+  g.quadraticCurveTo(-1.5, -8.5, 0, -10);
+  g.closePath();
+  g.lineJoin = 'round';
+  g.lineWidth = Math.min(2.5, 26 / r);
+  g.strokeStyle = 'rgba(0,0,0,0.75)';
+  g.stroke();
+  g.fillStyle = color;
+  g.fill();
+  g.restore();
 }
 
 /** A stunt ramp: a hazard-yellow wedge pointing the way it launches. */

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MAT } from './materials';
+import { merlonGeometry } from './monumentTextures';
 
 /**
  * Shared meshes for instanced map props (ids in scripts/map/mesh.ts PROP).
@@ -42,7 +43,7 @@ function canopy() {
   // Detail 1 (80 faces a blob, 400 a tree): the leaf cards hide its outline, and it is drawn
   // again for the sun's shadow, so detail 2 (900 a tree) was a quarter of a street's triangles.
   CANOPY.forEach(([x, y, z, r0], i) => {
-    const r = r0 * 0.82;
+    const r = r0 * 0.64;
     const g = jitter(new THREE.IcosahedronGeometry(r, 1), 0.3, 11 + i * 7);
     g.scale(1, 0.8, 1).translate(x, y, z);
     blobs.push(g);
@@ -67,11 +68,11 @@ const CANOPY: [number, number, number, number][] = [
  */
 function leafCards() {
   const rnd = rng(4242);
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [];
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [];
   const q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), n = new THREE.Vector3();
   for (const [cx, cy, cz, r] of CANOPY) {
     // Half as many cards as a first pass, each larger, for the same coverage.
-    const count = Math.round(r * r * 4.5);
+    const count = Math.round(r * r * 4.6);
     for (let i = 0; i < count; i++) {
       // A point on (and a little inside) the blob, upper half favoured.
       const u = rnd() * 2 - 1, th = rnd() * Math.PI * 2;
@@ -80,7 +81,9 @@ function leafCards() {
       const d = r * (0.72 + rnd() * 0.34);
       const c = new THREE.Vector3(cx, cy, cz).addScaledVector(n, d).multiply(new THREE.Vector3(1, 0.85, 1));
       c.y += cy * 0.15;
-      const size = 1.35 + rnd() * 1.0;
+      const size = 1.6 + rnd() * 1.1;
+      // Leaves deep in the crown and under it are in its own shade; those at the top catch the sun.
+      const shade = Math.min(1.25, 0.55 + 0.4 * ((d / r - 0.72) / 0.34) + 0.36 * Math.max(0, n.y) + (rnd() - 0.5) * 0.14), warm = (rnd() - 0.5) * 0.16;
       q.setFromEuler(e.set(rnd() * Math.PI, rnd() * Math.PI * 2, rnd() * Math.PI));
       const corners = [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]];
       const quad = corners.map(([x, y, a, b]) => {
@@ -92,6 +95,7 @@ function leafCards() {
         pos.push(x, y, z);
         uv.push(a, b);
         nor.push(n.x, n.y * 0.8 + 0.2, n.z);
+        col.push(shade * (1 + warm), shade, shade * (1 - warm));
       }
     }
   }
@@ -99,15 +103,21 @@ function leafCards() {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   return g;
 }
 
-/** A spray of pointed leaves (neem-like) on transparent canvas, pale so the instance tint sets the green. */
-function leafTexture() {
+/** A spray of pointed leaves (neem-like) on transparent canvas, pale so the instance tint sets the green. `solid`: a wall of them, for the inside of a crown. */
+function leafTexture(solid = false) {
   const c = document.createElement('canvas');
-  c.width = c.height = 256;
+  c.width = c.height = 512;
   const g = c.getContext('2d')!;
+  g.scale(2, 2);
   const rnd = rng(77);
+  if (solid) {
+    g.fillStyle = '#4b543e';
+    g.fillRect(0, 0, 256, 256);
+  }
   // Twigs.
   g.strokeStyle = 'rgba(70,60,40,0.9)';
   g.lineWidth = 3;
@@ -117,11 +127,12 @@ function leafTexture() {
     g.quadraticCurveTo(128 + (rnd() - 0.5) * 120, 140, 30 + rnd() * 196, 20 + rnd() * 90);
     g.stroke();
   }
-  for (let i = 0; i < 150; i++) {
-    const x = 20 + rnd() * 216, y = 14 + rnd() * 200;
-    if (Math.hypot(x - 128, y - 118) > 118) continue;
-    const l = 16 + rnd() * 16, w = 5 + rnd() * 4, a = rnd() * Math.PI * 2;
-    const shade = 150 + rnd() * 105;
+  // The ones behind first, darker.
+  for (let i = 0; i < (solid ? 420 : 330); i++) {
+    const x = 12 + rnd() * 232, y = 10 + rnd() * 226;
+    if (!solid && Math.hypot(x - 128, y - 118) > 118) continue;
+    const l = 13 + rnd() * 13, w = 4 + rnd() * 3.4, a = rnd() * Math.PI * 2;
+    const shade = 105 + (i / 330) * 95 + rnd() * 55;
     g.fillStyle = `rgb(${shade * 0.86 | 0},${shade | 0},${shade * 0.7 | 0})`;
     g.save();
     g.translate(x, y);
@@ -221,9 +232,8 @@ function glowTexture() {
   c.width = c.height = 128;
   const g = c.getContext('2d')!;
   const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, 'rgba(255,255,255,0.85)');
-  grad.addColorStop(0.35, 'rgba(255,255,255,0.35)');
-  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  // Fades to nothing without a visible rim on dark asphalt.
+  for (let k = 0; k <= 12; k++) grad.addColorStop(k / 12, `rgba(255,255,255,${(0.62 * (1 - (k / 12) ** 2) ** 2.6).toFixed(3)})`);
   g.fillStyle = grad;
   g.fillRect(0, 0, 128, 128);
   const t = new THREE.CanvasTexture(c);
@@ -345,7 +355,7 @@ function shrubBlob() {
 
 function shrubCards() {
   const rnd = rng(808);
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [];
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [];
   const q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3();
   for (let i = 0; i < 14; i++) {
     const th = rnd() * Math.PI * 2, u = rnd() * 0.9 + 0.1;
@@ -362,12 +372,15 @@ function shrubCards() {
       pos.push(x, y, z);
       uv.push(a, b);
       nor.push(n.x, n.y * 0.8 + 0.2, n.z);
+      const shade = 0.6 + u * 0.5;
+      col.push(shade, shade, shade);
     }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   return g;
 }
 
@@ -565,12 +578,17 @@ export function createPropKit(mats: THREE.Material[]): PropKit {
   barkMap.repeat.set(2, 3);
   const bark = new THREE.MeshStandardMaterial({ map: barkMap, roughness: 0.95 });
   // Inner crown is darker (self-shadowed); the cards carry the leaf detail.
-  const leaves = new THREE.MeshStandardMaterial({ color: 0x8a9a7a, roughness: 0.9 });
-  const leafCardsMat = new THREE.MeshStandardMaterial({ map: leafTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.75 });
+  const inside = leafTexture(true);
+  inside.wrapS = inside.wrapT = THREE.RepeatWrapping;
+  inside.repeat.set(4, 2);
+  const leaves = new THREE.MeshStandardMaterial({ map: inside, color: 0x9db07c, roughness: 1 });
+  const leafCardsMat = new THREE.MeshStandardMaterial({ map: leafTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 1, vertexColors: true, color: 0xe2ffb4 });
   const metal = new THREE.MeshStandardMaterial({ color: 0x6d7174, roughness: 0.5, metalness: 0.6 });
   const concrete = new THREE.MeshStandardMaterial({ color: 0x9a978f, roughness: 0.9, flatShading: true });
   const head = new THREE.MeshStandardMaterial({ color: 0x333333, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.4 });
   const pools = new THREE.MeshBasicMaterial({
+    // (Cooler than the lamps' own tint: their full sodium orange turned the road into a sunset.)
+    color: new THREE.Color(0.5, 0.66, 0.95),
     map: glowTexture(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, fog: true,
   });
@@ -583,8 +601,8 @@ export function createPropKit(mats: THREE.Material[]): PropKit {
   const kinds: PropPart[][] = [
     // 0 tank: unit cylinder, base at y = 0.
     [{ geo: new THREE.CylinderGeometry(1, 1, 1, 10).translate(0, 0.5, 0), mat: tank, tinted: true, shadow: true }],
-    // 1 merlon: box with half extents 1, base at y = 0.
-    [{ geo: new THREE.BoxGeometry(2, 2, 2).translate(0, 1, 0), mat: mats[MAT.redstone], tinted: false, shadow: true }],
+    // 1 merlon: a pointed blade, half extents 1, base at y = 0 (tinted: red sandstone, plaster, marble).
+    [{ geo: merlonGeometry(), mat: mats[MAT.oldstone], tinted: true, shadow: true }],
     // 2 tree
     [
       { geo: trunk(), mat: bark, tinted: false, shadow: true },

@@ -170,7 +170,7 @@ export class Blast {
   }
 
   /** One tumbling fragment. */
-  chunk(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, ground: number) {
+  chunk(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, ground: number, life = 3 + Math.random() * 3) {
     const b = this.dbNext * 11, d = this.db;
     this.dbNext = (this.dbNext + 1) % DEBRIS;
     d[b] = x;
@@ -180,7 +180,7 @@ export class Blast {
     d[b + 4] = vy;
     d[b + 5] = vz;
     d[b + 6] = 0;
-    d[b + 7] = 3 + Math.random() * 3;
+    d[b + 7] = life;
     d[b + 8] = size;
     d[b + 9] = rnd(12);
     d[b + 10] = ground;

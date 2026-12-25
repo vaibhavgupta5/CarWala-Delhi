@@ -2,12 +2,13 @@ import { readPad } from '../input/Input';
 import { areaAt, areaById, areaRect } from '../world/zones';
 import type { Blip, Minimap } from './Minimap';
 import {
-  AREA_COLOUR, Declutter, findPlaces, fit, fmtDist, pickHit, placeGroups, plain, screenToWorld, spotArea, STREET_K, streetLabels, worldToScreen, zoomAbout,
-  type PlaceGroup, type PlaceRow, type Spot, type View,
+  AREA_COLOUR, Declutter, findPlaces, fit, fmtDist, openSpace, pickHit, placeGroups, plain, screenToWorld, spotArea, squareOf, STREET_K, streetLabels, worldToScreen, zoomAbout,
+  type PlaceGroup, type PlaceRow, type Rect, type Spot, type View,
 } from './delhiMap';
 import { arrowNav, h, padNav } from './dom';
 import { SCALE } from './MapTiles';
-import { arrow, disc, monument, ramp, routeLine, train, ROUTE } from './mapIcons';
+import { arrow, disc, monument, plane, ramp, routeLine, train, FLYING, GROUNDED, ROUTE, TRAVEL } from './mapIcons';
+import { COLORS } from './mapPaint';
 
 /** Layers, in legend order: key, label, colour, glyph (markup). */
 const LAYERS = [
@@ -18,6 +19,7 @@ const LAYERS = [
   { key: 'travel', label: 'Fast travel', color: '#3fd0c9', glyph: '»' },
   { key: 'metro', label: 'Metro stations', color: '#c8102e', glyph: 'M' },
   { key: 'trains', label: 'Trains', color: '#c23a2e', glyph: '▬' },
+  { key: 'planes', label: 'Planes', color: GROUNDED, glyph: '✈' },
   { key: 'ramps', label: 'Stunt ramps', color: '#f2c200', glyph: '◭' },
   { key: 'landmark', label: 'Monuments', color: '#e8b64c', glyph: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 14V5h2v3a5 5 0 0 1 4.2-4.8V1h1.6v2.2A5 5 0 0 1 13 8V5h2v9H9.8v-3a1.8 1.8 0 0 0-3.6 0v3z" fill="#3a2410"/></svg>' },
   { key: 'places', label: 'Names', color: '#e8e8e8', glyph: 'Aa' },
@@ -34,7 +36,6 @@ const EVENT_ICON: Record<string, { color: string; glyph: string; name: string }>
   delivery: { color: '#7ddc6a', glyph: '▣', name: 'Delivery' },
 };
 
-const TRAVEL = '#3fd0c9';
 const UI = '"Barlow Condensed", system-ui, sans-serif';
 const FONT = {
   area: `800 21px ${UI}`, spot: `700 15px ${UI}`, event: `700 14px ${UI}`, sight: `700 14px ${UI}`, metro: `700 13px ${UI}`,
@@ -45,6 +46,7 @@ const PLACE_K: Record<string, number> = { landmark: 0.22, place: 0.26, flyover: 
 /** Closer in than this the areas' names give way to the places in them. */
 const AREA_K = 0.2;
 const MAX_K = 3.8;
+const UNBUILT = 'Not built yet';
 
 /** Something with a place on the map: its icon and name show when there is room for them. */
 interface Item {
@@ -162,9 +164,14 @@ export class BigMap {
   private headText = '';
   private legendOpen = false;
   private last = 0;
-  private sea: CanvasPattern | null = null;
+  private grey: CanvasPattern | null = null;
+  /** The map's own square, and the widest part of it with nothing built. */
+  private square: Rect;
+  private open0: { x: number; z: number; r: number };
 
   constructor(private map: Minimap) {
+    this.square = squareOf(map.graph.bounds);
+    this.open0 = openSpace(this.square, map.land);
     const saved = JSON.parse(localStorage.getItem('carwala.mapLayers') ?? '{}') as Partial<Record<LayerKey, boolean>>;
     this.layers = Object.fromEntries(LAYERS.map((l) => [l.key, saved[l.key] ?? true])) as Record<LayerKey, boolean>;
     this.find = h('input.bm-find', { type: 'text', placeholder: 'Find a place', autocomplete: 'off', spellcheck: false, 'aria-label': 'Find a place by name', enterkeyhint: 'search' });
@@ -218,7 +225,7 @@ export class BigMap {
     this.drawHead();
     this.resize();
     this.build();
-    this.view = this.framed(p.x, p.z, Math.min(1.6, Math.max(0.4, this.view.k)));
+    this.view = { ...this.whole };
     return true;
   }
 
@@ -234,11 +241,14 @@ export class BigMap {
     // (And between the top bar and the prompts, and clear of the legend when that is open.)
     const p = this.panel.getBoundingClientRect(), top = this.head.offsetHeight, side = this.legendOpen && this.W > 900 ? this.legend.offsetWidth + 14 : 0, foot = this.hint.offsetHeight ? 48 : 0, { W, H } = this;
     this.room = p.width > W * 0.7 ? { x: 0, y: top, w: W, h: Math.max(120, p.top - top) } : { x: p.right, y: top, w: W - p.right - side, h: H - top - foot };
-    const f = fit(this.map.graph.bounds, this.room.w, this.room.h, Math.min(24, H * 0.04));
+    const f = fit(this.square, this.room.w, this.room.h, Math.min(24, H * 0.04));
+    const all = this.view.k <= this.whole.k * 1.02;
     this.whole = this.framed(f.cx, f.cz, f.k);
+    // (Still all of it after a phone is turned.)
+    if (all) this.view = { ...this.whole };
     this.el.style.setProperty('--mx', `${this.room.x + this.room.w / 2}px`);
     this.el.style.setProperty('--my', `${this.room.y + this.room.h / 2}px`);
-    this.sea = null;
+    this.grey = null;
   }
 
   /** The view with (x, z) in the middle of the free part of the screen. */
@@ -317,7 +327,7 @@ export class BigMap {
         this.zoomTo = null;
       }
     }
-    const b = this.map.graph.bounds, m = this.framed(0, 0, v.k);
+    const b = this.square, m = this.framed(0, 0, v.k);
     v.cx = Math.max(b[0] + m.cx, Math.min(b[2] + m.cx, v.cx));
     v.cz = Math.max(b[1] + m.cz, Math.min(b[3] + m.cz, v.cz));
   }
@@ -637,7 +647,7 @@ export class BigMap {
     const { map } = this;
     const some: Record<LayerKey, unknown> = {
       you: 1, waypoint: 1, event: map.blips.some((b) => b.kind !== 'checkpoint'), checkpoint: map.checkpoints.length, travel: this.spots.length, metro: map.stations.length,
-      trains: map.trains.length, ramps: map.ramps.length, landmark: map.monuments.length, places: 1, players: map.remotes.length,
+      trains: map.trains.length, planes: 1, ramps: map.ramps.length, landmark: map.monuments.length, places: 1, players: map.remotes.length,
     };
     const folded = !this.legendOpen;
     this.legend.classList.toggle('folded', folded);
@@ -834,12 +844,14 @@ export class BigMap {
     hits.length = 0;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // The sea round the city, with faint swell lines that move with the map.
-    const bounds = map.graph.bounds, [ox, oy] = S(bounds[2], bounds[3]);
-    this.sea ??= this.seaPattern();
-    this.sea?.setTransform(new DOMMatrix([1, 0, 0, 1, ox, oy]));
-    g.fillStyle = this.sea ?? '#0f2b45';
+    // All of Delhi as one square, grey where nothing is built, with faint hatching that moves with the map.
+    const bounds = map.graph.bounds, [ox, oy] = S(bounds[2], bounds[3]), q = this.square, [ql, qt] = S(q[2], q[3]), qs = (q[2] - q[0]) * k;
+    g.fillStyle = '#15181b';
     g.fillRect(0, 0, W, H);
+    this.grey ??= this.greyPattern();
+    this.grey?.setTransform(new DOMMatrix([1, 0, 0, 1, ql, qt]));
+    g.fillStyle = this.grey ?? COLORS.unbuilt;
+    g.fillRect(ql, qt, qs, qs);
 
     // The city's picture, with a cool wash over it for the pause-map look.
     const s = k / SCALE;
@@ -851,15 +863,31 @@ export class BigMap {
     map.tiles.draw(g, map.tiles.levelFor(k * dpr, W * dpr, H * dpr), -ox / s, -oy / s, W / s, H / s);
     g.restore();
     g.fillStyle = 'rgba(30, 70, 120, 0.2)';
-    g.fillRect(0, 0, W, H);
+    for (const [x0, z0, x1, z1] of map.land) {
+      const [l, t] = S(x1, z1);
+      g.fillRect(l, t, (x1 - x0) * k, (z1 - z0) * k);
+    }
+    g.lineWidth = 2;
+    g.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    g.strokeRect(ql, qt, qs, qs);
+    this.drawUnbuilt(S, k);
     this.drawAreas(S, k);
 
     if (L.waypoint && map.route) routeLine(g, map.route, (x) => W / 2 + (v.cx - x) * k, (z) => H / 2 + (v.cz - z) * k, 5, 2, v.cx, v.cz, Math.max(W, H) / 2 / k + 20);
-    if (L.trains) for (const t of map.trains) {
+    // Trains, ramps and parked planes are close-in details: with the whole city in view they would bury it.
+    if (L.trains && k > 0.08) for (const t of map.trains) {
       const [x, y] = S(t.x, t.z);
       if (!off(x, y)) train(g, x, y, t, k < 0.15 ? 3 : 4.5);
     }
-    // Ramps are a close-in detail: with the whole city in view they would bury it.
+    if (L.planes) for (const p of map.planes) {
+      const up = p.y > 3;
+      if (p.y < -100 || (!up && k < 0.07) || p.x < q[0] || p.x > q[2] || p.z < q[1] || p.z > q[3]) continue;
+      const [x, y] = S(p.x, p.z);
+      if (off(x, y)) continue;
+      const r = up ? 9 : Math.max(3.5, Math.min(13, 24 * k));
+      plane(g, x, y, Math.atan2(-Math.cos(p.yaw), -Math.sin(p.yaw)) + Math.PI / 2, r, up ? FLYING : GROUNDED);
+      if (up || k > 0.3) hits.push({ x, y, r, title: 'Plane', sub: up ? 'In the air' : 'On the ground' });
+    }
     if (L.ramps && k > 0.35) for (const r of map.ramps) {
       const [x, y] = S(r.x, r.z);
       if (off(x, y)) continue;
@@ -889,6 +917,7 @@ export class BigMap {
       g.fillStyle = 'rgba(255,255,255,0.14)';
       g.fill();
       arrow(g, x, y, Math.atan2(-Math.cos(map.player.yaw), -Math.sin(map.player.yaw)) + Math.PI / 2, '#fff', 11);
+      if (k < 0.1) this.pill(x, y - 24, 'You', '#fff', '#0b0d12');
       hits.push({ x, y, r: 12, title: 'You', sub: '' });
     }
     this.drawScale(k);
@@ -906,21 +935,32 @@ export class BigMap {
     if (id !== this.openArea && this.groups.some((q) => q.area.id === id)) this.openUp(id);
   }
 
-  private seaPattern() {
+  private greyPattern() {
     const c = document.createElement('canvas');
-    c.width = c.height = 48;
+    c.width = c.height = 12;
     const g = c.getContext('2d')!;
-    g.fillStyle = '#0f2b45';
-    g.fillRect(0, 0, 48, 48);
-    g.strokeStyle = 'rgba(120, 180, 230, 0.07)';
-    g.lineWidth = 1.2;
+    g.fillStyle = COLORS.unbuilt;
+    g.fillRect(0, 0, 12, 12);
+    g.strokeStyle = 'rgba(0, 0, 0, 0.13)';
+    g.lineWidth = 1.5;
     g.beginPath();
-    for (const y of [12, 36]) {
-      g.moveTo(0, y);
-      g.bezierCurveTo(12, y - 4, 24, y + 4, 48, y);
+    for (const o of [-12, 0, 12]) {
+      g.moveTo(o - 1, 13);
+      g.lineTo(o + 13, -1);
     }
     g.stroke();
     return this.g.createPattern(c, 'repeat');
+  }
+
+  /** Says what the grey is, in the widest part of it. */
+  private drawUnbuilt(S: Project, k: number) {
+    const { g } = this, o = this.open0, [x, y] = S(o.x, o.z), w = this.width(FONT.place, UNBUILT);
+    if (o.r * k * 2 < w + 16) return;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = FONT.place;
+    g.fillStyle = 'rgba(255, 255, 255, 0.5)';
+    g.fillText(UNBUILT, x, y);
   }
 
   /** The areas, tinted in their colours while the whole city is in view; the one under the pointer brighter. */

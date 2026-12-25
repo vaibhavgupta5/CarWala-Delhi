@@ -56,6 +56,24 @@ export function fit(b: [number, number, number, number], w: number, h: number, p
   return { cx: (b[0] + b[2]) / 2, cz: (b[1] + b[3]) / 2, k };
 }
 
+/** The square round `b`: the big map's own shape, whatever parts of it are built. */
+export function squareOf(b: Rect): Rect {
+  const r = (Math.max(b[2] - b[0], b[3] - b[1]) / 2) * 1.04, x = (b[0] + b[2]) / 2, z = (b[1] + b[3]) / 2;
+  return [x - r, z - r, x + r, z + r];
+}
+
+/** The middle of the widest open space in `all` that none of `land` covers, and how far it is clear. */
+export function openSpace(all: Rect, land: readonly Rect[]) {
+  let best = { x: 0, z: 0, r: 0 };
+  const step = (all[2] - all[0]) / 60;
+  for (let x = all[0]; x <= all[2]; x += step)
+    for (let z = all[1]; z <= all[3]; z += step) {
+      const r = Math.min(x - all[0], all[2] - x, z - all[1], all[3] - z, ...land.map((l) => toRect(l, x, z)));
+      if (r > best.r) best = { x, z, r };
+    }
+  return best;
+}
+
 /** A distance as a driving game shows it: "40 m", "850 m", "1.2 km", "12 km". */
 export function fmtDist(m: number) {
   if (!Number.isFinite(m) || m < 0) return '–';

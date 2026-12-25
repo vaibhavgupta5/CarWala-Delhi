@@ -2,9 +2,10 @@ import * as THREE from 'three/webgpu';
 import {
   pass, renderOutput, uniform, vec2, vec3, vec4, uv, smoothstep, length, mix, float, luminance, mrt, output, velocity,
   Fn, If, Loop, Break, getViewPosition, getScreenPosition, dFdx, dFdy, normalize, cross, abs, dot, reflect, min, max,
-  floor, fract, sin, time, pow, mx_noise_float,
+  floor, fract, sin, time, pow, mx_noise_float, clamp, textureSize,
 } from 'three/tsl';
 import { wetU, puddleMask } from '../env/Wet';
+import { waterSlope } from '../env/Water';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
@@ -34,7 +35,7 @@ const PRESETS: Record<Quality, Preset> = {
   low: { pr: 0.75, shadow: 1024, bloom: false, aa: 'fxaa', ao: 0, msaa: 0 },
   medium: { pr: 1, shadow: 2048, bloom: true, aa: 'smaa', ao: LIGHT_AO, msaa: 4 },
   high: { pr: 1.5, shadow: 2048, bloom: true, aa: 'smaa', ao: 0.5, msaa: 4 },
-  ultra: { pr: 2, shadow: 4096, bloom: true, aa: 'smaa', ao: 0.75, msaa: 4 },
+  ultra: { pr: 2, shadow: 4096, bloom: true, aa: 'smaa', ao: 0.5, msaa: 4 },
 };
 
 /**
@@ -160,7 +161,23 @@ export class Post {
       aoPass.thickness.value = 1.5;
       aoPass.samples.value = p.ao >= 0.75 ? 16 : p.ao >= 0.5 ? 12 : 8;
       aoPass.useTemporalFiltering = taa;
-      const occ = mix(float(1), aoPass.getTextureNode().r, this.aoStrength);
+      // Few samples a pixel leave a speckle that repeats every few pixels: averaged away over four taps,
+      // each counting only if it lies on the same surface (so no halos round a car or a post).
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const aoTex = aoPass.getTextureNode() as any, inv = uniform(this.camera.projectionMatrixInverse);
+      const smooth = Fn(() => {
+        const at = uv(), px = vec2(1).div(vec2(textureSize(aoTex) as never));
+        const z = getViewPosition(at, depth.sample(at).r, inv).z.toVar();
+        const sum = aoTex.sample(at).r.mul(0.5).toVar(), w = float(0.5).toVar();
+        for (const [x, y] of [[-1.5, -0.5], [0.5, -1.5], [1.5, 0.5], [-0.5, 1.5]]) {
+          const q = at.add(px.mul(vec2(x, y)));
+          const k = max(float(1).sub(abs(getViewPosition(q, depth.sample(q).r, inv).z.sub(z)).div(z.negate().mul(0.02).add(0.05))), 0).toVar();
+          sum.addAssign(aoTex.sample(q).r.mul(k));
+          w.addAssign(k);
+        }
+        return sum.div(w);
+      })();
+      const occ = mix(float(1), smooth, this.aoStrength);
       const c = scenePass.getTextureNode('output');
       color = vec4(c.rgb.mul(occ), c.a);
     }
@@ -180,7 +197,11 @@ export class Post {
     const out = renderOutput(hdr);
     const g = this.grade;
     const graded = (() => {
-      const rgb = out.rgb;
+      // AgX is gentle and greyish: an S-curve gives the picture back its depth, with cool shadows and warm lights.
+      const flat = clamp(out.rgb, 0, 1);
+      const curve = mix(flat, flat.mul(flat).mul(vec3(3).sub(flat.mul(2))), 0.42);
+      const tone = luminance(curve);
+      const rgb = curve.add(mix(vec3(-0.008, 0, 0.014), vec3(0.012, 0.004, -0.012), tone));
       const l = luminance(rgb);
       const sat = mix(vec3(l), rgb, g.saturation);
       const warm = sat.add(vec3(g.warmth, g.warmth.mul(0.3), g.warmth.mul(-0.6)));
@@ -214,8 +235,10 @@ export class Post {
     const glow = this.preset.bloom && this.bloomNode ? (this.bloomNode as unknown as { getTextureNode(): any }).getTextureNode() : null;
     return Fn(() => {
       const res = vec4(hdr).toVar();
-      If(wetU.wet.greaterThan(0.03), () => {
-        const uvc = uv();
+      const uvc = uv();
+      // Ponds and fountains mark themselves with an alpha of 0 (Water.ts); they mirror in any weather.
+      const lake = float(1).sub(clamp(sceneTex.sample(uvc).a, 0, 1)).toVar();
+      If(wetU.wet.greaterThan(0.03).or(lake.greaterThan(0.5)), () => {
         const vp = getViewPosition(uvc, depth.sample(uvc).r, projInv).toVar();
         const nv = normalize(cross(dFdx(vp), dFdy(vp)));
         const upV = viewM.mul(vec4(0, 1, 0, 0)).xyz.toVar();
@@ -229,9 +252,9 @@ export class Post {
         const cosV = max(dot(V.negate(), upV), 0);
         const fres = float(0.02).add(pow(float(1).sub(cosV), 5).mul(0.98));
         const pud = puddleMask(wp.xz, wetU.puddle);
-        const k = flat.mul(fres).mul(wetU.wet.mul(0.3).add(pud.mul(wetU.wet).mul(0.6))).toVar();
+        const k = flat.mul(fres).mul(mix(wetU.wet.mul(0.3).add(pud.mul(wetU.wet).mul(0.6)), float(1.15), lake)).min(1).toVar();
         // Water is never a perfect mirror: a slow sideways wobble (more on the bare wet asphalt).
-        const wob = mx_noise_float(vec3(wp.x.mul(2.2), 0, wp.z.mul(2.2))).mul(mix(0.009, 0.003, pud));
+        const wob = mix(mx_noise_float(vec3(wp.x.mul(2.2), 0, wp.z.mul(2.2))).mul(mix(0.009, 0.003, pud)), waterSlope(wp.xz).x.mul(0.35), lake);
         If(k.greaterThan(0.01), () => {
           const R = reflect(V, upV).toVar();
           const pos = vp.add(upV.mul(0.04)).toVar();
@@ -369,6 +392,10 @@ export class Post {
     this.camera.updateProjectionMatrix();
   }
 
+  /** The last drop in resolution, until it is known whether it helped; seconds left of not trying again. */
+  private trial: { dyn: number; avg: number } | null = null;
+  private pinned = 0;
+
   /** Call once per frame with the last frame's duration (ms). */
   private failScale = 1;
   private slow = 0;
@@ -391,7 +418,7 @@ export class Post {
   private thin(dt: number) {
     this.late = this.frameAvg > 20 ? this.late + dt : 0;
     this.early = this.frameAvg < 17.4 && pacing.divisor === 1 ? this.early + dt : 0;
-    if (this.trim < 2 && this.late > 3 && this.dyn <= 0.851) {
+    if (this.trim < 2 && this.late > 3 && (this.dyn <= 0.851 || this.pinned > 0)) {
       if (this.trimAge < 15) this.patience = Math.min(300, this.patience * 2);
       this.trim++;
       this.late = this.trimAge = 0;
@@ -423,12 +450,31 @@ export class Post {
         console.info(`Post: ${this.preset.ao ? 'lighter' : 'no'} ambient occlusion and no multisampling, to hold the frame rate`);
       }
     } else this.slow = 0;
+    this.pinned -= dt;
     this.holdTimer -= dt;
     if (this.holdTimer > 0) return;
     // frameMs is the frame interval, so at vsync it sits near 16.7 ms: drop
     // when frames are being missed, creep back up after a calm spell, and
     // remember the scale that failed so it doesn't oscillate.
     this.failAge += dt;
+    // Did fewer pixels help? If frames take as long as before, the processor is what's slow: a blurred picture
+    // would buy nothing, so take the sharp one back and leave it for a while (thin() cuts the work instead).
+    const was = this.trial;
+    if (was) {
+      this.trial = null;
+      if (this.frameAvg > was.avg * 0.93) {
+        this.dyn = was.dyn;
+        this.pinned = 45;
+        this.holdTimer = 2;
+        this.applySize();
+        this.remember();
+        return;
+      }
+    }
+    if (this.pinned > 0) {
+      pacing.resAtFloor = this.trim === 2;
+      return;
+    }
     let next = this.dyn;
     // With the street already thinned out too (a laptop saving battery, say), half resolution beats a slideshow.
     const floor = this.shed || this.preset.ao === 0 ? (this.trim === 2 ? 0.5 : 0.65) : 0.8;
@@ -447,7 +493,8 @@ export class Post {
       if (this.dyn + 0.08 <= cap || cap === 1) next = Math.min(1, this.dyn + 0.08);
     }
     if (next !== this.dyn) {
-      this.holdTimer = next < this.dyn ? 1.5 : 4;
+      this.trial = next < this.dyn ? { dyn: this.dyn, avg: this.frameAvg } : null;
+      this.holdTimer = next < this.dyn ? 2.5 : 4;
       this.dyn = next;
       this.applySize();
       this.remember();

@@ -5,9 +5,9 @@ import { buildCar, defaultLook, type BuiltCar } from '../cars/CarModel';
 import { bakedCar, loadCar } from '../cars/baked';
 import { Distant } from '../cars/distant';
 import { carById } from '../cars/catalog';
-import { fitToFight, FOLDED, J, LEG, lineBlocked, moveAmount, NJ, phaseRate, runBlend, walkPose } from './crowdLogic';
+import { fitToFight, FOLDED, J, LEG, lineBlocked, moveAmount, NJ, onFoot, phaseRate, runBlend, walkPose } from './crowdLogic';
 import { buildSuvExtras } from './gangMeshes';
-import { FEATURE, GANG_TYPES, makeLook, People, peopleLod, peopleShadow, type Look } from './people';
+import { FACES, FEATURE, GANG_TYPES, makeLook, People, peopleLod, peopleShadow, type Look } from './people';
 import { NpcBoxes, inertiaOf, satBoxes, shareHit, type Body2, type HitTaker, type Share } from './contacts';
 import type { GunTarget } from '../game/Weapons';
 
@@ -29,9 +29,9 @@ const DESPAWN = 165;
 const AWAY = { posh: 58, street: 30 } as const;
 const GIVE_UP = 1.2;
 /** The most damage (0..1) one row with a gang can do to the player's car: tense, never a wreck. */
-const DAMAGE_CAP = 0.14;
-const BULLET_DAMAGE = 0.006;
-const LATHI_DAMAGE = 0.008;
+const DAMAGE_CAP = 0.07;
+const BULLET_DAMAGE = 0.003;
+const LATHI_DAMAGE = 0.004;
 /** Least time between two rows the player did nothing to start (s). */
 const UNPROVOKED_GAP = 45;
 /** Longest chase by car (s), and how far ahead shakes it off (m). */
@@ -53,7 +53,11 @@ const SKINS = [0xb07a55, 0x9a6845, 0x8a5a3c, 0x7d5236];
 function dressed(posh: boolean, boss: boolean, band: boolean): Look {
   const l = makeLook();
   l.tints.set([SKINS[Math.floor(Math.random() * SKINS.length)], ...(posh ? [0x121217, 0x121217, 0x0f0c0b, boss ? 0xe0ae48 : 0x34363c, 0x08080a] : [0xfaf8f2, 0xf3efe3, 0x0f0c0b, 0xc22a2a, 0x4a2a16])]);
-  l.features = (posh ? FEATURE.legs : 0) | (posh && boss ? FEATURE.scarf : 0) | (band ? FEATURE.band : 0);
+  // Hard faces: the boss has gone grey in the trade, some of the street men are bald.
+  l.face = boss ? FACES.middle : Math.random() < 0.55 ? FACES.rough : !posh && Math.random() < 0.4 ? FACES.old : FACES.middle;
+  l.fat = boss ? 0.06 : Math.random() ** 2 * 0.05;
+  if (!posh && !band && l.face !== FACES.old && Math.random() < 0.6) l.features = FEATURE.mop;
+  l.features |= (posh ? FEATURE.legs : 0) | (posh && boss ? FEATURE.scarf : 0) | (band ? FEATURE.band : 0);
   return l;
 }
 /** What each weapon is among the body's parts (Weapon). */
@@ -289,7 +293,7 @@ export class Gangs implements HitTaker {
   private hurt = 0;
   private unprovoked = 30;
   private graph: RoadGraph;
-  private walkOk = (e: Edge) => e.len > 10 && (e.swL > 0 || e.swR > 0 || e.rank <= 1 || e.pedestrian);
+  private walkOk = (e: Edge) => onFoot(this.graph).walk.has(e.id);
   private carOk = (e: Edge) => !e.pedestrian && e.cls !== 'footway' && e.halfW >= 2.6;
   /** Height a nearest-road lookup must be close to (so a flyover overhead isn't taken for the street). */
   private atY = 0;
@@ -580,7 +584,10 @@ export class Gangs implements HitTaker {
     if (n < 2 || this.groups.length >= GROUPS) return null;
     const g = this.graph;
     const wl = g.walkway(edge, s, 1), wr = g.walkway(edge, s, -1);
-    const side = wl > wr ? 1 : -1;
+    // On a side that doesn't run into a flyover's ramp.
+    const foot = onFoot(g), left = foot.ok(edge, s, 1), right = foot.ok(edge, s, -1);
+    if (latWant === undefined && !left && !right) return null;
+    const side = left === right ? (wl > wr ? 1 : -1) : left ? 1 : -1;
     const sw = side > 0 ? edge.swL : edge.swR;
     const lat = latWant ?? side * clamp(edge.halfW + (sw > 0 ? sw * 0.5 : -0.9), 0.4, Math.max(0.5, (side > 0 ? wl : wr) - 0.6));
     const at = g.sample(edge, s, this.s0);
@@ -975,13 +982,15 @@ export class Gangs implements HitTaker {
   private leadWalk(g: Group, b: Man, dt: number) {
     const gr = this.graph;
     const v = g.kind === 'posh' ? 1.0 : 1.15;
+    const foot = onFoot(gr);
+    if (!foot.ok(g.edge, g.s + g.dir * 6, g.lat) && foot.ok(g.edge, g.s, g.lat)) g.dir = -g.dir as 1 | -1;
     let rem = g.dir > 0 ? g.edge.len - g.s : g.s;
     if (rem < 1.5) {
       const node = g.dir > 0 ? g.edge.b : g.edge.a;
       let pick: Edge | null = null, n = 0;
       for (const id of gr.adj[node]) {
         const e = gr.edges[id];
-        if (e === g.edge || !this.walkOk(e)) continue;
+        if (e === g.edge || !this.walkOk(e) || !foot.ok(e, e.a === node ? 6 : e.len - 6, Math.sign(g.lat) * g.dir * (e.a === node ? 1 : -1))) continue;
         if (Math.random() < 1 / ++n) pick = e;
       }
       if (pick) {

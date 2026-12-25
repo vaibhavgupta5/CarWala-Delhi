@@ -3,7 +3,7 @@
  * as in scripts/planes/build-planes.ts: the body's left side (nose to the left), its right side
  * (nose to the right), the fin, then plain colours and the fan. The airlines are made up.
  */
-export const LIVERIES = ['IndiVo', 'Air Vindia', 'Mistara', 'charter'] as const;
+export const LIVERIES = ['IndiVo', 'Air Vindia', 'Mistara', 'charter', 'Clue Dart Cargo'] as const;
 const W = 2048, H = 512, SIDE_W = 1592, SIDE_H = 200, FIN = { x: 1608, y: 6, w: 432, h: 388 };
 
 interface Paint {
@@ -118,6 +118,25 @@ const PAINTS: Paint[] = [
     side(g, x) {
       sweep(g, x, '#1b2a41', [[0, 132], [0.6, 128], [0.9, 60], [1, 30]], [[1, 60], [0.9, 92], [0.6, 143], [0, 140]]);
       sweep(g, x, '#b8923a', [[0, 146], [0.6, 149], [0.9, 98], [1, 66]], [[1, 72], [0.9, 104], [0.6, 154], [0, 150]]);
+    },
+  },
+  {
+    // A freighter: no windows.
+    name: 'CLUE DART', reg: 'VT-CDC', body: '#f7f7f4', belly: '#12418f', main: '#12418f', accent: '#ffd21f', text: '#12418f', font: 'italic 800', pitch: 22.6, win: [0, 0], px: [42.3, 32], doors: [0.115, 0.2], windows: [1, 0],
+    fin(g, w, h) {
+      g.fillStyle = '#12418f';
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = '#ffd21f';
+      g.beginPath();
+      g.moveTo(w * 0.2, h);
+      g.lineTo(w * 0.95, h * 0.42);
+      g.lineTo(w * 0.95, h * 0.62);
+      g.lineTo(w * 0.52, h);
+      g.fill();
+    },
+    side(g, x) {
+      sweep(g, x, '#12418f', [[0.5, 200], [0.74, 120], [0.86, 0]], [[1, 0], [1, 200]]);
+      sweep(g, x, '#ffd21f', [[0.46, 200], [0.72, 112], [0.842, 0]], [[0.86, 0], [0.74, 120], [0.5, 200]]);
     },
   },
 ];

@@ -252,13 +252,28 @@ export class Boundary {
       // Faces the way into the map, just off the wall's inner face.
       const yaw = Math.atan2(s.n[0], s.n[1]);
       const off = OUT - 0.75;
-      const px = s.at[0] - s.n[0] * off, pz = s.at[1] - s.n[1] * off;
-      faces.push(plane.rotateY(yaw).translate(px, 4.3, pz));
-      backs.push(new THREE.BoxGeometry(W + 0.3, H + 0.3, 0.18).rotateY(yaw).translate(px - s.n[0] * 0.1, 4.3, pz - s.n[1] * 0.1));
+      if (s.stand) {
+        // On its own two posts beside a road, half the size.
+        const K = 0.62, tx = s.n[1], tz = -s.n[0], Y = 3.2;
+        faces.push(plane.scale(K, K, K).rotateY(yaw).translate(s.at[0], Y, s.at[1]));
+        backs.push(new THREE.BoxGeometry(W * K + 0.15, H * K + 0.15, 0.1).rotateY(yaw).translate(s.at[0] - s.n[0] * 0.07, Y, s.at[1] - s.n[1] * 0.07));
+        for (const side of [-1, 1]) backs.push(new THREE.BoxGeometry(0.12, Y, 0.12).rotateY(yaw).translate(s.at[0] - s.n[0] * 0.18 + tx * side * 1.7, Y / 2, s.at[1] - s.n[1] * 0.18 + tz * side * 1.7));
+        continue;
+      }
+      if (s.bar) {
+        // A red-and-white barrier across the deck, in front of the wall's collider.
+        const bx = s.at[0] - s.n[0] * (off - 0.5), bz = s.at[1] - s.n[1] * (off - 0.5);
+        faces.push(plane.scale(s.bar / W, 1 / H, 1).rotateY(yaw).translate(bx, s.y!, bz));
+        backs.push(new THREE.BoxGeometry(s.bar, 1.02, 0.25).rotateY(yaw).translate(bx - s.n[0] * 0.14, s.y!, bz - s.n[1] * 0.14));
+        continue;
+      }
+      const px = s.at[0] - s.n[0] * off, pz = s.at[1] - s.n[1] * off, y = s.y ?? 4.3;
+      faces.push(plane.rotateY(yaw).translate(px, y, pz));
+      backs.push(new THREE.BoxGeometry(W + 0.3, H + 0.3, 0.18).rotateY(yaw).translate(px - s.n[0] * 0.1, y, pz - s.n[1] * 0.1));
       // Two brackets into the wall.
       for (const side of [-1, 1]) {
         const tx = s.n[1], tz = -s.n[0];
-        backs.push(new THREE.BoxGeometry(0.25, 0.25, 0.9).rotateY(yaw).translate(px + tx * side * 2.8 - s.n[0] * 0.5, 4.3, pz + tz * side * 2.8 - s.n[1] * 0.5));
+        backs.push(new THREE.BoxGeometry(0.25, 0.25, 0.9).rotateY(yaw).translate(px + tx * side * 2.8 - s.n[0] * 0.5, y, pz + tz * side * 2.8 - s.n[1] * 0.5));
       }
     }
     const face = new THREE.Mesh(mergeGeometries(faces), mat);
@@ -279,17 +294,44 @@ export interface WallSign {
   arrow: -1 | 0 | 1;
   /** Small lines under it. */
   lines: string[];
+  /** Height of the board's middle on the wall (4.3 m if not said). */
+  y?: number;
+  /** On posts beside a road instead of on the wall. */
+  stand?: boolean;
+  /** Amber and red, for a road that leads nowhere. */
+  warn?: boolean;
+  /** Not a board but a striped barrier this wide (m), centred at height `y`. */
+  bar?: number;
 }
 
-const signKey = (s: WallSign) => `${s.arrow}|${s.title}|${s.lines.join('|')}`;
+const signKey = (s: WallSign) => (s.bar ? 'bar' : '') + (s.warn ? 'warn' : '') + `${s.arrow}|${s.title}|${s.lines.join('|')}`;
 
 /** A green highway direction board: white rule, a big arrow, the place and the smaller lines. */
 function drawSign(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, s: WallSign) {
   g.save();
   g.translate(x, y);
-  g.fillStyle = '#0d6b3c';
+  if (s.bar) {
+    g.beginPath();
+    g.rect(0, 0, w, h);
+    g.clip();
+    g.fillStyle = '#f1efe8';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#c4161c';
+    for (let i = -2; i < 9; i += 2) {
+      g.beginPath();
+      g.moveTo(i * 64, h);
+      g.lineTo(i * 64 + 64, h);
+      g.lineTo(i * 64 + 128, 0);
+      g.lineTo(i * 64 + 64, 0);
+      g.fill();
+    }
+    g.restore();
+    return;
+  }
+  const ink = s.warn ? '#1c1a16' : '#f4f7f2';
+  g.fillStyle = s.warn ? '#f6b41a' : '#0d6b3c';
   g.fillRect(0, 0, w, h);
-  g.strokeStyle = '#f4f7f2';
+  g.strokeStyle = s.warn ? '#c4161c' : ink;
   g.lineWidth = 6;
   g.beginPath();
   g.roundRect(10, 10, w - 20, h - 20, 12);
@@ -301,7 +343,7 @@ function drawSign(g: CanvasRenderingContext2D, x: number, y: number, w: number, 
     g.save();
     g.translate(ax, ay);
     g.scale(s.arrow, 1);
-    g.fillStyle = '#f4f7f2';
+    g.fillStyle = ink;
     g.beginPath();
     g.moveTo(42, 0);
     g.lineTo(4, -38);
@@ -314,7 +356,7 @@ function drawSign(g: CanvasRenderingContext2D, x: number, y: number, w: number, 
     g.fill();
     g.restore();
   }
-  g.fillStyle = '#f4f7f2';
+  g.fillStyle = ink;
   g.textBaseline = 'middle';
   g.textAlign = s.arrow < 0 ? 'left' : s.arrow > 0 ? 'right' : 'center';
   const tx = s.arrow < 0 ? left : s.arrow > 0 ? right : w / 2;
@@ -328,7 +370,7 @@ function drawSign(g: CanvasRenderingContext2D, x: number, y: number, w: number, 
     let fs = 28;
     g.font = `600 ${fs}px system-ui, 'Segoe UI', sans-serif`;
     while (g.measureText(l).width > right - left && fs > 16) g.font = `600 ${(fs -= 1)}px system-ui, 'Segoe UI', sans-serif`;
-    g.fillStyle = i === 0 ? '#f4f7f2' : '#ffd84a';
+    g.fillStyle = i === 0 || s.warn ? ink : '#ffd84a';
     g.fillText(l, tx, top + 44 + i * 32);
   });
   g.restore();

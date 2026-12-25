@@ -56,7 +56,7 @@ const COLORS = [0xe8332a, 0x1f6fe0, 0xf2c230, 0x1aa36a, 0xf07a1a, 0x9b3fd8, 0x11
 
 /** Gang drivers: their names, and the most damage (0..1) they can do to the player's car in one race. */
 const GANG_NAMES = ['Tijori Seth', 'Sannata Bhai', 'Zalim Zaveri', 'Ustad Dhamaka', 'Taala Lala', 'Chakku Chaudhary'];
-export const GANG_DAMAGE_CAP = 0.12;
+export const GANG_DAMAGE_CAP = 0.06;
 /** No barging in the first seconds (s) or this close to the finish (m). */
 const GANG_TRUCE = 8;
 const GANG_LAST = 30;

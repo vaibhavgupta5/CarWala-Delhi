@@ -1,11 +1,13 @@
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, cos, exp, float, Fn, mix, normalGeometry, normalLocal, positionGeometry, positionPrevious, positionWorld, select, sin, step, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { attribute, cameraPosition, cos, float, Fn, normalGeometry, normalLocal, positionGeometry, positionPrevious, select, sin, step, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import type { SimBridge } from '../sim/SimBridge';
 import { S } from '../sim/SimBridge';
 import { NpcBoxes, type Body2, type HitTaker, type Share } from '../city/contacts';
 import { noiseBuffer } from '../audio/CarAudio';
 import { toWorld } from './zones';
 import { LIVERIES, paintLiveries } from './planeLivery';
+import { AirportLife, paintBoards, type LifeData } from './AirportLife';
+import { CRASH, GROUND_KINDS, boxes, merged } from './airportGear';
 
 /**
  * Indira Gandhi International Airport's life: parked planes, flights that push back, taxi, take off
@@ -21,6 +23,8 @@ const NEAR = 3000;
 const FULL = 190, FAR_PLANE = 1700, SKY = 6500;
 const SOLID = 130;
 const DEG = Math.PI / 180;
+/** Ground vehicles of one kind drawn at once, at most. */
+const TRUCKS = 18;
 
 type N = any;
 type P2 = [number, number];
@@ -50,6 +54,7 @@ interface AirportData {
   service: number[][];
   speedRun: SpeedRunSpot;
   ground: string;
+  life: LifeData;
 }
 export interface SpeedRunSpot { x: number; z: number; yaw: number; length: number; hw: number; name: string }
 
@@ -60,24 +65,6 @@ interface PlaneClass { id: string; length: number; span: number; top: number; R:
 interface Pose { x: number; y: number; z: number; yaw: number; pitch: number; roll: number; cls: number; livery: number; gear: number }
 
 // --- Shaders --------------------------------------------------------------------------------------
-/** The airport's own haze: things here are seen from much farther than the streets. */
-const haze = { color: uniform(new THREE.Color(0xc9c2b4)), near: uniform(120), scale: uniform(900), max: uniform(0.8) };
-const hazed = (rgb: N): N => {
-  const d = (positionWorld as N).distance(cameraPosition).sub(haze.near).max(0);
-  return mix(rgb, haze.color, haze.max.mul(float(1).sub(exp(d.negate().div(haze.scale)))));
-};
-class HazeMaterial extends THREE.MeshStandardNodeMaterial {
-  constructor(p: THREE.MeshStandardMaterialParameters = {}) {
-    super();
-    this.setValues(p);
-    this.fog = false;
-  }
-  setupOutput(builder: Parameters<THREE.NodeMaterial['setupOutput']>[0], out: Parameters<THREE.NodeMaterial['setupOutput']>[1]) {
-    const o = out as N;
-    return super.setupOutput(builder, vec4(hazed(o.rgb), o.a));
-  }
-}
-
 /** Instance data of a plane: x y z yaw · pitch roll livery gear-up · last frame's x y z yaw. */
 const STRIDE = 12;
 const turned = (p: N, at: N, b: N): N => {
@@ -251,21 +238,6 @@ interface Flight {
   boxes: number[];
 }
 
-/** Kinds of ground vehicle, as boxes: [x, y, z, half sizes, colour]. */
-type Box = [number, number, number, number, number, number, number];
-const cart = (z: number): Box[] => [[0, 0.95, z, 0.75, 0.55, 1.2, 0x3b6ea8], [0, 0.35, z, 0.7, 0.08, 1.3, 0x24262a], [0, 1.62, z, 0.8, 0.05, 1.3, 0xd9dde2], [0.62, 0.2, z + 0.8, 0.1, 0.2, 0.2, 0x111111], [-0.62, 0.2, z + 0.8, 0.1, 0.2, 0.2, 0x111111], [0.62, 0.2, z - 0.8, 0.1, 0.2, 0.2, 0x111111], [-0.62, 0.2, z - 0.8, 0.1, 0.2, 0.2, 0x111111]];
-const wheels = (x: number, z: number[], r: number): Box[] => z.flatMap((q) => [[x, r, q, 0.14, r, r, 0x111111], [-x, r, q, 0.14, r, r, 0x111111]] as Box[]);
-const GROUND_KINDS: { hw: number; hl: number; h: number; boxes: Box[] }[] = [
-  // Baggage tug with three carts.
-  { hw: 0.85, hl: 6.3, h: 0.9, boxes: [[0, 0.6, 5, 0.75, 0.35, 1.3, 0xf2b01e], [0, 1.05, 5.7, 0.7, 0.12, 0.55, 0xf2b01e], [0, 1.95, 4.6, 0.75, 0.05, 0.8, 0xf4f4f0], [0.68, 1.45, 5.3, 0.04, 0.5, 0.04, 0x222222], [-0.68, 1.45, 5.3, 0.04, 0.5, 0.04, 0x222222], [0, 1.15, 4.4, 0.5, 0.25, 0.2, 0x26282c], ...wheels(0.72, [5.9, 4.1], 0.3), ...cart(1.7), ...cart(-1.5), ...cart(-4.7)] },
-  // Follow-me car.
-  { hw: 0.9, hl: 2.2, h: 0.85, boxes: [[0, 0.72, 0, 0.88, 0.3, 2.15, 0xf6c915], [0, 1.25, -0.25, 0.78, 0.28, 1.25, 0x1b222b], [0, 1.55, -0.25, 0.76, 0.04, 1.2, 0xf6c915], [0, 1.85, -0.5, 0.75, 0.24, 0.1, 0x121212], [0, 1.85, -0.61, 0.68, 0.17, 0.02, 0xffa51f], [0, 0.62, 2.16, 0.8, 0.08, 0.03, 0xf4f4f0], [0, 0.7, -2.16, 0.8, 0.07, 0.03, 0xb01515], ...wheels(0.8, [1.35, -1.35], 0.34)] },
-  // Fuel truck.
-  { hw: 1.25, hl: 4.6, h: 1.5, boxes: [[0, 1.45, 3.5, 1.2, 0.9, 1, 0xf1f1ee], [0, 1.85, 4.51, 1.05, 0.38, 0.03, 0x1b222b], [1.21, 1.85, 3.7, 0.02, 0.35, 0.55, 0x1b222b], [-1.21, 1.85, 3.7, 0.02, 0.35, 0.55, 0x1b222b], [0, 1.85, -1.1, 1.15, 0.95, 3.35, 0xe8eaed], [0, 1.85, -1.1, 1.17, 0.22, 3.36, 0xd8261c], [0, 0.75, -0.6, 0.9, 0.14, 4, 0x2a2c30], ...wheels(1.05, [3.3, -1.7, -3.1], 0.5)] },
-  // Apron bus.
-  { hw: 1.4, hl: 6.6, h: 1.5, boxes: [[0, 0.95, 0, 1.38, 0.6, 6.5, 0xf4f4f1], [0, 2.05, 0, 1.36, 0.55, 6.46, 0x1b232d], [0, 2.75, 0, 1.38, 0.16, 6.5, 0xf4f4f1], [0, 0.95, 0, 1.4, 0.14, 6.52, 0x1f7a4d], ...[-4, -1.2, 1.6, 4.4].flatMap((z) => [[1.385, 1.65, z, 0.01, 1, 0.06, 0xf4f4f1], [-1.385, 1.65, z, 0.01, 1, 0.06, 0xf4f4f1]] as Box[]), ...wheels(1.24, [4.3, -4.3], 0.48)] },
-];
-
 interface Truck { kind: number; x: number; z: number; yaw: number; v: number; s: number; dir: 1 | -1; path: Path | null; id: number }
 
 export class Airport implements HitTaker {
@@ -274,6 +246,8 @@ export class Airport implements HitTaker {
   speedRun: SpeedRunSpot | null = null;
   /** The car is near enough for the airport to be running. */
   active = false;
+  /** Every plane, for the radar and the big map: the live poses themselves (y < -100: gone from the sky for now). */
+  planes: readonly { x: number; y: number; z: number; yaw: number }[] = [];
   private data: AirportData | null = null;
   private classes: PlaneClass[] = [];
   private loading = false;
@@ -284,12 +258,15 @@ export class Airport implements HitTaker {
   private fixed: Glows;
   private moving: Glows;
   private signs: THREE.Mesh;
-  private signCanvas = Object.assign(document.createElement('canvas'), { width: 1024, height: 512 });
+  private signCanvas = Object.assign(document.createElement('canvas'), { width: 1024, height: 2048 });
   private signTex: THREE.CanvasTexture;
   private socks: THREE.Mesh;
   private trucks: THREE.InstancedMesh[] = [];
   private cars: Truck[] = [];
   private parked: Pose[] = [];
+  /** Planes waiting for the runway with their lights on. */
+  private queue: Pick<Flight, 'pose' | 'stage' | 'thrust'>[] = [];
+  private life: AirportLife;
   private statics = new Map<number, number[]>();
   private flights: Flight[] = [];
   private busy: (Flight | null)[] = [];
@@ -323,7 +300,7 @@ export class Airport implements HitTaker {
       t.anisotropy = 8;
       t.flipY = false;
     }
-    const plane = new HazeMaterial({ roughness: 0.34, metalness: 0.12 });
+    const plane = new THREE.MeshStandardNodeMaterial({ roughness: 0.34, metalness: 0.12 });
     const at = varying((uv() as N).add(vec2(0, (attribute('iB', 'vec4') as N).z)).mul(vec2(1, 1 / LIVERIES.length))) as N;
     plane.positionNode = planePosition(false);
     plane.castShadowPositionNode = planePosition(true);
@@ -336,26 +313,26 @@ export class Airport implements HitTaker {
     }
 
     // The airfield's ground out to the horizon: drawn after the streets' own ground and hidden by it.
-    const far = new HazeMaterial({ vertexColors: true, roughness: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 1.5 });
+    const far = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 1.5 });
     this.ground = new THREE.Mesh(tri({ position: 3, normal: 3, color: 3 }), far);
     this.ground.renderOrder = 0.5;
     this.ground.receiveShadow = false;
 
     const g = glowMaterial();
     this.fixed = new Glows(5200, g, false);
-    this.moving = new Glows(96, g, true);
+    this.moving = new Glows(128, g, true);
 
     this.signTex = new THREE.CanvasTexture(this.signCanvas);
     this.signTex.colorSpace = THREE.SRGBColorSpace;
     this.signTex.anisotropy = 4;
-    const board = new HazeMaterial({ map: this.signTex, roughness: 0.6 });
+    const board = new THREE.MeshStandardNodeMaterial({ map: this.signTex, roughness: 0.6 });
     board.emissiveNode = (texture(this.signTex, uv()) as N).rgb.mul(this.glowNight.mul(0.7).add(0.12));
     this.signs = new THREE.Mesh(tri({ position: 3, normal: 3, uv: 2 }), board);
 
-    const metal = new HazeMaterial({ vertexColors: true, roughness: 0.55 });
+    const metal = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.55 });
     this.socks = new THREE.Mesh(tri({ position: 3, normal: 3, color: 3 }), metal);
     for (const k of GROUND_KINDS) {
-      const m = new THREE.InstancedMesh(boxes(k.boxes), metal, 14);
+      const m = new THREE.InstancedMesh(boxes(k.boxes), metal, TRUCKS);
       m.count = 0;
       m.frustumCulled = false;
       m.castShadow = true;
@@ -365,6 +342,8 @@ export class Airport implements HitTaker {
       m.frustumCulled = false;
       this.root.add(m);
     }
+    this.life = new AirportLife(game.sim, metal);
+    this.root.add(this.life.root);
     this.root.traverse((o) => {
       o.matrixAutoUpdate = false;
     });
@@ -391,10 +370,6 @@ export class Airport implements HitTaker {
     if (this.game.paused || this.game.frozen) dt = 0;
     const { env, camera } = this.game;
     const f = env.fog;
-    haze.color.value.copy(f.color);
-    haze.near.value = Math.min(f.near, 120);
-    haze.scale.value = f.far < 200 ? f.far : f.far * 2.2 + 300;
-    haze.max.value = f.far < 200 ? 1 : 0.8;
     // Lamps come on at dusk, and in thick weather.
     const level = Math.max(env.night, f.far < 300 ? 0.55 : 0);
     this.glowNight.value = env.night * 1.5;
@@ -419,11 +394,16 @@ export class Airport implements HitTaker {
     this.drive(dt, carX, carZ);
     this.npc.end();
     this.draw();
+    this.life.update(dt, carX, carZ, this.eye, this.frustum, f.far < 200 ? f.far * 1.3 : Infinity);
     if (dt > 0) this.blast(dt, carX, carZ);
     this.sound(dt);
   }
 
   // --- Loading -----------------------------------------------------------------------------------
+  /** The big map was opened: it shows the planes from anywhere in the city. */
+  peek() {
+    if (!this.data && !this.loading) void this.load();
+  }
   private async load() {
     this.loading = true;
     try {
@@ -529,6 +509,16 @@ export class Airport implements HitTaker {
       else fl.t = 12;
     });
 
+    // Gear and crew only by the planes that are at a stand.
+    this.life.place(d.life, o.x, o.z, d.stands.flatMap(([x, z, yaw, cls, bridge, room], i) => (taken.has(i) || (i * 5) % 8 === 3 ? [] : [{ x, z, yaw, cls, bridge: !!bridge, room }])));
+    // The queue for the runway, and the freighters.
+    for (const [x, z, yaw, cls, livery, lit] of d.life.planes) {
+      const pose: Pose = { x: x + o.x, y: 0.03, z: z + o.z, yaw, pitch: 0, roll: 0, cls, livery, gear: 0 };
+      this.parked.push(pose);
+      if (lit) this.queue.push({ pose, stage: 'hold', thrust: 0.1 });
+    }
+    this.planes = [...this.parked, ...this.flights.map((f) => f.pose)];
+
     // Far view of the ground.
     const raw = Uint8Array.from(atob(d.ground), (c) => c.charCodeAt(0)), dv = new DataView(raw.buffer);
     d.ground = '';
@@ -546,7 +536,7 @@ export class Airport implements HitTaker {
     this.swap(this.ground, { position: pos, normal: nrm, color: col }, new Uint16Array(raw.buffer.slice(start0, start0 + ni * 2)));
 
     this.placeLights(d, o);
-    this.placeSigns(d);
+    this.placeSigns(d, o);
     this.placeTrucks(d, o);
     this.busy = d.runways.map(() => null);
     for (const f of this.flights) if (f.stage === 'final') this.busy[f.runway] = f;
@@ -586,11 +576,11 @@ export class Airport implements HitTaker {
     l.flush();
   }
 
-  private placeSigns(d: AirportData) {
+  private placeSigns(d: AirportData, o: { x: number; z: number }) {
     // One picture of every wording; a box per sign.
     const words = [...new Set(d.signs.map((s) => s[3]))], g = this.signCanvas.getContext('2d')!, cw = 256, ch = 64;
     g.fillStyle = '#1a1a1a';
-    g.fillRect(0, 0, 1024, 512);
+    g.fillRect(0, 0, 1024, 2048);
     const cell = (i: number) => [(i % 4) * cw, Math.floor(i / 4) * ch];
     words.slice(0, 31).forEach((w, i) => {
       const [x, y] = cell(i);
@@ -602,6 +592,7 @@ export class Airport implements HitTaker {
       g.textBaseline = 'middle';
       g.fillText(w, x + cw / 2, y + ch / 2 + 2);
     });
+    const cells = paintBoards(g, 1024, 2048, 512, d.life.boards);
     this.signTex.needsUpdate = true;
     const pos: number[] = [], nrm: number[] = [], st: number[] = [], idx: number[] = [];
     const quad = (p: number[][], n: number[], t: number[][]) => {
@@ -619,9 +610,15 @@ export class Airport implements HitTaker {
       const fx = Math.sin(yaw), fz = Math.cos(yaw), W2 = 1.8, y0 = 0.35, y1 = 1.25;
       for (const s of [1, -1]) {
         const nx = fx * s, nz = fz * s, lx = -nz * W2, lz = nx * W2, ox = x + nx * 0.12, oz = z + nz * 0.12;
-        const uvs = [[cx, cy + ch], [cx + cw, cy + ch], [cx + cw, cy], [cx, cy]].map(([u, v]) => [u / 1024, 1 - v / 512]);
+        const uvs = [[cx, cy + ch], [cx + cw, cy + ch], [cx + cw, cy], [cx, cy]].map(([u, v]) => [u / 1024, 1 - v / 2048]);
         quad([[ox - lx, y0, oz - lz], [ox + lx, y0, oz + lz], [ox + lx, y1, oz + lz], [ox - lx, y1, oz - lz]].map(([a, b, c]) => [a, b, c]), [nx, 0, nz], uvs);
       }
+    }
+    for (const [bx, y, bz, yaw, w, h, style, text] of d.life.boards) {
+      const c = cells.get(`${style}|${text}`)!;
+      if (!c.w) continue;
+      const nx = Math.sin(yaw), nz = Math.cos(yaw), lx = (nz * w) / 2, lz = (-nx * w) / 2, ox = bx + o.x, oz = bz + o.z;
+      quad([[ox - lx, y - h / 2, oz - lz], [ox + lx, y - h / 2, oz + lz], [ox + lx, y + h / 2, oz + lz], [ox - lx, y + h / 2, oz - lz]], [nx, 0, nz], [[c.x, c.y + c.h], [c.x + c.w, c.y + c.h], [c.x + c.w, c.y], [c.x, c.y]].map(([u, v]) => [u / 1024, 1 - v / 2048]));
     }
     if (idx.length) this.swap(this.signs, { position: new Float32Array(pos), normal: new Float32Array(nrm), uv: new Float32Array(st) }, new Uint16Array(idx));
 
@@ -650,13 +647,14 @@ export class Airport implements HitTaker {
 
   private placeTrucks(d: AirportData, o: { x: number; z: number }) {
     const roads = d.service.map((l) => new Path(Array.from({ length: l.length / 2 }, (_, k) => [l[k * 2] + o.x, l[k * 2 + 1] + o.z] as P2)));
-    roads.slice(0, 9).forEach((p, i) => this.cars.push({ kind: [0, 3, 1, 2, 0, 0, 3, 2, 1][i], x: 0, z: 0, yaw: 0, v: 0, s: p.len * ((i * 0.37) % 1), dir: i % 2 ? 1 : -1, path: p, id: 0 }));
-    // Some stand by the planes: a tug at the hold, a fuel truck under a wing.
-    this.parked.forEach((p, i) => {
-      if (p.cls === 2 || i % 4) return;
-      const kind = i % 8 ? 2 : 0, h = [Math.sin(p.yaw), Math.cos(p.yaw)], side = i % 3 ? 1 : -1, off = p.cls ? 11 : 8, back = p.cls ? -12 : -7;
-      this.cars.push({ kind, x: p.x + h[0] * back - h[1] * off * side, z: p.z + h[1] * back + h[0] * off * side, yaw: p.yaw + (kind ? 0.1 : 0), v: 0, s: 0, dir: 1, path: null, id: 0 });
-    });
+    // Two to a road, half its length apart; the long ones first.
+    const kinds = [0, 3, 1, 2, 0, 0, 3, 2, 1, 0, 3, 0, 2, 0];
+    for (let i = 0; i < 20 && roads.length; i++) {
+      const p = roads[i % roads.length], half = i < roads.length ? 0 : 0.5;
+      this.cars.push({ kind: kinds[(i * 3) % kinds.length], x: 0, z: 0, yaw: 0, v: 0, s: p.len * (((i % roads.length) * 0.37 + half) % 1), dir: i % 2 ? 1 : -1, path: p, id: 0 });
+    }
+    // Crash tenders by the fire station, pallets and loaders by the freighters.
+    for (const [x, z, yaw, kind] of d.life.gear) this.cars.push({ kind: CRASH + kind, x: x + o.x, z: z + o.z, yaw, v: 0, s: 0, dir: 1, path: null, id: 0 });
   }
 
   private switch(on: boolean) {
@@ -664,6 +662,7 @@ export class Airport implements HitTaker {
     if (on) return;
     for (const ids of this.statics.values()) for (const id of ids) this.game.sim.removeStatic(id);
     this.statics.clear();
+    this.life.off();
     for (const f of this.flights) this.loose(f);
     for (const c of this.cars) if (c.id) {
       this.game.sim.removeNpc(c.id);
@@ -977,7 +976,7 @@ export class Airport implements HitTaker {
         c.id = 0;
       }
       const m = this.trucks[c.kind];
-      if (d2 > 520 * 520 || m.count >= 14 || !this.sees(c.x, 1, c.z, k.hl)) continue;
+      if (d2 > 520 * 520 || m.count >= TRUCKS || !this.sees(c.x, 1, c.z, k.hl)) continue;
       this.m4.makeRotationY(c.yaw).setPosition(c.x, 0.03, c.z);
       m.setMatrixAt(m.count++, this.m4);
     }
@@ -1012,13 +1011,14 @@ export class Airport implements HitTaker {
       put(f.pose, f.was, SKY);
       this.lamps(f, g);
     }
+    for (const q of this.queue) if (Math.abs(q.pose.x - e.x) < FAR_PLANE && Math.abs(q.pose.z - e.z) < FAR_PLANE) this.lamps(q, g);
     for (const c of this.fleets) for (const l of c) l.flush();
     g.mesh.visible = g.n > 0;
     g.flush();
   }
 
   /** Red left, green right, white tail, strobes and the beacon; landing lights on and near the runway. */
-  private lamps(f: Flight, g: Glows) {
+  private lamps(f: Pick<Flight, 'pose' | 'stage' | 'thrust'>, g: Glows) {
     if (f.stage === 'stand' && f.thrust <= 0) return;
     const q = f.pose, l = this.classes[q.cls].lights;
     const cy = Math.cos(q.yaw), sy = Math.sin(q.yaw), cp = Math.cos(q.pitch), sp = Math.sin(q.pitch);
@@ -1154,32 +1154,4 @@ class Voice {
     this.whine.forEach((o, i) => o.frequency.setTargetAtTime([1, 1.51, 2.02][i] * (620 + thrust * 1500) * pitch, t, k));
     this.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), t, k);
   }
-}
-
-function boxes(list: Box[]): THREE.BufferGeometry {
-  const parts = list.map(([x, y, z, hx, hy, hz, hex]) => {
-    const g = new THREE.BoxGeometry(hx * 2, hy * 2, hz * 2).translate(x, y, z), c = new THREE.Color(hex), n = g.getAttribute('position').count, a = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) c.toArray(a, i * 3);
-    g.setAttribute('color', new THREE.BufferAttribute(a, 3));
-    return g;
-  });
-  const m = merged(parts), g = new THREE.BufferGeometry();
-  for (const [k, a] of Object.entries(m.attrs)) g.setAttribute(k, new THREE.BufferAttribute(a, 3));
-  g.setIndex(new THREE.BufferAttribute(m.idx, 1));
-  return g;
-}
-
-/** Position, normal and colour of several geometries as one. */
-function merged(parts: THREE.BufferGeometry[]) {
-  const names = ['position', 'normal', 'color'] as const, n = parts.reduce((s, g) => s + g.getAttribute('position').count, 0);
-  const attrs: Record<string, Float32Array> = Object.fromEntries(names.map((k) => [k, new Float32Array(n * 3)])), idx: number[] = [];
-  let at = 0;
-  for (const g of parts) {
-    for (const k of names) attrs[k].set(g.getAttribute(k).array as Float32Array, at * 3);
-    const ix = g.index!;
-    for (let i = 0; i < ix.count; i++) idx.push(ix.getX(i) + at);
-    at += g.getAttribute('position').count;
-    g.dispose();
-  }
-  return { attrs, idx: n < 65536 ? new Uint16Array(idx) : new Uint32Array(idx) };
 }

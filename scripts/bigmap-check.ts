@@ -9,7 +9,7 @@ import type { Spot, View } from '../src/ui/delhiMap.ts';
 // (The game's own files leave the .ts out of their imports; this lets node find them.)
 await import('./traffic-sim-hooks.mjs');
 const {
-  AREA_COLOUR, Declutter, findPlaces, fit, fmtDist, pickHit, placeGroups, routeLeft, screenToWorld, spotArea, streetLabels, STREET_K, toRect, worldToScreen, zoomAbout,
+  AREA_COLOUR, Declutter, findPlaces, fit, fmtDist, openSpace, pickHit, placeGroups, routeLeft, screenToWorld, spotArea, squareOf, streetLabels, STREET_K, toRect, worldToScreen, zoomAbout,
 } = await import('../src/ui/delhiMap.ts');
 const { MapTiles, RADAR_LEVEL, SCALE, sourceOf } = await import('../src/ui/MapTiles.ts');
 const { indexed, paint } = await import('../src/ui/mapPaint.ts');
@@ -64,9 +64,17 @@ for (const s of spots) {
 }
 // Whole city on screen, at every size it must work at.
 for (const [w, h, panel] of [[1366, 768, 284], [1920, 1080, 284], [1100, 620, 284], [844, 390, 236]]) {
-  const f = fit(graph.bounds, w - panel, h, Math.min(40, h * 0.06)), view: View = { ...f, w: w - panel, h };
-  const [x0, y0] = worldToScreen(view, graph.bounds[2], graph.bounds[3]), [x1, y1] = worldToScreen(view, graph.bounds[0], graph.bounds[1]);
+  const q = squareOf(graph.bounds), f = fit(q, w - panel, h, Math.min(24, h * 0.04)), view: View = { ...f, w: w - panel, h };
+  const [x0, y0] = worldToScreen(view, q[2], q[3]), [x1, y1] = worldToScreen(view, q[0], q[1]);
   check(x0 >= 0 && y0 >= 0 && x1 <= view.w && y1 <= h, `the whole city fits ${w}×${h}`);
+  check(Math.abs(x1 - x0 - (y1 - y0)) < 0.01, `the map is a square at ${w}×${h}`);
+}
+
+// The square holds every area, and "Not built yet" is written where nothing is.
+{
+  const q = squareOf(graph.bounds), land = AREAS.map((a) => areaRect(a.id)), o = openSpace(q, land);
+  for (const [i, b] of land.entries()) check(b[0] >= q[0] - 80 && b[1] >= q[1] - 80 && b[2] <= q[2] + 80 && b[3] <= q[3] + 80, `${AREAS[i].id} is inside the square`);
+  check(o.r > 1000 && land.every((b) => o.x < b[0] || o.x > b[2] || o.z < b[1] || o.z > b[3]), 'the open space is clear of the city');
 }
 
 // --- Picture tiles --------------------------------------------------------------------------------

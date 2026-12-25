@@ -11,3 +11,4 @@ data/debug/
 .claude/
 .vercel
 .env*
+__pycache__/

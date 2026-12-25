@@ -24,6 +24,7 @@ import * as THREE from 'three/webgpu';
 import { RoadGraph } from '../src/world/delhi/RoadGraph.ts';
 import { SimBridge, S } from '../src/sim/SimBridge.ts';
 import { Traffic } from '../src/city/Traffic.ts';
+import { hitDamage } from '../src/game/damage.ts';
 import { HitMeter, satBoxes, type HitTaker } from '../src/city/contacts.ts';
 import { RaceBots, RacePath, rivalCount, GANG_DAMAGE_CAP, gridSlots, startHeading, type BotLevel } from '../src/game/RaceBots.ts';
 import { buildEvents, eventZone, gangCars } from '../src/game/events.ts';
@@ -186,7 +187,7 @@ async function race(id: number, mode: string) {
       hitsYou++;
       hard = Math.max(hard, impact);
       // (As Game.handleImpact.)
-      own.damage = Math.min(1, own.damage + (impact * 0.0065 + Math.max(0, impact - 9) * 0.005) / (0.5 + CAR.stats.toughness * 0.1));
+      own.damage = Math.min(1, own.damage + hitDamage(impact, CAR.stats.toughness));
       if (t < 6 && dvx * Math.sin(game.carYaw) + dvz * Math.cos(game.carYaw) > 1) rearEarly++;
     }
     const v1 = sim.carVelocity(vv);
@@ -206,7 +207,7 @@ async function race(id: number, mode: string) {
       const grew = own.damage - dmgWas, thug = bots.bots.some((b) => b.thug && satBoxes(p.x, p.z, game.carYaw, HW + 0.35, HL + 0.35, b.x, b.z, b.yaw, b.hw, b.hl));
       dmgAll += grew;
       if (thug) dmgGang += grew;
-      if (thug) dmgRaw += (impact * 0.0065 + Math.max(0, impact - 9) * 0.005) / (0.5 + CAR.stats.toughness * 0.1);
+      if (thug) dmgRaw += hitDamage(impact, CAR.stats.toughness);
       dmgWas = own.damage;
     }
     frames++;

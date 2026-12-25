@@ -36,7 +36,7 @@ Trigger rumble needs an Xbox-type controller in Chrome or Edge; on other pads th
 - **Cars:** sixteen cars, from the Naruti 800 starter and the Naruti Omni (a cab-over microvan with a sliding door) to the Bamborghini Huracán. They include India's five best-sellers of 2025: Naruti Dzire, Byundai Creta, Bata Nexon, Naruti Wagon R and Naruti Ertiga. The Nahindra Thar (round lamps in chrome bezels, seven-slot grille, square off-road bumpers, flat-sided hard top, spare wheel on the tailgate) and the Royota Fortuner (big chrome-framed grille, long flat bonnet, seven-seater body) are the off-roaders. Each car has its own body form (how square its plan and cross-section are), so the Thar and the 800 are boxy and the Huracán is a wedge. Their side profiles were measured off CarDekho side-view photos, scaled by published length and height, and each has its own face: the Creta's full-width LED band and split low lamps, the Nexon's high DRL strips and connected V tail bar, the Wagon R's tall-boy box, and the Ertiga's chrome wings and wrap-round tails. Names are the real model's name with the brand's first letter changed, parody-style (still close to real trademarks, so check before publishing). The bodies are original designs, not replicas, but each is sized like a real car in its segment: length, width, height, wheelbase, track, tyre size and ground clearance come from published specs, and the side profile (overhangs, windscreen base and rake, beltline, roof length, rear glass) from side-view blueprints or estimates built around those specs. The reference segment is noted on each car in `src/cars/catalog.ts`. For now every car is unlocked from the start (`UNLOCK_ALL_CARS`). Each is built procedurally as a smooth lofted body with flared wheel arches (fender humps on low cars), a glass cabin with a right-hand-drive interior, and a front and rear face drawn from its reference model's design cues (`src/cars/faces.ts`): headlamp shape and projectors, DRL graphic (L, C "sting", Y, triple bar, full-width or split LED band), split low-mounted main lamps, grille type (slats, upright chrome slats, shark nose, blanked-off EV, honeycomb with a red pinstripe), intakes, tail-lamp layout (stacked verticals, Z, wrap-round, triple bars on a black panel, full-width light bars), plus cladding, roof rails, fender and bonnet vents, side scoops and spoilers where the real car has them. There are no badges or logos. Each also has door shut-lines, mirrors, handles, exhausts (none on the EV), wipers, a shark-fin antenna, a high-mounted brake light and Indian number plates. Wheels have lettered tyres, multi-piece rims with lug nuts, drilled brake discs and calipers. On High and Ultra a reflection probe follows your car, so the paint, glass and chrome reflect the actual street around you.
 - **Two- and three-wheelers:** the Koyal Enfield Classic 350 (teardrop tank, round lamp in a chrome nacelle, finned single, crossed-spoke wheels, sprung saddle, long silencer, helmeted rider) leans into corners by the balanced-turn angle (tan φ = v·ω/g), pivoting on its tyres. The Gajaj RE Compact CNG auto (green tub, yellow canopy, single front wheel, bench seat, khaki-uniformed driver) tops out near 60 km/h and can lift a wheel in a fast turn. Both thump like a single-cylinder.
 - **Car glass and lights:** the windscreen is clear laminated glass (faint green) with a black ceramic frit border and a sun band, so the driver shows through it; side and rear glass take the car's tint. Brake lamps fade up with the high-mounted stop lamp; reversing lamps and red reflectors sit in the rear bumper; amber indicators front, side and rear blink in slow turns, and hazards come on after a big crash.
-- **Metro and railways:** OSM rail lines and stations are built into each map. Six-car metro trains in their line's colour and 12-coach trains behind a locomotive run between stops, dwell, reverse at line ends, sound their horns and block the track physically; some sidings hold a parked rake. The minimap draws the lines (underground ones dashed), station roundels and moving trains. Stop near a metro station and press F to ride to another station for the Delhi Metro fare.
+- **Metro and railways:** OSM rail lines and stations are built into each map. Six-car metro trains (four types, in their line's colour), 12-coach trains behind a locomotive, goods trains and a white express run between stops, dwell, reverse at line ends, sound their horns and block the track physically; some sidings hold a parked rake. The minimap draws the lines (underground ones dashed), station roundels and moving trains. Stop near a metro station and press F to ride to another station for the Delhi Metro fare.
 - **Ramps:** steel kickers (diamond plate, hazard chevrons) on wide roads, different per zone and marked on the minimap; traffic steers round them, and airtime pays. Placement keeps the run-up, the ramp and the landing clear of what you could hit: the road is dead straight from 12 m behind to 36 m past it, with 28 m of road behind and 45 m ahead before a junction. It stays 60 m inside the city wall, and clear of spawn points, event starts and checkpoints, rail and metro lines and station entrances. On narrow roads it hugs the side with open footpath, so no shop awning, balcony or AC unit is in the flight path.
 - **Street furniture:** lamp posts, utility poles and young trees lean when nudged and snap when hit hard enough (lamps ~7 m/s, poles ~11 m/s, trees ~9 m/s). The car loses the momentum the post absorbed; the post falls as a rigid rod, bounces and stays lying on the road as an obstacle, with sparks, splinters or leaves and the right clang or crack.
 - **Menus:** Asphalt-style: slanted neon tiles on the title screen, and a full-screen showroom garage. Opening the garage hides the city and stands the car on a turntable in a dark studio (light ring, softbox, wall panels picked up in the paint). Cars shows a class badge (D, C, B, A, S), rating, stat bars and real kerb weight, with a carousel of side-view silhouettes filtered by All, Cars, Bikes and Autos. Looks works like a customise screen: a bar of parts along the bottom (paint, finish, rims, rim colour, spoiler, stripes, stance, tint, underglow, plate), option tiles drawn for each part (rim styles in your rim colour, finish chips, spoiler profiles, tint film, underglow, an editable HSRP plate), and the camera flies to the part you're changing (low on the front wheel for rims, behind the boot for the spoiler, at the plate). Bikes and autos take paint and finish. Arrow keys walk the parts and the carousel.
@@ -438,7 +438,7 @@ Ramps used to stop cars dead, and some cars flipped on them or on kerbs. Handlin
 
 - **Gangsters** (`src/city/Gangs.ts`): men in black suits and street toughs in dhoti and banyan roam on foot, armed. They go
   for each other, for passers-by and for you. A gang drives a black SUV that rams and chases. ₹100 for each man knocked out,
-  ₹300 for the SUV. One fight can cost you at most 14% damage, and they keep away while you race.
+  ₹300 for the SUV. One fight can cost you at most 7% damage, and they keep away while you race.
 - **Guns** (`src/game/Weapons.ts`, `Blast.ts`): the gun truck's rounds hit people, who fall the way they were hit.
 - **Arjun tank:** main gun on LMB / X / RB, homing missile on Z / D-pad right, machine gun on RMB / LB. It flattens cars and
   young trees; full-grown trees stop it.
@@ -467,7 +467,7 @@ Ramps used to stop cars dead, and some cars flipped on them or on kerbs. Handlin
   the picture for 50 to 800 ms the first time they came into view.
 - **Uploads:** three.js sent each changed uniform on its own. They are now joined into one upload per object
   (`joinUploads` in `src/render/createRenderer.ts`): 920 calls a frame down to 236.
-- **Trains** out of view, or more than 480 m away, are not drawn. The radar redraws about 30 times a second.
+- **Trains** out of view, or more than 900 m away, are not drawn. The radar redraws about 30 times a second.
 - **Slow machines** (`Post.trim`): when a lower resolution isn't enough, far street detail is thinned first, then part of
   the crowd and traffic. They come back after a calm spell, and later each time they turn out to be too much.
 - **Gangsters:** groups of three to six, up to two by day and three at night, mostly on the road ahead. A skull marks each
@@ -488,7 +488,7 @@ Everything is modelled by scripts from photos of the real thing, baked to one fi
 
 | | Rebuild | File |
 |---|---|---|
-| People and gangsters | `scripts/people/bake-people.ts` | `public/people.bin` |
+| People and gangsters | `node scripts/people/fetch-people.ts` once (300 MB, needs `unzip`), then `scripts/people/bake-people.ts` | `public/people.bin` |
 | Traffic | `node --import ./scripts/traffic-sim-hooks.mjs scripts/traffic/build-traffic.ts` | `public/traffic.bin` |
 
 - Run the traffic one again after `scripts/cars/build-cars.ts`: traffic cars are made from the player cars' bodies.
@@ -522,7 +522,7 @@ Everything is modelled by scripts from photos of the real thing, baked to one fi
   wipers run in rain. The bike and auto look over the handlebars, the F1 out from under its halo, the tank from the hatch.
   The windscreen fills at least half the picture (F1: 42%); prompts and subtitles move off the dials.
 - **Gang races:** about three in ten bot races have one or two black gang Fortuners (skull tag on the event card). They barge
-  after a red-skull warning and block on Medium and Hard; their hits cost at most 12% damage a race, and winning pays 15% more
+  after a red-skull warning and block on Medium and Hard; their hits cost at most 6% damage a race, and winning pays 15% more
   for each. Rivals of all kinds also keep a whole car's width off walls, shove or back out when boxed in, and no longer have
   traffic appear on top of them. `gangCars` in `src/game/events.ts` picks the races; test them with `scripts/race-bots.ts --gang`.
 - **High is cheaper to draw:** standing objects skip the renderer's per-frame
@@ -589,3 +589,105 @@ This replaces everything above about separate maps, map borders and PIN codes: t
 - **Light.** Ambient occlusion has a cheaper level that Medium uses and that High and Ultra fall back to before giving it
   up. Standing water shows moving caustics that brighten the road's own colour, so they follow the sun, the lamps and the
   shadows. Nitro flames, fire and blasts are brighter than white, so the bloom pass makes them glow.
+
+### Both maps: planes, places and the whole of Delhi (Dec 2026)
+
+- **Radar.** Planes show where they stand, and in yellow once they are in the air (from 2.5 km off on the rim). A plane on
+  the rim points to the airport from anywhere else in the city. The four nearest fast-travel places are starred: named when
+  they are on the radar, otherwise on the rim, the nearest with its name and distance.
+- **Big map.** It opens on all of Delhi as one square (`squareOf` in `src/ui/delhiMap.ts`). Land with nothing built is grey
+  and says so in its widest open part (`openSpace`). Trains, ramps and parked planes appear as you zoom in. Opening the map
+  loads the airport's planes, so they can be seen on it from the other side of the city.
+
+### A city that looks like Delhi: sky, air, water and streets (Dec 2026)
+
+- **One air for everything** (`src/env/Air.ts`): the sky's horizon, the haze on the streets and the far city share one colour per
+  direction, warm toward a low sun, so distance melts into the sky. Haze thins with height. Its values sit in the render uniform
+  group: a plain material's own uniforms are only sent when the material changes, which left old haze on far walls at dusk.
+- **Clouds from a picture** (`src/env/clouds.ts`): the noise is worked out once, at start, instead of for every sky pixel of every
+  frame; the sky reads it a few times for shape, sunlit edges, dark bellies and high streaks.
+- **The far city** (`src/world/delhi/FarCity.ts`, `farGround.ts`): blocks and trees from the outlines the radar already has, a square
+  kilometre per draw, made a millisecond or so a frame. A block steps aside in the vertex shader while its tile stands there in full. Parks,
+  water and roads past the loaded streets come from one painted picture.
+- **Water** (`src/env/Water.ts`): ripples, murky green seen from above, a mirror at a slant. It writes an alpha of 0, by which
+  the picture pass (`Post.ts`) knows where to mirror the banks and buildings.
+- **Ground, walls, trees**: the open ground was one 22 m picture stretched under the whole city; it is now trodden earth and old concrete at
+  4.5-6 m, drifting in tone. House fronts have framed windows, glass, curtains, shutters and sills. Leaves carry their own shade.
+- **Shadows** reach 100 m on Ultra, mostly ahead of the car, and move in whole steps of the map so that edges don't crawl.
+- **Resolution** drops only if it helps: when fewer pixels leave the frame time as it was, the processor is what's slow, and the sharp
+  picture comes back (`Post.adapt`).
+- **Damage** (`src/game/damage.ts`, shared with `scripts/race-bots.ts`): knocks under about 10 km/h cost nothing, a flat-out smash at most
+  8%, and scraping along a wall counts once every half second, not every frame.
+
+### Flyovers, railway crossings, tolls and a busy airport (Dec 2026)
+
+- **Flyovers** (`scripts/map/roads.ts`). Junctions on a slope were flat polygons, which left steps, holes and open edges. They now
+  follow the decks' slope and curve, carry side walls wherever a car could fall, and ramps keep clear of the lanes they pass.
+- **`check-flyovers.ts`** probes every lane of every raised road against the solid triangles a car drives on: steps, holes, open sides,
+  low decks, blocked lanes. It went from 777 faults to 4 harmless ones, which are listed in `KNOWN`; anything else fails. The older checks read road data only
+  and saw none of this.
+- **Ramp mouths** (`roads.ts`, `streets.ts`). `Edge.bare` marks an arm at the foot of a ramp, or at a junction that is only a ramp's fork or merge:
+  no zebra, stop line, arrows or signal there. Lane and edge lines run on through the junction, a painted nose parts a slip road from the ramp,
+  and the side walls start with yellow and black paint. A ramp that comes down onto a real crossing keeps its stop line and signal.
+- **Flyovers that leave the map** (`src/world/delhi/roadEnds.ts`). A few decks run into the city wall. The road graph is searched for them at load:
+  a striped barrier and a "Road ends" board stand at the deck's end, and a "No way through" board stands at the foot of the ramp, unless that ramp
+  also leads somewhere inside the city.
+- **Railway bridges** (`areas.ts`). A track stays up over a street wherever OSM has a rail bridge, even if its approach would touch the ground up to 1.5 m
+  (`TOUCHDOWN`) short of it. Before, a deck 0.2 m lower nearby could drop 21 tracks into the streets. `check-structures.ts` has a
+  `rail-on-road` rule for it: a track may cross a road on the level only at an OSM crossing or a listed place.
+- **Level crossings** (`src/world/delhi/Crossings.ts`) are found from the map: a drivable road and a mainline track, both at street level. The
+  warning starts at least 21 s before the train. Booms have no collider, so nobody can be shut in. Trains stop at stations, never across a road.
+- **Tolls** (`Toll.ts`): Rajokri on NH-48 and Bijwasan on the Dwarka Expressway. Slow down and the boom opens for a fee; events are free.
+  `scripts/crossings-check.ts` runs five minutes of traffic at every crossing and toll.
+- **Airport** (`scripts/map/airport-town.ts`, `src/world/AirportLife.ts`, `airportGear.ts`): Aerocity and Terminal 1 are built from all mapped streets and
+  buildings, not only those near a main road. Forecourts and stands get their cars, people and ground vehicles near the player only. The terminal's lit
+  and dark glass sits at two fixed spots of the brick facade picture (`materials.ts`): move them and the terminals change.
+- **Trains** (`src/world/delhi/trainModels.ts`): every kind shares one painted atlas and one material, and cars are instanced, so a whole train takes about
+  4 draws with shadows (18 before) and half the triangles; past the near distance a car is 74 triangles. Tracks that double back on themselves at
+  a switch in OSM are cut there (`unfolded` in `Rail.ts`), so a train no longer folds in two.
+- **Monuments, second round** (`scripts/map/landmarks*.ts`, `src/world/delhi/monumentBands.ts`, `monumentTextures.ts`): carved bands, niches, calligraphy and
+  inlay come from one painted carving sheet, and old rubble has a stone of its own, so more detail costs about one more draw a tile. At night the stone is floodlit
+  by its own glow; there are no extra lights. New: Fatehpuri Masjid, both Parliament Houses, the National War Memorial and Connaught Place's
+  colonnade. The Red Fort's gate forecourts keep the height OSM gives them, so the gates show over them.
+- **Between the booms** (`Crossings.ts`, `Traffic.ts`): a crossing tells the traffic every stretch of road between its booms, whichever road it belongs to. Nothing
+  appears there, and nothing turns back among the tracks. `crossings-check.ts` takes a place's name, minutes and `--seed`.
+
+### Dirt and dust (Dec 2026)
+
+- **What counts as loose ground.** Parks and tracks are `Surface.Dirt`; everything between the streets is the sim's base slab, `Surface.BrokenRoad`.
+  Both now look, sound and mark like earth. Grip did not change.
+- **Open ground** (`materials.ts` `earth`). Painted as a height field first and lit from it, so clods and stones stand up; `normalFrom` adds the live light.
+  Old concrete shows only in places, with earth blown over it.
+- **Road edges.** Column 0 of the grime atlas is a ragged drift of earth, solid at the tarmac's edge, so the road does not end in a line. No map rebuild and no extra draws.
+- **Off the tyres** (`SkidMarks.ts` `throwUp`). Dust grows with speed and slip, clods fly from a spinning or sliding wheel, and rain turns dust off and leaves mud.
+  Everything goes through the sprite and debris pools of `Blast.ts`. The old tyre smoke was 120 lit spheres (42,000 triangles); it is gone.
+- **Tracks.** Tyres that only roll over earth leave tracks too, with quads 0.9 m long so the ring buffer lasts, and print them on the road for 22 m after it.
+
+### Less work per draw (Dec 2026)
+
+- `src/render/fastDraw.ts` skips the lookups three.js repeats for every draw: 13-14 % fewer processor instructions a frame on the game thread, same picture.
+  It patches three's internals (r187), so check it whenever three is updated.
+- Mark an object `still` if only slow changes affect it: it is prepared in full every 16th draw. `fixed(group)` freezes the matrices of a group whose
+  parts never move. Add parts to the group itself, not deeper down, or their places are not worked out.
+- What is left is mostly the number of draws (about 30 µs each, some 190 a frame on Ultra).
+
+### People from a real body (Dec 2026)
+
+- Bodies, clothes, hair and skins are baked from MakeHuman's CC0 assets; `people.bin` (0.9 MB) now also holds two pictures (cloth and faces).
+  Still one material for everybody and three levels of detail: a street of people costs as many triangles as before, one seen from right inside it 5-6 % more.
+- `onFoot()` in `crowdLogic.ts` closes flyover ramps, their approaches and footpath stretches across them to walkers.
+- `makeSpace()` in `Crowd.ts` keeps people 62 cm apart: 1-2 pairs inside each other at a time (brushing past in narrow lanes), 7-10 before.
+  `scripts/crowd-sim.ts` counts them. Its car has its own random numbers, so old and new crowds can be compared on the same route.
+
+### Old and new, side by side (25 Dec 2026)
+
+Commit 5f09f92 against the round after it, on the charger, Ultra, 1330x631, WebGL2, a 14 s drive through Chandni Chowk and Connaught Place, two runs of each in turn:
+
+| | Before | After |
+| --- | --- | --- |
+| Frames per second | 44.7 | 43.8 |
+| Script per frame (median) | 12.2 ms | 10.8 ms |
+| Start to menu (dev server) | 12.2 s | 14.1 s |
+| Textures | 439 MB | 599 MB |
+
+The runs differ among themselves by 3 to 7 fps. The longer start is the bigger pictures (sky, ground, monuments, trains) going to the graphics chip.

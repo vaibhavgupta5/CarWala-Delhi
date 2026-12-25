@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu';
-import { attribute, float, instancedDynamicBufferAttribute, mix, normalView, smoothstep, uniform, vec3, sin } from 'three/tsl';
+import { attribute, float, mix, smoothstep, uniform, vec3, sin } from 'three/tsl';
+import type { Blast } from '../game/Blast';
+import { wetU } from '../env/Wet';
 import { S, W, Surface, type CarInfo } from '../sim/SimBridge';
 
 /** Quads in the skid-mark ring buffer (one draw call for all of them). */
@@ -8,8 +10,10 @@ const SEGS = 3000;
 const LIFE = 45;
 /** Metres between strip points: short enough to follow a drift's arc. */
 const STEP = 0.32;
-/** Tyre smoke puffs (one instanced draw call). */
-const PUFFS = 120;
+/** The same for tyres just rolling over earth, whose tracks run straighter. */
+const ROLL_STEP = 0.9;
+/** Metres of road over which tyres shed the earth they picked up. */
+const SHED = 22;
 const FLOATS = 7; // per vertex: x y z | across, intensity, birth, dirt
 /** Traffic vehicles that can lay marks at once (two strips each, after the player's four). */
 const TRAFFIC_SLOTS = 8;
@@ -39,14 +43,18 @@ export interface SkidAgent {
  * the road at its contact patch, as wide as the tyre's footprint across the way it is sliding and
  * as dark as the slip is hard. Strips are quads in one pre-allocated ring buffer; only the quads
  * written this frame are uploaded, and the shader fades them out by age. On dirt the marks are
- * a faint brown; in the air nothing is laid.
+ * dark, turned earth, and rolling tyres leave tracks too, which they carry a few metres back onto
+ * the road. In the air nothing is laid.
  *
- * Smoke: the same slip on tarmac puffs grey smoke from the tyre (brown dust on dirt), growing and
- * thinning as it drifts behind the car.
+ * Off the tyres: grey smoke from a slide on tarmac, with some of the road's dust in it; on loose
+ * ground a trail of dust that grows with speed, and clods thrown out by a spinning or sliding
+ * wheel (mud and no dust when it is wet). They share the pool of soft sprites with the guns and
+ * blasts (`fx`), so they add no draw calls of their own.
  */
 export class SkidMarks {
   readonly mesh: THREE.Mesh;
-  readonly smoke: THREE.InstancedMesh;
+  /** Where smoke, dust and clods go (set by Weapons; none on the test track). */
+  fx: Blast | null = null;
   private geo = new THREE.BufferGeometry();
   private data = new Float32Array(SEGS * 4 * FLOATS);
   private buf: THREE.InterleavedBuffer;
@@ -72,17 +80,18 @@ export class SkidMarks {
   private bike = false;
   private info: CarInfo | null = null;
 
-  // Smoke: x y z vx vy vz age life size dirt
-  private puff = new Float32Array(PUFFS * 10);
-  private puffHead = 0;
-  private puffAttr = new THREE.InstancedBufferAttribute(new Float32Array(PUFFS * 2), 2);
-  private emit = new Float32Array(4);
-  private anyPuff = false;
+  /** Per wheel: how hard it slides (0..1), on loose ground or not, how fast its tread runs over the ground (m/s, + = spinning up), and earth stuck to it. */
+  private slip = new Float32Array(4);
+  private loose = new Uint8Array(4);
+  private spin = new Float32Array(4);
+  private mud = new Float32Array(4);
+  /** Puffs and clods owed, per wheel (whole ones are let go). */
+  private owed = new Float32Array(4);
+  private owedClods = new Float32Array(4);
 
   private q = new THREE.Quaternion();
   private up = new THREE.Vector3();
   private v = new THREE.Vector3();
-  private m = new THREE.Matrix4();
 
   constructor() {
     this.buf = new THREE.InterleavedBuffer(this.data, FLOATS).setUsage(THREE.DynamicDrawUsage);
@@ -98,7 +107,8 @@ export class SkidMarks {
     // Old slots are born "long ago", so an unwritten quad is fully faded.
     for (let i = 0; i < SEGS * 4; i++) this.data[i * FLOATS + 5] = -1e6;
 
-    const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    // Darkens what it lies on by a share, so that a track is as dark at noon as under a street lamp at night.
+    const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.MultiplyBlending, premultipliedAlpha: true, fog: false });
     // Lies on the road: pulled towards the camera so it never fights the asphalt (or the road
     // markings, which sit a step lower in the offset order).
     mat.polygonOffset = true;
@@ -111,35 +121,15 @@ export class SkidMarks {
     // Soft edges, darker shoulders and faint tread grooves along the strip.
     const edge = smoothstep(0, 0.22, across).mul(smoothstep(1, 0.78, across));
     const tread = float(0.82).add(sin(across.mul(34)).mul(0.18));
-    const rubber = vec3(0.018, 0.018, 0.02);
-    const dust = vec3(0.3, 0.23, 0.15);
-    mat.colorNode = mix(rubber, dust, dirt);
-    mat.opacityNode = intensity.mul(fade).mul(edge).mul(tread).mul(mix(float(0.7), float(0.32), dirt)).clamp(0, 0.85);
+    const rubber = vec3(0.2, 0.2, 0.21);
+    const earth = vec3(0.4, 0.34, 0.27);
+    mat.colorNode = mix(rubber, earth, dirt);
+    mat.opacityNode = intensity.mul(fade).mul(edge).mul(tread).mul(mix(float(0.7), float(0.62), dirt)).clamp(0, 0.85);
     this.mesh = new THREE.Mesh(this.geo, mat);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 1;
     this.mesh.castShadow = this.mesh.receiveShadow = false;
     this.mesh.name = 'skidmarks';
-
-    // Smoke: soft lit balls; edges facing away from the camera fade out so they read as haze.
-    this.puffAttr.setUsage(THREE.DynamicDrawUsage);
-    const pa = instancedDynamicBufferAttribute(this.puffAttr, 'vec2') as unknown as THREE.Node<'vec2'> & { x: THREE.Node<'float'>; y: THREE.Node<'float'> };
-    const sm = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, roughness: 1, metalness: 0 });
-    sm.colorNode = mix(vec3(0.86, 0.86, 0.88), vec3(0.62, 0.5, 0.36), pa.y);
-    // Gone well before the rim, on a rounder ball: with a slower fall-off each puff showed as a disc.
-    sm.opacityNode = pa.x.mul(normalView.z.max(0).pow(2.6)).mul(1.15);
-    this.smoke = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 16, 12), sm, PUFFS);
-    this.smoke.frustumCulled = false;
-    this.smoke.castShadow = this.smoke.receiveShadow = false;
-    this.smoke.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.smoke.renderOrder = 3;
-    // Drawn (at zero size) from the start so its pipeline compiles with the scene.
-    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
-    for (let i = 0; i < PUFFS; i++) {
-      this.smoke.setMatrixAt(i, zero);
-      this.puff[i * 10 + 6] = 99;
-    }
-    this.smoke.name = 'tyresmoke';
   }
 
   /** The player's car changed: tyre width (as CarModel builds it: 12.5% of the width) and layout. */
@@ -153,6 +143,7 @@ export class SkidMarks {
   /** Teleport or reset: don't join the next mark to the last one. */
   breakStrips() {
     this.live.fill(false);
+    this.mud.fill(0);
   }
 
   /** The world's origin moved by (dx, dz): every mark and puff moves with it. */
@@ -170,10 +161,6 @@ export class SkidMarks {
       this.edgeR[w * 3] += dx;
       this.edgeR[w * 3 + 2] += dz;
     }
-    for (let i = 0; i < PUFFS; i++) {
-      this.puff[i * 10] += dx;
-      this.puff[i * 10 + 2] += dz;
-    }
     this.full = true;
   }
 
@@ -182,7 +169,6 @@ export class SkidMarks {
     for (let i = 0; i < SEGS * 4; i++) this.data[i * FLOATS + 5] = -1e6;
     this.full = true;
     this.breakStrips();
-    for (let i = 0; i < PUFFS; i++) this.puff[i * 10 + 6] = 99;
   }
 
   /**
@@ -193,18 +179,20 @@ export class SkidMarks {
     this.clock += dt;
     this.time.value = this.clock;
     const info = this.info;
-    if (info && dt > 0) this.lay(s, info);
-    this.updateSmoke(dt, s);
+    if (info && dt > 0) {
+      this.lay(dt, s, info);
+      if (this.fx) this.throwUp(dt, s, info, this.fx);
+    }
     this.flush();
   }
 
-  private lay(s: Float32Array, info: CarInfo) {
+  private lay(dt: number, s: Float32Array, info: CarInfo) {
     const q = this.q.set(s[S.quat], s[S.quat + 1], s[S.quat + 2], s[S.quat + 3]);
     const up = this.up.set(0, 1, 0).applyQuaternion(q);
     const speed = Math.abs(s[S.speed]);
     const r = info.wheelRadius;
     for (let w = 0; w < 4; w++) {
-      this.emit[w] = 0;
+      this.slip[w] = this.loose[w] = this.spin[w] = 0;
       // Paired wheels (a bike's, an auto's front) share the centre line: one mark per pair.
       if ((w & 1) && info.wheelMounts[w][0] === info.wheelMounts[w - 1][0]) continue;
       const b = S.wheels + w * S.wheelStride;
@@ -217,9 +205,24 @@ export class SkidMarks {
       const slide = Math.hypot(lat, lon);
       let k = Math.min(1, Math.max(0, (sn - 1.25) / 1.6)) * Math.min(1, Math.max(0, (slide - 1.2) / 3));
       k *= Math.min(1, s[b + W.load] / 900);
-      const dirt = surf === Surface.Dirt ? 1 : 0;
       if (surf === Surface.WetAsphalt) k *= 0.45;
-      this.emit[w] = contact ? k : 0;
+      // Off the road is earth (parks and tracks) or the broken ground between streets.
+      const loose = surf === Surface.Dirt || surf === Surface.BrokenRoad;
+      let dirt = loose ? 1 : 0, step = STEP;
+      if (contact) {
+        this.slip[w] = k;
+        this.loose[w] = dirt;
+        this.spin[w] = s[b + W.omega] * r - s[S.speed];
+        const gone = speed * dt;
+        this.mud[w] = loose ? Math.min(1, this.mud[w] + gone / 4) : Math.max(0, this.mud[w] - gone / SHED);
+        // Tracks of tyres that only roll: pressed into the earth, printed on the road after it.
+        const track = speed < 0.6 ? 0 : loose ? 0.42 : this.mud[w] * 0.5;
+        if (track > k) {
+          k = track;
+          dirt = 1;
+          step = ROLL_STEP;
+        }
+      }
       if (!contact || k < 0.04) {
         this.live[w] = false;
         continue;
@@ -229,15 +232,15 @@ export class SkidMarks {
       const susp = s[b + W.susp];
       const p = this.v.set(this.bike ? 0 : m[0], m[1] - susp - r, m[2]).applyQuaternion(q);
       const px = s[S.pos] + p.x + up.x * 0.02, py = s[S.pos + 1] + p.y + up.y * 0.02, pz = s[S.pos + 2] + p.z + up.z * 0.02;
-      this.strip(w, px, py, pz, up.x, up.y, up.z, k, dirt, Math.min(1, Math.abs(Math.sin(alpha))), this.tyreW);
+      this.strip(w, px, py, pz, up.x, up.y, up.z, k, dirt, Math.min(1, Math.abs(Math.sin(alpha))), this.tyreW, step);
     }
   }
 
   /**
    * Extends strip `w` to the contact point (x, y, z) on ground with normal ~(ux, uy, uz):
-   * a new quad every STEP metres. `sa`: sine of the slip angle (footprint width).
+   * a new quad every `step` metres. `sa`: sine of the slip angle (footprint width).
    */
-  private strip(w: number, px: number, py: number, pz: number, ux: number, uy: number, uz: number, k: number, dirt: number, sa: number, tyreW: number) {
+  private strip(w: number, px: number, py: number, pz: number, ux: number, uy: number, uz: number, k: number, dirt: number, sa: number, tyreW: number, step = STEP) {
     const o = w * 3, L = this.last;
     if (!this.live[w]) {
       this.start(w, px, py, pz, k);
@@ -250,7 +253,7 @@ export class SkidMarks {
       this.start(w, px, py, pz, k);
       return;
     }
-    if (d < STEP) return;
+    if (d < step) return;
     // Across the way the patch moved, in the road's plane; as wide as the tyre's footprint
     // seen from that direction (wider when it slides sideways).
     let ax = uy * dz - uz * dy, ay = uz * dx - ux * dz, az = ux * dy - uy * dx;
@@ -376,77 +379,63 @@ export class SkidMarks {
     this.dirtyFrom = this.dirtyTo = -1;
   }
 
-  private updateSmoke(dt: number, s: Float32Array) {
-    if (dt <= 0) return;
-    const info = this.info;
-    const P = this.puff;
-    if (info) {
-      const q = this.q.set(s[S.quat], s[S.quat + 1], s[S.quat + 2], s[S.quat + 3]);
-      for (let w = 0; w < 4; w++) {
-        const k = this.emit[w];
-        if (k < 0.15) continue;
-        const b = S.wheels + w * S.wheelStride;
-        // Puffs a second at full slide: the rears of a drifting car smoke more than locked fronts.
+  /** Smoke, dust and clods off the player's tyres, from what `lay` found under each. */
+  private throwUp(dt: number, s: Float32Array, info: CarInfo, fx: Blast) {
+    const q = this.q.set(s[S.quat], s[S.quat + 1], s[S.quat + 2], s[S.quat + 3]);
+    const fwd = this.up.set(0, 0, 1).applyQuaternion(q), fx0 = fwd.x, fz0 = fwd.z;
+    const speed = Math.abs(s[S.speed]), dir = Math.sign(s[S.speed]) || 1;
+    const vx = fx0 * s[S.speed], vz = fz0 * s[S.speed];
+    // Rain lays the dust: a damp road smokes less, wet earth flies as mud.
+    const dry = 1 - Math.min(1, wetU.wet.value * 1.6);
+    for (let w = 0; w < 4; w++) {
+      if ((w & 1) && info.wheelMounts[w][0] === info.wheelMounts[w - 1][0]) continue;
+      const k = this.slip[w], loose = this.loose[w] > 0, rear = w >= 2;
+      let puffs = 0;
+      if (loose) {
+        // Rolling: from about 15 km/h up, most of it off the rear wheels. Sliding: a lot more.
+        const roll = Math.min(1, Math.max(0, (speed - 4) / 16));
+        puffs = ((rear ? 11 : 4) * roll + (rear ? 20 : 11) * k * Math.min(1, 0.35 + speed / 12)) * dry;
+      } else if (k >= 0.15) {
         // A standing burnout (race launch, held on the line) only wisps: a cloud there hid the car.
-        const roll = Math.min(1, 0.25 + Math.abs(s[S.speed]) / 12);
-        const rate = (w >= 2 ? 22 : 12) * k * k * roll;
-        if (Math.random() > rate * dt) continue;
-        const dirt = s[b + W.surface] === Surface.Dirt ? 1 : 0;
-        const m = info.wheelMounts[w];
-        const p = this.v.set(this.bike ? 0 : m[0] * 1.05, m[1] - s[b + W.susp] - info.wheelRadius * 0.6, m[2]).applyQuaternion(q);
-        const o = this.puffHead * 10;
-        this.puffHead = (this.puffHead + 1) % PUFFS;
-        P[o] = s[S.pos] + p.x;
-        P[o + 1] = s[S.pos + 1] + p.y;
-        P[o + 2] = s[S.pos + 2] + p.z;
-        // Carried a little with the car, then left behind; a slow rise and a sideways spread.
-        const fwd = this.up.set(0, 0, 1).applyQuaternion(q);
-        const v = s[S.speed] * 0.25;
-        P[o + 3] = fwd.x * v + (Math.random() - 0.5) * 1.2;
-        P[o + 4] = 0.35 + Math.random() * 0.4;
-        P[o + 5] = fwd.z * v + (Math.random() - 0.5) * 1.2;
-        P[o + 6] = 0;
-        P[o + 7] = 1.4 + Math.random() * 1.0;
-        P[o + 8] = (0.35 + Math.random() * 0.2) * (0.6 + 0.4 * k);
-        P[o + 9] = dirt;
-      }
-    }
-    const a = this.puffAttr.array as Float32Array, m = this.m;
-    let any = false;
-    for (let i = 0; i < PUFFS; i++) {
-      const o = i * 10;
-      const age = (P[o + 6] += dt), life = P[o + 7];
-      if (age >= life) {
-        if (a[i * 2] !== 0) {
-          a[i * 2] = 0;
-          m.makeScale(0, 0, 0);
-          this.smoke.setMatrixAt(i, m);
-          any = true;
-        }
+        puffs = (rear ? 22 : 12) * k * k * Math.min(1, 0.25 + speed / 12) * (0.4 + 0.6 * dry);
+      } else if (this.mud[w] > 0.15 && rear) puffs = 6 * this.mud[w] * Math.min(1, speed / 14) * dry;
+      const clods = loose && (k > 0.3 || this.spin[w] > 4) ? (rear ? 15 : 6) * Math.min(1, k + Math.max(0, this.spin[w]) / 20) : 0;
+      if (puffs <= 0 && clods <= 0) {
+        this.owed[w] = this.owedClods[w] = 0;
         continue;
       }
-      any = true;
-      const drag = Math.exp(-dt * 1.8);
-      P[o + 3] *= drag;
-      P[o + 5] *= drag;
-      P[o + 4] *= Math.exp(-dt * 0.6);
-      P[o] += P[o + 3] * dt;
-      P[o + 1] += P[o + 4] * dt;
-      P[o + 2] += P[o + 5] * dt;
-      const t = age / life;
-      const size = P[o + 8] * (1 + t * 4.5);
-      // Thick at first, thinning out to nothing (no pop at the end).
-      a[i * 2] = 0.34 * Math.min(1, age * 8) * (1 - t) * (1 - t);
-      a[i * 2 + 1] = P[o + 9];
-      m.makeScale(size, size * 0.8, size).setPosition(P[o], P[o + 1] + size * 0.35, P[o + 2]);
-      this.smoke.setMatrixAt(i, m);
+      const m = info.wheelMounts[w], r = info.wheelRadius;
+      const p = this.v.set(this.bike ? 0 : m[0] * 1.05, m[1] - s[S.wheels + w * S.wheelStride + W.susp] - r * 0.85, m[2] - dir * r * 0.5).applyQuaternion(q);
+      const x = s[S.pos] + p.x, y = s[S.pos + 1] + p.y, z = s[S.pos + 2] + p.z;
+      // (Never more than a couple a frame, however long the frame was.)
+      this.owed[w] = Math.min(2.5, this.owed[w] + puffs * dt);
+      while (this.owed[w] >= 1) {
+        this.owed[w]--;
+        const j = 0.75 + Math.random() * 0.4;
+        if (loose || this.mud[w] > 0.15) {
+          // Dust: pale and thin at the edge of the cloud, browner where a wheel digs in.
+          const dig = loose ? k : 0;
+          fx.puff(x, y + 0.08, z, vx * 0.22 + spread(0.9 + dig), 0.45 + Math.random() * 0.6 + dig * 0.7, vz * 0.22 + spread(0.9 + dig),
+            1.1 + Math.random() * 0.9 + dig * 0.7, 0.4 + dig * 0.2, 1.5 + Math.random() * 0.9 + Math.min(1, speed / 22) * 0.7 + dig * 0.7,
+            0.46 * j, 0.36 * j, 0.24 * j, (loose ? 0.17 + 0.17 * dig : 0.12) + Math.min(1, speed / 25) * 0.06, 1.7, 0.12);
+        } else {
+          // Tyre smoke, one puff in four of it the road's own dust.
+          const dusty = Math.random() < 0.25 * dry;
+          fx.puff(x, y + 0.1, z, vx * 0.25 + spread(0.6), 0.35 + Math.random() * 0.4, vz * 0.25 + spread(0.6), 1.3 + Math.random() * 0.9,
+            0.4, 1.7 + Math.random() * 0.8, dusty ? 0.5 * j : 0.66 * j, dusty ? 0.42 * j : 0.66 * j, dusty ? 0.31 * j : 0.68 * j, 0.16 + 0.2 * k, 1.8, 0.25);
+        }
+      }
+      this.owedClods[w] = Math.min(2.5, this.owedClods[w] + clods * dt);
+      while (this.owedClods[w] >= 1) {
+        this.owedClods[w]--;
+        // Out behind the tread, as fast as it runs over the ground, up at a flat angle.
+        const back = Math.max(-3, Math.min(9, this.spin[w] * 0.45)) + 1.2 + Math.random() * 1.5;
+        fx.chunk(x, y + 0.05, z, vx * 0.5 - fx0 * back + spread(1.1), 1.4 + Math.random() * 2.4, vz * 0.5 - fz0 * back + spread(1.1),
+          0.018 + Math.random() * Math.random() * 0.06, y - r * 0.12, 0.9 + Math.random() * 0.7);
+      }
     }
-    if (any || this.anyPuff) {
-      this.smoke.instanceMatrix.needsUpdate = true;
-      this.puffAttr.needsUpdate = true;
-    }
-    this.anyPuff = any;
-    // Nothing in the air: not drawn at all (it is 42,000 triangles even at zero size).
-    this.smoke.visible = any;
   }
 }
+
+/** −r … r. */
+const spread = (r: number) => (Math.random() * 2 - 1) * r;

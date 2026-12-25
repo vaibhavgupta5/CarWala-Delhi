@@ -129,6 +129,10 @@ const HERITAGE: [string, string, RegExp, string][] = [
   ['lodhi', 'sabz-burj', /^Sabz Burj$/i, 'south'],
   ['lodhi', 'shisha-gumbad', /^Shi?sh[a]? Gumbad$/i, 'south'],
   ['lodhi', 'bara-gumbad', /^Bara Gumbad$/i, 'south'],
+  ['starter', 'fatehpuri-masjid', /^Fatehpuri Masjid$/i, 'east'],
+  ['central', 'war-memorial', /^National War Memorial$/i, 'west'],
+  ['central', 'old-parliament', /^Old Parliament House$/i, 'east'],
+  ['central', 'new-parliament', /^New Parliament House$/i, 'east'],
   ['south', 'firoz-shah-tomb', /^Feroz Shah Tughlaq.?s Tomb$/i, 'south'],
   ['south', 'hauz-khas-madrasa', /^Hauz Khas Madrasa (West|North) Wing$/i, 'east'],
 ];
@@ -137,16 +141,31 @@ for (const zone of ['starter', 'central', 'lodhi', 'south']) {
   const Z = load(zone), mine = HERITAGE.filter((h) => h[0] === zone);
   const edges = Z.ways.filter((w) => w.tags.highway && w.tags.name).map((w) => ({ pts: Z.ring(w), spec: { name: nameOf(w.tags), halfW: 5 } }));
   for (const [, id, re, side] of mine) {
+    const rel = Z.rels.find((r) => r.tags.building && is(r as never, re));
     const found = Z.ways.filter((w) => Z.closed(w) && is(w, re) && !w.tags.highway);
+    // (A building with a courtyard is a relation: its outline stands in for a way.)
+    if (!found.length && rel) found.push({ type: 'way', id: rel.id, nodes: [1, 2, 3, 1], geometry: [], tags: rel.tags, outline: longest(rel, Z.pts) } as never);
     if (!found.length) { log(`(no footprint for ${id})`); continue; }
     // (Jantar Mantar's Ram and Jai Prakash Yantras are pairs; the madrasa's two wings belong together.)
     const only = id === 'hauz-khas-madrasa' ? found : found.slice(0, 1);
-    const ways = Z.ways.filter((w) => only.includes(w) || !HERITAGE.some((h) => is(w, h[2])));
-    const rings = only.map((w) => positive(cleanRing(Z.ring(w)))), c = centroid(rings.length > 1 ? positive(cleanRing(rings.flat())) : rings[0]);
+    const ways = Z.ways.filter((w) => w.tags.name !== 'Inner Circle').concat(only.filter((w) => 'outline' in w)).filter((w) => only.includes(w) || !HERITAGE.some((h) => is(w, h[2])));
+    const ring = (w: Way): P[] => (w as { outline?: P[] }).outline ?? Z.ring(w);
+    const rings = only.map((w) => positive(cleanRing(ring(w)))), c = centroid(rings.length > 1 ? positive(cleanRing(rings.flat())) : rings[0]);
     take(id, c, axis(rings[0], compass[side]), (world) => {
       const sky = new TileWorld(1e6, -5e5, -5e5);
       markSkyline(sky);
-      emitHeritage({ zone, world, sky, ways, ring: Z.ring, closed: Z.closed, net: { edges, grid: { nearest: () => null } }, occ: { markPoly() {} }, beyondSeam: () => false });
+      emitHeritage({ zone, world, sky, ways, ring, closed: Z.closed, net: { edges, grid: { nearest: () => null } }, occ: { markPoly() {} }, beyondSeam: () => false });
+    });
+  }
+}
+// ---- One block of Connaught Place with its colonnade round the Inner Circle ----
+{
+  const Z = load('central'), circle = Z.ways.find((w) => w.tags.highway && w.tags.name === 'Inner Circle');
+  if (circle) {
+    const r = Z.ring(circle), mid = (k: 0 | 1) => (Math.min(...r.map((p) => p[k])) + Math.max(...r.map((p) => p[k]))) / 2, c: P = [mid(0), mid(1)];
+    take('connaught-place', c, [0, 1], (world) => {
+      const sky = new TileWorld(1e6, -5e5, -5e5);
+      emitHeritage({ zone: 'central', world, sky, ways: Z.ways.filter((w) => w === circle || (w.tags.building && !HERITAGE.some((h) => is(w, h[2])))), rels: Z.rels.filter((r) => r.tags.building && !HERITAGE.some((h) => is(r as never, h[2]))), assemble: ((r: Rel) => [longest(r, Z.pts)]) as never, ring: Z.ring, closed: Z.closed, net: { edges: [], grid: { nearest: () => null } }, occ: { markPoly() {} }, beyondSeam: () => false });
     });
   }
 }

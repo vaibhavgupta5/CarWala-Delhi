@@ -36,7 +36,7 @@ if (!base) {
 }
 
 // ---- A browser, spoken to over its debugging port ----
-const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${join(tmp, 'profile')}`, '--use-angle=default', '--enable-gpu', '--ignore-gpu-blocklist', '--no-first-run', '--window-size=1280,800', 'about:blank'], { stdio: 'ignore' });
+const chrome = spawn(CHROME, ['--headless=new', '--mute-audio', `--remote-debugging-port=${port}`, `--user-data-dir=${join(tmp, 'profile')}`, '--use-angle=default', '--enable-gpu', '--ignore-gpu-blocklist', '--no-first-run', '--window-size=1280,800', 'about:blank'], { stdio: 'ignore' });
 for (const q of ['SIGTERM', 'SIGINT'] as const) process.on(q, () => (chrome.kill(), process.exit(1)));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let ws: WebSocket | null = null;

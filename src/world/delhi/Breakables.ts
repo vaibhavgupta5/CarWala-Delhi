@@ -14,6 +14,13 @@ import type { PropPart } from './props';
  * obstacle.
  */
 
+/** Props standing in the map, which can be moved one by one (PropChunk in Streets.ts). */
+export interface Posts {
+  readonly parts: PropPart[];
+  place(i: number, m: THREE.Matrix4): void;
+  tint(i: number, out: THREE.Color): THREE.Color;
+}
+
 export type BreakKind = 'tree' | 'lamp' | 'pole';
 
 /** Map prop ids (scripts/map/mesh.ts PROP) that can break. */
@@ -52,7 +59,8 @@ interface Item {
   sx: number;
   sy: number;
   sz: number;
-  parts: { im: THREE.InstancedMesh; part: PropPart }[];
+  /** The tile's props of its kind, and which of them it is. */
+  props: Posts;
   index: number;
   r: number;
   collider: number;
@@ -231,13 +239,13 @@ export class Breakables {
   }
 
   /** Registers one instance of a breakable prop as the tile builds. */
-  add(kind: BreakKind, tile: string, d: Float32Array, o: number, parts: { im: THREE.InstancedMesh; part: PropPart }[], index: number) {
+  add(kind: BreakKind, tile: string, d: Float32Array, o: number, props: Posts, index: number) {
     const sx = d[o + 4], sy = d[o + 5], sz = d[o + 6];
     // Big old trees keep their static collider from the map and never break.
     if (kind === 'tree' && sx > 1.05) return;
     const spec = SPECS[kind];
     const it: Item = {
-      kind, tile, x: d[o], y: d[o + 1], z: d[o + 2], yaw: d[o + 3], sx, sy, sz, parts, index,
+      kind, tile, x: d[o], y: d[o + 1], z: d[o + 2], yaw: d[o + 3], sx, sy, sz, props, index,
       r: spec.r * (kind === 'tree' ? sx : 1), collider: 0, health: spec.breakV * 1.7, lean: 0, ax: 1, az: 0, broken: false, cd: 0,
     };
     this.items.push(it);
@@ -247,7 +255,7 @@ export class Breakables {
     l.push(it);
   }
 
-  /** Forget a tile's posts (it is unloading; its instanced meshes are going away). */
+  /** Forget a tile's posts (it is unloading). */
   dropTile(tile: string) {
     for (const it of this.items) if (it.tile === tile) this.setCollider(it, false);
     this.items = this.items.filter((it) => it.tile !== tile);
@@ -286,10 +294,7 @@ export class Breakables {
     if (it.broken) this.s.set(0, 0, 0);
     else this.s.set(it.sx, it.sy, it.sz);
     this.mtx.compose(this.p, this.q, this.s);
-    for (const { im } of it.parts) {
-      im.setMatrixAt(it.index, this.mtx);
-      im.instanceMatrix.needsUpdate = true;
-    }
+    it.props.place(it.index, this.mtx);
   }
 
   /**
@@ -378,16 +383,13 @@ export class Breakables {
       new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), it.yaw),
       new THREE.Vector3(it.sx, it.sy, it.sz),
     );
-    it.parts.forEach(({ im, part }, i) => {
+    it.props.parts.forEach((part, i) => {
       // Lamp: leave the light pool behind (it is a ground decal), and the head goes dark.
       if (it.kind === 'lamp' && i === 2) return;
       const mat = it.kind === 'lamp' && i === 1 ? this.deadHead : part.mat;
       const one = new THREE.InstancedMesh(part.geo, mat, 1);
       one.setMatrixAt(0, local);
-      if (part.tinted && im.instanceColor) {
-        im.getColorAt(it.index, this.col);
-        one.setColorAt(0, this.col);
-      }
+      if (part.tinted) one.setColorAt(0, it.props.tint(it.index, this.col));
       one.castShadow = part.shadow;
       one.receiveShadow = true;
       one.frustumCulled = false;
@@ -397,7 +399,7 @@ export class Breakables {
 
     // Stump (concrete pole and tree; the lamp post shears off at its base plate).
     if (spec.stump > 0) {
-      const mat = it.parts[0].part.mat;
+      const mat = it.props.parts[0].mat;
       const stump = new THREE.Mesh(this.stumpGeo, mat);
       const rr = it.kind === 'tree' ? 0.3 * it.sx : 0.15;
       stump.position.set(it.x, it.y, it.z);
@@ -437,7 +439,7 @@ export class Breakables {
   /** Tip height of an item (m), from its geometry. */
   private height(it: Item) {
     let top = 0;
-    for (const { part } of it.parts) {
+    for (const part of it.props.parts) {
       if (!part.geo.boundingBox) part.geo.computeBoundingBox();
       top = Math.max(top, part.geo.boundingBox!.max.y);
     }

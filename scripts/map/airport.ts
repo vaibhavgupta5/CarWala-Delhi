@@ -17,6 +17,9 @@ import {
 import { MAT, SURF, PROP, triangulate, setSeamClip, type TileWorld, type Tile, type V3, type RGB } from './mesh.ts';
 import type { OsmWay, RoadNet } from './roads.ts';
 import type { Occupancy } from './buildings.ts';
+import {
+  type Front, type Life, STYLE, emitBlock, emitCanopy, emitCarPark, emitDecks, emitFireStation, emitForecourt, emitHoardings, emitKerbParking, emitLawns, emitLot, newLife, rect, wayOf,
+} from './airport-town.ts';
 
 interface Node { type: 'node'; id: number; lat: number; lon: number; tags?: Record<string, string> }
 type Tags = Record<string, string>;
@@ -27,13 +30,14 @@ const Y = { grass: 0.01, apron: 0.018, service: 0.024, taxi: 0.03, runway: 0.036
 const TAXI_HW = 11.5;
 const SERVICE_HW = 3.5;
 /**
- * Glass: the inside of one lit window of the brick facade's texture (four bays by two storeys, 512 x 256), stretched
- * over a whole pane: blue glass by day, lit from inside at night, in a material the city already has.
+ * Glass: one of two panes kept clear for this in the brick facade's texture (512 x 256; see facade() in
+ * src/world/delhi/materials.ts), stretched over a whole bay: blue by day, lit from inside at night, in a material the
+ * city already has.
  */
 const GLASS = MAT.facadeB;
 type UV = [number, number];
 const pane = (x0: number, x1: number, y0: number, y1: number): UV[] => [[x0 / 512, 1 - y1 / 256], [x1 / 512, 1 - y1 / 256], [x1 / 512, 1 - y0 / 256], [x0 / 512, 1 - y0 / 256]];
-const WARM = pane(444, 451, 162, 196), COOL = pane(189, 194, 162, 196);
+const WARM = pane(167, 178, 50, 61), COOL = pane(206, 217, 50, 61);
 const MULLION: RGB = [0.8, 0.82, 0.84];
 /** Painted metal: matte, no texture, coloured per vertex. */
 const PAINTED = MAT.tank;
@@ -201,6 +205,13 @@ export interface Airfield {
   hangars: { id: number; ring: P[] }[];
   towers: { id: number; ring: P[] }[];
   nodes: Node[];
+  /** The kerbs in front of the terminals. */
+  fronts: Front[];
+  /** Buildings on the public side made here: hotels, offices, the multi-storey car park. */
+  blocks: { id: number; ring: P[]; name?: string; h: number; kind: 'glass' | 'decks' }[];
+  /** Car parks and empty lots on the public side. */
+  parks: { id: number; ring: P[] }[];
+  lots: { id: number; ring: P[] }[];
   /** OSM ids of the buildings made here (build-map must not build them again). */
   built: Set<number>;
   bounds: [number, number, number, number];
@@ -217,6 +228,7 @@ export function prepareAirport(o: {
   const els = o.elements as (OsmWay | Node)[];
   const line = (w: OsmWay): Line => ({ id: w.id, ids: w.nodes, pts: w.nodes.map((n) => pos.get(n)).filter((p): p is P => !!p), tags: w.tags });
   const all = els.filter((e): e is OsmWay => e.type === 'way' && !!e.tags && !!e.geometry).map(line).filter((l) => l.pts.length > 1);
+  terminal1Road(ways, all, pos);
   const aero = (k: string) => all.filter((l) => l.tags.aeroway === k);
   const runways = findRunways(all);
   const taxis = aero('taxiway');
@@ -224,7 +236,11 @@ export function prepareAirport(o: {
   const hangars = aero('hangar').map((l) => ({ id: l.id, ring: positive(cleanRing(l.pts)) }));
   const terminals = aero('terminal').map((l) => ({ id: l.id, ring: positive(cleanRing(l.pts)), name: l.tags.name ?? '' }));
   const towers = aero('tower').map((l) => ({ id: l.id, ring: positive(cleanRing(l.pts)) }));
-  const built = new Set([...hangars, ...terminals, ...towers].map((b) => b.id));
+  const { blocks, parks, lots } = publicSide(els, line, proj);
+  const built = new Set([...hangars, ...terminals, ...towers, ...blocks].map((b) => b.id));
+  // A hut on Terminal 3's lawn, right before the hall: it would be made a town house with shops.
+  built.add(1182816023);
+  const fronts = terminalFronts(terminals);
 
   const air = new Raster(...bounds);
   const paving = (v: number) => {
@@ -288,9 +304,94 @@ export function prepareAirport(o: {
   ways.length = 0;
   for (const w of keep) ways.push(w);
   return {
-    air, proj, runways, taxis, aprons, service, terminals, hangars, towers, built, bounds,
+    air, proj, runways, taxis, aprons, service, terminals, hangars, towers, built, bounds, fronts, blocks, parks, lots,
     bridges: aero('jet_bridge'), nodes: els.filter((e): e is Node => e.type === 'node' && !!e.tags),
   };
+}
+
+/**
+ * Terminal 1's front as OSM has it is a tangle of ramps through the building: one road along the
+ * whole front instead, from Ullan Batar Road at its south end to the way out at its north end.
+ */
+const T1_DROP = new Set([482876861, 482876862, 478814592, 1420918019, 1530278895, 1463030630, 1463030629, 1430595066, 187993684, 1182195667, 187993676, 1391510546, 243170317, 243170318, 243170319, 243170323, 243170325, 243170329, 243170330, 243170331, 235103558]);
+const T1_FROM = 187993666, T1_TO = 1391510545, T1_WALL: [P, P] = [[-2690, 487], [-2810, 665]], T1_ROAD = 17;
+function terminal1Road(ways: OsmWay[], all: Line[], pos: Map<number, P>) {
+  const from = all.find((l) => l.id === T1_FROM), to = all.find((l) => l.id === T1_TO);
+  if (!from || !to) return;
+  const u = norm(sub(T1_WALL[1], T1_WALL[0])), n = perp(u), len = dist(T1_WALL[0], T1_WALL[1]);
+  const at1 = (a: number): P => add(T1_WALL[0], add(scale(u, a), scale(n, T1_ROAD)));
+  const end = from.pts[from.pts.length - 1], pts: P[] = [[end[0] - 1, end[1] + 22], [end[0] - 13, end[1] + 45], at1(-14), at1(0), at1(50), at1(100), at1(150), at1(len - 16)];
+  const ids = pts.map((_, i) => 9_000_000_000 + i);
+  ids.forEach((id, i) => pos.set(id, pts[i]));
+  const road = wayOf(9_000_000_100, [from.ids[from.ids.length - 1], ...ids, to.ids[1]], { highway: 'tertiary', oneway: 'yes', lanes: '3', name: 'Terminal 1 Departure Road' });
+  for (const list of [ways, all] as { id: number }[][]) for (let i = list.length - 1; i >= 0; i--) if (T1_DROP.has(list[i].id)) list.splice(i, 1);
+  ways.push(road);
+  all.push({ id: road.id, ids: road.nodes, pts: road.nodes.map((q) => pos.get(q)!), tags: road.tags });
+}
+
+/** The landward wall of a building as a front: the side facing `land`. */
+function terminalFronts(terminals: Airfield['terminals']): Front[] {
+  const out: Front[] = [];
+  const t3 = terminals.find((t) => t.name === 'Terminal 3');
+  if (t3) {
+    const { p, u, v, hu, hv } = hallFrame(t3.ring, terminals);
+    // Along the way the departure road runs.
+    const s = dot(u, [0.505, 0.863]) > 0 ? 1 : -1;
+    // The front wall proper: the hall is narrower there than the building behind it.
+    const w = scale(u, s), o = p(-hu * s, hv), on = t3.ring.map((q) => sub(q, o)).filter((q) => dot(q, v) > -4).map((q) => dot(q, w)), a0 = Math.min(...on), a1 = Math.max(...on);
+    out.push({ name: 'Terminal 3', o: add(o, scale(w, a0)), u: w, n: v, len: a1 - a0, y: 6.8, out: 33 });
+  }
+  const t1 = terminals.find((t) => t.name === 'Terminal 1');
+  if (t1) {
+    // The building's own corners nearest to where the road was laid out from.
+    const near = (q: P) => t1.ring.reduce((s, c) => (dist(c, q) < dist(s, q) ? c : s));
+    const [a, b] = T1_WALL.map(near), u = norm(sub(b, a));
+    out.push({ name: 'Terminal 1', o: a, u, n: perp(u), len: dist(a, b) - 18, y: 0, out: 32 });
+  }
+  return out;
+}
+/** Terminal 3's main hall: u along its front, v towards the city. */
+function hallFrame(ring: P[], terminals: { name: string; ring: P[] }[]) {
+  const box = obb(ring), c = box.c;
+  // Airside is the side the piers are on.
+  const piers = terminals.filter((x) => /Domestic|International/.test(x.name)).map((x) => centroid(x.ring));
+  const land = norm(piers.reduce((s, p) => sub(s, norm(sub(p, c))), [0, 0] as P));
+  let v = perp(box.u), u = box.u, hu = box.hu, hv = box.hv;
+  if (Math.abs(dot(v, land)) < Math.abs(dot(u, land))) [u, v, hu, hv] = [v, u, hv, hu];
+  if (dot(v, land) < 0) v = scale(v, -1);
+  return { c, u, v, hu, hv, p: (a: number, b: number): P => add(c, add(scale(u, a), scale(v, b))) };
+}
+
+/** Aerocity, and the ground between the terminals and the roads to them (part metres: x0, z0, x1, z1). */
+const AEROCITY = [-3260, -1010, -2660, -380], LANDSIDE = [380, -500, 860, 60];
+const within = (p: P, b: number[]) => p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3];
+/** The loop of roads before Terminal 3: lawns, no houses of the generator's. */
+export const landside = (p: P) => within(p, LANDSIDE);
+/** What the buildings there call themselves: like the real ones, but not quite. */
+const NAMES: [RegExp, string][] = [
+  [/JW Marriott/i, 'JW Barriott'], [/Lemon Tree/i, 'Remon Tree Premier'], [/Worldmark 1|World Mark Tower 4/i, 'Borldmark'], [/Worldmark 2/i, 'Borldmark 2'], [/Worldmark 3/i, 'Borldmark 3'],
+  [/Holiday Inn/i, 'Soliday Inn'], [/Pride Plaza/i, 'Tride Plaza'], [/Aloft/i, 'Eloft'], [/ibis/i, 'obis'], [/Roseate/i, 'Poseate House'], [/Metro Station|Delhi Aerocity/i, 'Airport Metro'],
+];
+function publicSide(els: (OsmWay | Node)[], line: (w: OsmWay) => Line, proj: Projection) {
+  const blocks: Airfield['blocks'] = [], parks: Airfield['parks'] = [], lots: Airfield['lots'] = [];
+  for (const e of els as (OsmWay & { type: string; members?: { type: string; role: string; geometry?: ({ lat: number; lon: number } | null)[] }[] })[]) {
+    const t = e.tags;
+    if (!t || e.type === 'node' || t.aeroway) continue;
+    let pts: P[] = [];
+    if (e.type === 'way' && e.geometry) pts = line(e).pts;
+    // (A hotel round a court: its longest outer way, if that closes.)
+    else for (const m of e.members ?? []) if (m.role === 'outer' && m.geometry && m.geometry.length > pts.length) pts = m.geometry.filter((g) => !!g).map((g) => proj.project(g!.lat, g!.lon));
+    if (pts.length < 4 || dist(pts[0], pts[pts.length - 1]) > 1) continue;
+    const ring = positive(cleanRing(pts)), c = centroid(ring), area = Math.abs(signedArea(ring));
+    const aero = within(c, AEROCITY), land = within(c, LANDSIDE);
+    if (t.building && t.building !== 'roof' && (aero || land) && area > 380) {
+      const name = NAMES.find(([re]) => re.test(t.name ?? ''))?.[1], station = /station|transport/i.test(`${t.name} ${t.building}`);
+      const h = station ? 11 : land ? 15 : Math.min(44, Math.max(18, 24 + (e.id % 5) * 4));
+      blocks.push({ id: e.id, ring, name: name ?? (land && area > 2000 ? 'Airport Offices' : undefined), h, kind: /Parking/i.test(t.name ?? '') ? 'decks' : 'glass' });
+    } else if (t.amenity === 'parking' && !t.building && area > 900 && (aero || land || c[0] < -2650)) parks.push({ id: e.id, ring });
+    else if (/construction|commercial/.test(t.landuse ?? '') && aero && area > 5000) lots.push({ id: e.id, ring });
+  }
+  return { blocks, parks, lots };
 }
 
 // --- Step 2: building it ------------------------------------------------------------------------------
@@ -300,7 +401,7 @@ export interface AirportData {
   /** Where the part's x = z = 0 is, for placing it in the city. */
   origin: [number, number];
   runways: { names: [string, string]; a: P; b: P; hw: number; thr: [number, number] }[];
-  /** x, z, yaw, class (0 narrow-body, 1 wide-body, 2 business jet), 1 if at a jet bridge. */
+  /** x, z, yaw, class (0 narrow-body, 1 wide-body, 2 business jet), 1 if at a jet bridge, room for gear (1 on its left, 2 on its right). */
   stands: number[][];
   flights: { runway: number; dir: 1 | -1; stand: number; in: number[]; out: number[]; exit: number }[];
   /** Blue taxiway edge lights: x, z pairs in decimetres. */
@@ -314,6 +415,8 @@ export interface AirportData {
   speedRun: { x: number; z: number; yaw: number; length: number; hw: number; name: string };
   /** Far view of the ground, base64: see groundBin. */
   ground: string;
+  /** Cars, people, boards, planes and vehicles that only stand there. */
+  life: Life;
 }
 
 export function emitAirport(f: Airfield, o: { world: TileWorld; sky: TileWorld; net: RoadNet; occ: Occupancy }): { data: AirportData; places: { name: string; p: P }[]; paved: { k: 'paved'; pts: number[] }[]; stats: Record<string, number>; clear(): void } {
@@ -416,6 +519,8 @@ export function emitAirport(f: Airfield, o: { world: TileWorld; sky: TileWorld; 
 
   // Hold lines and red signs where a taxiway meets a runway.
   const signs: AirportData['signs'] = [];
+  /** Where planes wait short of a runway: the taxiway from there on, away from it. */
+  const holds: { rw: Runway; pts: P[]; s: number }[] = [];
   for (const t of taxis) for (const end of [0, 1]) {
     const pts = end ? [...t.pts].reverse() : t.pts;
     const rw = runways.find((r) => onRunway(r, pts[0], 2));
@@ -439,6 +544,7 @@ export function emitAirport(f: Airfield, o: { world: TileWorld; sky: TileWorld; 
     across(0.6, true);
     across(1.2, false);
     across(1.8, false);
+    holds.push({ rw, pts, s });
     const g = add(p, scale(n, TAXI_HW + 4));
     if (!onPaving(g, 1)) signs.push([r1(g[0]), r1(g[1]), +Math.atan2(dir[0], dir[1]).toFixed(3), rw.names.join('-')]);
   }
@@ -449,7 +555,7 @@ export function emitAirport(f: Airfield, o: { world: TileWorld; sky: TileWorld; 
     const far = w === sky;
     for (const t of f.terminals) {
       const area = Math.abs(signedArea(t.ring)), box = obb(t.ring), fill = area / box.area;
-      if (t.name === 'Terminal 3') terminalHall(w, t.ring, box, 21, far, f, net);
+      if (t.name === 'Terminal 3') terminalHall(w, t.ring, 21, far, f, net);
       else if (/Freight/.test(t.name)) shed(w, t.ring, 13, far);
       else concourse(w, t.ring, /Terminal 1/.test(t.name) ? 14 : fill < 0.6 ? 11.5 : 12, far);
     }
@@ -486,16 +592,40 @@ export function emitAirport(f: Airfield, o: { world: TileWorld; sky: TileWorld; 
 
   const strip = runways.reduce((a, b) => (b.len > a.len ? b : a));
   const start = add(strip.a, scale(strip.u, 40));
+  const flights = findFlights(f, stands, strip);
+  const life = newLife();
+  Object.assign(stats, publicGround(world, f, net, occ, life));
+  Object.assign(stats, besideRunway(world, f, net, strip, holds, stands, flights, life, onPaving));
+  // Which side of each stand has room for the ground crew's gear (1 left, 2 right).
+  const roadsHere = new SegmentGrid<Line>(64);
+  for (const l of f.service) for (let i = 1; i < l.pts.length; i++) roadsHere.add(l.pts[i - 1], l.pts[i], l);
+  for (const q of stands) {
+    const c: P = [q[0], q[1]], h: P = [Math.sin(q[2]), Math.cos(q[2])], [far, back, front] = [[12, -15, 15], [17, -24, 24], [6.5, -5, 5]][q[3]];
+    q[5] = 0;
+    for (const side of [1, -1]) {
+      // (A plane's own left is +x in its frame.)
+      const left: P = [h[1] * side, -h[0] * side];
+      let ok = true;
+      for (let a = back; a <= front && ok; a += 5) for (let d = 3; d <= far && ok; d += 4) {
+        const g = add(c, add(scale(h, a), scale(left, d)));
+        if (roadsHere.nearest(g, SERVICE_HW + 0.6) || taxiGrid.nearest(g, TAXI_HW + 1.5) || f.terminals.some((t) => pointInPoly(g, t.ring))) ok = false;
+        else if (stands.some((o) => o !== q && dist([o[0], o[1]], g) < 9)) ok = false;
+      }
+      if (ok) q[5] |= side > 0 ? 1 : 2;
+    }
+  }
+  stats.gear = stands.filter((q) => q[5]).length;
   const data: AirportData = {
     version: 1,
     origin: [f.proj.lat0, f.proj.lon0],
     runways: runways.map((r) => ({ names: r.names, a: [r1(r.a[0]), r1(r.a[1])], b: [r1(r.b[0]), r1(r.b[1])], hw: r.hw, thr: [Math.round(r.thr[0]), Math.round(r.thr[1])] })),
-    stands: stands.map((s) => [r1(s[0]), r1(s[1]), +s[2].toFixed(3), s[3], s[4]]),
-    flights: findFlights(f, stands, strip),
+    stands: stands.map((s) => [r1(s[0]), r1(s[1]), +s[2].toFixed(3), s[3], s[4], s[5]]),
+    flights,
     taxiLights, signs, windsocks, gates,
     service: serviceLoops(f.service, inRunway),
     speedRun: { x: r1(start[0]), z: r1(start[1]), yaw: +Math.atan2(strip.u[0], strip.u[1]).toFixed(5), length: Math.round(strip.len - 40), hw: strip.hw, name: strip.names[0] },
     ground: groundBin(f, rects),
+    life,
   };
   const places = f.terminals.filter((t) => /^Terminal [13]$/.test(t.name)).map((t) => ({ name: t.name, p: centroid(t.ring) }));
   Object.assign(stats, { runways: runways.length, taxiways: taxis.length, aprons: aprons.length, service: f.service.length, gates: gates.length, signs: signs.length, taxiLights: taxiLights.length / 2, flights: data.flights.length });
@@ -527,6 +657,179 @@ export function emitAirport(f: Airfield, o: { world: TileWorld; sky: TileWorld; 
 }
 
 /** Greedy rectangles over the airfield's cells. */
+// --- The public side -----------------------------------------------------------------------------------
+const ADS = ['Fly Goa from ₹2,999|IndiVo', 'Namaste, world|Air Vindia', 'Thanda matlab|Thumps Cup', 'Better sky ahead|Mistara', 'Mileage ka raja|Naruti', 'Chai, but faster|Chaayos Express'];
+const OFFICES = ['Nadisson Blue', 'Aerohub One', 'Byatt Place', 'Runway House', 'Tovotel', 'Gateway Towers', 'Cullman', 'Skyline Offices'];
+
+function publicGround(world: TileWorld, f: Airfield, net: RoadNet, occ: Occupancy, life: Life): Record<string, number> {
+  const stats = { blocks: 0, bays: 0, parkedCars: 0, lots: 0, hoardings: 0, lawnTrees: 0, lawn: 0 };
+  // The terminals' kerbs.
+  for (const fr of f.fronts) {
+    const p = (a: number, d: number): P => add(fr.o, add(scale(fr.u, a), scale(fr.n, d)));
+    if (fr.y < 1) occ.markPoly([p(-4, 0), p(fr.len + 4, 0), p(fr.len + 4, fr.out), p(-4, fr.out)], 0);
+    const three = fr.name === 'Terminal 3';
+    emitForecourt(world, net, fr, life, three
+      ? { doors: 8, rank: 'both', signs: ['↑ Departures|Gates 1-8', '← Drop-off|→ Taxis'] }
+      : { doors: 6, rank: 'both', signs: ['↑ Departures|Gates 1-6', '← Drop-off|→ Parking'] });
+    const face = +Math.atan2(fr.n[0], fr.n[1]).toFixed(3), back = scale(fr.u, -1), end = +Math.atan2(back[0], back[1]).toFixed(3);
+    const board = (q: P, y: number, yaw: number, w: number, h: number, words: string) => life.boards.push([+q[0].toFixed(2), y, +q[1].toFixed(2), yaw, w, h, STYLE.name, words]);
+    if (three) {
+      board(p(fr.len / 2, 24.3), 25.4, face, 74, 4.4, 'Terminal 3   Indira Gandhi International Airport');
+      // On the end wall, for those coming up the ramp.
+      board(p(-0.9, -38), 17.6, end, 44, 4, 'Terminal 3   Departures');
+    } else {
+      // Shop glass all along the ground floor.
+      setSeamClip(false);
+      glassRing(world, world.tileAt(...p(fr.len / 2, 0)), positive([p(0, 0), p(fr.len, 0), p(fr.len, 0.1), p(0, 0.1)]), 0.25, 4.9, false);
+      setSeamClip(true);
+      emitCanopy(world, fr, 10.2, 8.2, 7.4);
+      board(p(fr.len / 2, 10.4), 9.6, face, 56, 2.9, 'Terminal 1   Indira Gandhi International Airport');
+      board(p(-0.3, 5), 9.6, end, 9.4, 1.6, 'Terminal 1');
+    }
+  }
+  setSeamClip(false);
+  for (const b of f.blocks) {
+    if (net.edges.some((e) => e.spec.cls !== 'service' && e.pts.some((q, i) => e.elev[i] < b.h && pointInPoly(q, b.ring)))) continue;
+    occ.markPoly(b.ring, 2);
+    if (b.kind === 'decks') {
+      emitDecks(world, b.ring, 5, inset);
+      const o = obb(b.ring), v = perp(o.u);
+      for (const s of [1, -1]) {
+        const n = scale(v, s), q = add(o.c, scale(n, o.hv + 0.6));
+        life.boards.push([+q[0].toFixed(2), 14.2, +q[1].toFixed(2), +Math.atan2(n[0], n[1]).toFixed(3), 26, 2.6, STYLE.name, 'P  Multi-level parking']);
+      }
+    } else emitBlock(world, b.ring, b.h, b.id % 8, glassRing, inset, life, b.name);
+    stats.blocks++;
+  }
+  // (Buildings go up whole on either side of a seam; the ground stops at it.)
+  setSeamClip(true);
+  for (const q of f.parks) {
+    occ.markPoly(q.ring, 1);
+    const r = emitCarPark(world, net, q.ring, life, 0.55);
+    stats.bays += r.bays;
+    stats.parkedCars += r.cars;
+  }
+  life.cars.push(...emitKerbParking(world, net, (p) => within(p, AEROCITY) && p[0] > f.bounds[0] + 4, f.blocks.map((b) => b.ring)));
+  for (const q of f.lots) stats.lots += emitLot(world, net, occ, (r) => !f.blocks.some((b) => b.ring.some((c) => pointInPoly(c, r)) || r.some((c) => pointInPoly(c, b.ring))), q.ring, life, glassRing, inset, OFFICES, q.id % 997);
+  // Lawns and hoardings beside the public roads; none on the airfield, whose ground is its own.
+  const skip = (p: P) => !!f.air.at(p) || f.terminals.some((t) => pointInPoly(p, t.ring));
+  stats.hoardings = emitHoardings(world, net, occ, life, (p) => [0, 1, 2, 3].some((k) => skip(add(p, [Math.cos(k * 1.57) * 9, Math.sin(k * 1.57) * 9]))), ADS);
+  const g = emitLawns(world, net, occ, f.bounds, 75, skip);
+  stats.lawn = g.area;
+  stats.lawnTrees = g.trees;
+  return stats;
+}
+
+// --- Beside the longest runway ----------------------------------------------------------------------------
+/** What a driver sees from the start of the speed run: planes waiting their turn, a cargo apron, the fire station, distance boards. */
+function besideRunway(world: TileWorld, f: Airfield, net: RoadNet, strip: Runway, holds: { rw: Runway; pts: P[]; s: number }[], stands: number[][], flights: AirportData['flights'], life: Life, onPaving: (p: P, m: number) => boolean): Record<string, number> {
+  const stats = { queued: 0, freighters: 0, station: 0, masts: 0 };
+  const n = perp(strip.u), p = (s: number, v: number): P => add(strip.a, add(scale(strip.u, s), scale(n, v)));
+  const roads = new SegmentGrid<number>(64);
+  for (const l of f.service) for (let i = 1; i < l.pts.length; i++) roads.add(l.pts[i - 1], l.pts[i], 0);
+  const routes = new SegmentGrid<number>(64);
+  for (const fl of flights) for (const l of [fl.in, fl.out]) for (let i = 2; i < l.length; i += 2) routes.add([l[i - 2], l[i - 1]], [l[i], l[i + 1]], 0);
+  const taken = (q: P, r: number) => life.planes.some((o) => dist([o[0], o[1]], q) < r) || stands.some((o) => dist([o[0], o[1]], q) < r);
+  const plane = (q: P, h: P, cls: number, livery: number, lit: number) => life.planes.push([+q[0].toFixed(1), +q[1].toFixed(1), +Math.atan2(h[0], h[1]).toFixed(3), cls, livery, lit]);
+  // The queue, on the taxiways that come up to the first part of the runway.
+  for (const h of holds.filter((q) => q.rw === strip).sort((a, b) => dot(sub(a.pts[0], strip.a), strip.u) - dot(sub(b.pts[0], strip.a), strip.u))) {
+    const from = dot(sub(h.pts[0], strip.a), strip.u);
+    if (from < 60 || from > 1100 || stats.queued >= 6) continue;
+    const cum = cumulative(h.pts), len = cum[cum.length - 1];
+    let s = h.s + 23;
+    for (let k = 0; k < 3; k++) {
+      const cls = (stats.queued + k) % 4 === 1 ? 1 : 0, L = LEN[cls];
+      if (k) s += L / 2;
+      if (s + L / 2 > len) break;
+      const q = at(h.pts, cum, s), nose = at(h.pts, cum, Math.max(0, s - 12)).p;
+      if (taken(q.p, 48) || routes.nearest(q.p, 55) || onRunwayAny(f.runways, q.p, 45)) break;
+      plane(q.p, norm(sub(nose, q.p)), cls, cls ? 1 : (stats.queued * 2 + k) % 3, 1);
+      stats.queued++;
+      s += L / 2 + 16;
+    }
+  }
+  // Open grass for a rectangle s0..s1 by v0..v1.
+  const open = (s0: number, s1: number, v0: number, v1: number) => {
+    for (let s = s0; s <= s1; s += 10) for (let v = v0; v <= v1; v += 10) {
+      const q = p(s, v);
+      if (!f.air.at(q) || onPaving(q, 6) || roads.nearest(q, 9) || taken(q, 34)) return false;
+      const g = net.grid.nearest(q, 30);
+      if (g && g.d < g.item.spec.halfW + 8) return false;
+    }
+    return true;
+  };
+  const place = (len: number, near: number, deep: number, from: number, to: number) => {
+    for (let s = from; s + len < to; s += 20) for (const side of [1, -1]) {
+      const [a, b] = side > 0 ? [near, near + deep] : [-near - deep, -near];
+      if (open(s, s + len, a, b)) return { s, side };
+    }
+    return null;
+  };
+  const pad = (s0: number, s1: number, v0: number, v1: number) => {
+    for (let s = s0; s < s1 - 0.1; s += 45) {
+      const e = Math.min(s1, s + 45), q = [p(s, v0), p(e, v0), p(e, v1), p(s, v1)], m = lerp2(q[0], q[2], 0.5);
+      world.face(world.tileAt(m[0], m[1]), q.map((c) => [c[0], Y.apron, c[1]] as V3), q.map((c) => [c[0] / 7.5, c[1] / 7.5] as [number, number]), { mat: MAT.concrete, color: [0.93, 0.93, 0.9], collide: SURF.asphalt, normal: [0, 1, 0] });
+    }
+  };
+  // The fire station first, nearest the start: its trucks face the runway.
+  const near = strip.hw + 32;
+  const fire = place(64, near, 60, 130, 1300);
+  if (fire) {
+    const { s, side } = fire, face = scale(n, -side);
+    pad(s, s + 64, side > 0 ? strip.hw : -near - 60, side > 0 ? near + 60 : -strip.hw);
+    emitFireStation(world, p(s + 28, side * (near + 34)), strip.u, scale(n, side), life, glassRing);
+    for (let k = 0; k < 4; k++) {
+      const q = p(s + 11 + k * 11, side * (near + 20));
+      life.gear.push([+q[0].toFixed(1), +q[1].toFixed(1), +Math.atan2(face[0], face[1]).toFixed(3), 0]);
+      life.folk.push([+(q[0] + strip.u[0] * 3).toFixed(1), 0.03, +(q[1] + strip.u[1] * 3).toFixed(1), +Math.atan2(face[0], face[1]).toFixed(2), 3]);
+    }
+    stats.station = 1;
+  }
+  // Freighters on a cargo apron, noses to the runway, close enough to the start to be the first thing seen.
+  const W = 46, DEEP = 58, N = 3;
+  const cargo = place(W * N, strip.hw + 18, DEEP, 90, 1700);
+  if (cargo) {
+    const { s, side } = cargo, face = scale(n, -side), v0 = strip.hw + 18;
+    pad(s, s + W * N, side > 0 ? strip.hw : -v0 - DEEP, side > 0 ? v0 + DEEP : -strip.hw);
+    for (let k = 0; k < N; k++) {
+      const m = s + W * (k + 0.5), q = p(m, side * (v0 + 8 + LEN[0] / 2));
+      plane(q, face, 0, 4, 0);
+      stats.freighters++;
+      // Pallets, a loader and crew by each.
+      for (const [a, d, kind] of [[-17, 30, 1], [-17, 40, 1], [9, 22, 2], [16, 44, 1]]) {
+        const g = p(m + a, side * (v0 + d));
+        life.gear.push([+g[0].toFixed(1), +g[1].toFixed(1), +Math.atan2(face[0], face[1]).toFixed(3), kind]);
+      }
+      for (let i = 0; i < 3; i++) {
+        const g = p(m - 14 + i * 2.2, side * (v0 + 26 + i * 3));
+        life.folk.push([+g[0].toFixed(1), 0.03, +g[1].toFixed(1), i * 2.1, 3]);
+      }
+    }
+  }
+  // Orange approach masts past both ends of every runway, low and breakable (not solid).
+  for (const r of f.runways) for (const [e, d] of [[r.a, -1], [r.b, 1]] as [P, number][]) for (let k = 1; k <= 10; k++) {
+    const c = add(e, scale(r.u, d * k * 30)), m = perp(r.u), g = net.grid.nearest(c, 40);
+    if (!f.air.at(c) || roads.nearest(c, 8) || (g && g.d < g.item.spec.halfW + 6) || onPaving(c, 1)) continue;
+    const t = world.tileAt(c[0], c[1]), yaw = Math.atan2(r.u[0], r.u[1]), h = 1.1, w = k % 5 ? 2 : 12;
+    world.box(t, [c[0], h, c[1]], [w, 0.07, 0.07], yaw, { mat: PAINTED, color: [0.9, 0.38, 0.08], noBottom: true });
+    for (const v of [-w + 0.2, w - 0.2]) world.box(t, [c[0] + m[0] * v, h / 2, c[1] + m[1] * v], [0.05, h / 2, 0.05], yaw, { mat: PAINTED, color: [0.9, 0.38, 0.08], noBottom: true });
+    stats.masts++;
+  }
+  // Markers along the grass edge, and how much runway is left in thousands of feet.
+  for (let s = 60; s < strip.len - 30; s += 60) for (const v of [-1, 1]) {
+    const q = p(s, v * (strip.hw + 6));
+    if (onPaving(q, 0.5) || roads.nearest(q, 5)) continue;
+    world.box(world.tileAt(q[0], q[1]), [q[0], 0.32, q[1]], [0.45, 0.32, 0.1], Math.atan2(strip.u[0], strip.u[1]), { mat: PAINTED, color: Math.round(s / 60) % 2 ? [0.95, 0.42, 0.06] : [0.94, 0.94, 0.92], noBottom: true });
+  }
+  const back = +Math.atan2(-strip.u[0], -strip.u[1]).toFixed(3);
+  for (let k = 1; k * 304.8 < strip.len - 200; k++) {
+    const q = p(strip.len - k * 304.8, strip.hw + 14);
+    if (!onPaving(q, 1.5) && !roads.nearest(q, 6)) life.boards.push([+q[0].toFixed(1), 1.35, +q[1].toFixed(1), back, 1.7, 1.7, STYLE.distance, `${k}`]);
+  }
+  return stats;
+}
+const onRunwayAny = (rs: Runway[], p: P, m: number) => rs.some((r) => onRunway(r, p, m));
+
 function airRects(air: Raster): [number, number, number, number][] {
   const used = new Uint8Array(air.c.length), out: [number, number, number, number][] = [];
   for (let j = 0; j < air.h; j++) for (let i = 0; i < air.w; i++) {
@@ -680,7 +983,7 @@ function band(world: TileWorld, t: Tile, a: P[], ya: number, b: P[], yb: number,
 }
 
 /** Curtain wall round a ring: dark glazing in 6 m bays of slightly different tint, with pale mullions and transoms. */
-function glassRing(world: TileWorld, t: Tile, ring: P[], y0: number, y1: number, far: boolean) {
+function glassRing(world: TileWorld, t: Tile, ring: P[], y0: number, y1: number, far: boolean, hue: RGB = [1, 1, 1]) {
   let u = 0;
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i], b = ring[(i + 1) % ring.length], L = dist(a, b);
@@ -690,7 +993,7 @@ function glassRing(world: TileWorld, t: Tile, ring: P[], y0: number, y1: number,
     for (let k = 0; k < bays; k++) {
       const tint = 0.85 + 0.15 * Math.abs(Math.sin((u + k) * 12.9898));
       const g = out(k, 0), h = out(k + 1, 0);
-      world.face(t, [[g[0], y0, g[1]], [h[0], y0, h[1]], [h[0], y1, h[1]], [g[0], y1, g[1]]], (tint * 977) % 1 < 0.32 ? WARM : COOL, { mat: GLASS, color: [tint, tint, tint], normal: [n[0], 0, n[1]] });
+      world.face(t, [[g[0], y0, g[1]], [h[0], y0, h[1]], [h[0], y1, h[1]], [g[0], y1, g[1]]], (tint * 977) % 1 < 0.32 ? WARM : COOL, { mat: GLASS, color: [tint * hue[0], tint * hue[1], tint * hue[2]], normal: [n[0], 0, n[1]] });
       if (far) continue;
       const m = 0.16 / (L / bays);
       world.wall(t, out(k - (k ? m : 0), 0.07), out(k + m, 0.07), y0, y1, n, { mat: PAINTED, color: MULLION });
@@ -736,15 +1039,8 @@ export function canopyColumn(net: Pick<RoadNet, 'edges'>, at: (b: number) => P, 
 }
 
 /** Terminal 3's main hall: nine arched roof bays running from the airside to a deep canopy over the kerb. */
-function terminalHall(world: TileWorld, ring: P[], box: ReturnType<typeof obb>, H: number, far: boolean, f: Airfield, net: RoadNet) {
-  const c = box.c, t = world.tileAt(c[0], c[1]);
-  // Airside is the side the piers are on.
-  const piers = f.terminals.filter((x) => /Domestic|International/.test(x.name)).map((x) => centroid(x.ring));
-  const land = norm(piers.reduce((s, p) => sub(s, norm(sub(p, c))), [0, 0] as P));
-  let v = perp(box.u), u = box.u, hu = box.hu, hv = box.hv;
-  if (Math.abs(dot(v, land)) < Math.abs(dot(u, land))) [u, v, hu, hv] = [v, u, hv, hu];
-  if (dot(v, land) < 0) v = scale(v, -1);
-  const p = (a: number, b: number): P => add(c, add(scale(u, a), scale(v, b)));
+function terminalHall(world: TileWorld, ring: P[], H: number, far: boolean, f: Airfield, net: RoadNet) {
+  const { c, u, v, hu, hv, p } = hallFrame(ring, f.terminals), t = world.tileAt(c[0], c[1]);
   world.prism(t, ring, 0, 5, { mat: MAT.concrete, color: [0.86, 0.85, 0.82], noTop: true });
   glassRing(world, t, ring, 5, H, far);
   world.prism(t, inset(ring, -0.6), H, H + 1, { mat: PAINTED, color: [0.92, 0.92, 0.9] });

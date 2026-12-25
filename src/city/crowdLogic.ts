@@ -6,6 +6,8 @@
  * start, what happens next, when it breaks up).
  */
 
+import type { Edge, RoadGraph } from '../world/delhi/RoadGraph';
+
 /** Joint indices: hips, knees, leg splay, shoulders, arm splay, elbows (L, R), head yaw and pitch, then how far folded arms bring the forearms in across the chest. */
 export const J = { hipL: 0, hipR: 1, kneeL: 2, kneeR: 3, lsL: 4, lsR: 5, shL: 6, shR: 7, asL: 8, asR: 9, elL: 10, elR: 11, headY: 12, headP: 13, fold: 14 } as const;
 export const NJ = 15;
@@ -317,4 +319,92 @@ export function threatens(cx: number, cz: number, car: { x: number; z: number; v
   // Further out: coming straight at it quickly (passes within ~4.5 m).
   const miss = sp > 0.1 ? Math.abs(car.vx * dz - car.vz * dx) / sp : d;
   return d < 26 && closing > 6 && miss < 4.5;
+}
+
+/** Where people go on foot (see `onFoot`). */
+export interface OnFoot {
+  /** Roads with somewhere to walk: a footpath, or a lane or street people share with what drives there. */
+  list: Edge[];
+  walk: Set<number>;
+  /** Whether that side (1 left of a→b, −1 right) has room for people at `s`: not a wide road's lane, not a flyover's ramp. */
+  ok(e: Edge, s: number, side: number): boolean;
+}
+const onFootOf = new WeakMap<RoadGraph, OnFoot>();
+/** How far a ramp's approach is kept clear (m), and how finely a footpath that runs across one is looked at. */
+const APPROACH = 60, FOOT_STEP = 4;
+/**
+ * Worked out once for a map (which stretches of a footpath are closed: when somebody first walks there). Nobody walks on a road that climbs (flyovers and their ramps), nor on a wide road without
+ * a footpath. The map also draws some footpaths right across the foot of a ramp that runs beside the street: those
+ * stretches are closed too, except at the corner where the two roads meet (that is a crossing like any other).
+ */
+export function onFoot(g: RoadGraph): OnFoot {
+  const was = onFootOf.get(g);
+  if (was) return was;
+  const climbs = (e: Edge) => { for (const y of e.ys) if (y > 1) return true; return false; };
+  const lane = (e: Edge, side: number) => e.rank >= 2 && !e.pedestrian && (side > 0 ? e.swL : e.swR) <= 0;
+  const list = g.edges.filter((e) => e.len > 10 && (e.swL > 0 || e.swR > 0 || e.rank <= 1 || e.pedestrian) && !climbs(e)), walk = new Set(list.map((e) => e.id));
+  // Ramps, and what leads up to them: how much of it is near, from its a end and from its b end.
+  const ramp = new Map<number, [number, number]>(), reach = new Map<number, number>(), todo: [node: number, left: number][] = [];
+  for (const e of g.edges)
+    if (climbs(e)) {
+      ramp.set(e.id, [Infinity, Infinity]);
+      for (const n of [e.a, e.b]) if (g.nodes[n * 3 + 2] < 1) todo.push([n, APPROACH]);
+    }
+  while (todo.length) {
+    const [n, left] = todo.pop()!;
+    if ((reach.get(n) ?? 0) >= left) continue;
+    reach.set(n, left);
+    for (const id of g.adj[n]) {
+      const e = g.edges[id];
+      if (walk.has(id) || climbs(e) || !lane(e, 1) || !lane(e, -1)) continue;
+      const r = ramp.get(id) ?? [0, 0];
+      if (e.a === n) r[0] = Math.max(r[0], left);
+      else r[1] = Math.max(r[1], left);
+      ramp.set(id, r);
+      if (left > e.len) todo.push([e.a === n ? e.b : e.a, left - e.len]);
+    }
+  }
+  const CELL = 40, cells = new Set<number>(), key = (x: number, z: number) => (Math.floor(x / CELL) + 5000) * 10000 + Math.floor(z / CELL) + 5000;
+  for (const id of ramp.keys()) {
+    const e = g.edges[id];
+    for (let i = 1; i < e.xs.length; i++)
+      for (let k = 0, n = Math.ceil((e.cum[i] - e.cum[i - 1]) / 10); k <= n; k++) {
+        const x = e.xs[i - 1] + ((e.xs[i] - e.xs[i - 1]) * k) / (n || 1), z = e.zs[i - 1] + ((e.zs[i] - e.zs[i - 1]) * k) / (n || 1);
+        for (const dx of [-16, 16]) for (const dz of [-16, 16]) cells.add(key(x + dx, z + dz));
+      }
+  }
+  const shut = new Map<number, Uint8Array | null>(), t = { x: 0, y: 0, z: 0, dx: 0, dz: 0 }, isRamp = (e: Edge) => ramp.has(e.id);
+  const look = (e: Edge) => {
+    let near = false;
+    for (let i = 1; i < e.xs.length && !near; i++)
+      for (let k = 0, n = Math.ceil((e.cum[i] - e.cum[i - 1]) / 20); k <= n && !near; k++) near = cells.has(key(e.xs[i - 1] + ((e.xs[i] - e.xs[i - 1]) * k) / (n || 1), e.zs[i - 1] + ((e.zs[i] - e.zs[i - 1]) * k) / (n || 1)));
+    if (!near) return null;
+    const bits = new Uint8Array(Math.round(e.len / FOOT_STEP) + 1);
+    let any = false;
+    for (let i = 0; i < bits.length; i++) {
+      const s = Math.min(e.len, i * FOOT_STEP);
+      for (const side of [1, -1]) {
+        const sw = side > 0 ? e.swL : e.swR, lat = side * (e.pedestrian ? 0 : sw > 0 ? e.halfW + sw / 2 : Math.max(0.6, e.halfW - 0.7));
+        g.sample(e, s, t);
+        const q = g.nearest(t.x + t.dz * lat, t.z - t.dx * lat, 14, isRamp);
+        if (!q || q.d > q.edge.halfW + 0.2) continue;
+        const r = ramp.get(q.edge.id)!, meet = q.edge.a === e.a || q.edge.b === e.a ? s : Infinity, meet2 = q.edge.a === e.b || q.edge.b === e.b ? e.len - s : Infinity;
+        if ((q.s > r[0] && q.edge.len - q.s > r[1]) || Math.min(meet, meet2) < 14 || g.sample(q.edge, q.s, t).y > 2) continue;
+        bits[i] |= side > 0 ? 1 : 2;
+        any = true;
+      }
+    }
+    return any ? bits : null;
+  };
+  const foot: OnFoot = {
+    list, walk,
+    ok(e, s, side) {
+      if (lane(e, side)) return false;
+      let b = shut.get(e.id);
+      if (b === undefined) shut.set(e.id, (b = look(e)));
+      return !b || !(b[Math.max(0, Math.min(b.length - 1, Math.round(s / FOOT_STEP)))] & (side > 0 ? 1 : 2));
+    },
+  };
+  onFootOf.set(g, foot);
+  return foot;
 }

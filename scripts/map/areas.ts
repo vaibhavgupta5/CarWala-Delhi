@@ -90,6 +90,8 @@ const RESAMPLE = 8;
 const METRO_H = 12.5;
 const METRO_GRADE = 0.035;
 const RAIL_GRADE = 0.04;
+/** An approach that would touch the ground this little (m of height) short of a rail bridge over a street stays up over it. */
+const TOUCHDOWN = 1.5;
 /** Rail level needed over a road: 5.5 m clearance plus the deck's depth. */
 const clearOver = (deck: { depth: number }) => 5.5 + deck.depth;
 const METRO_DECK = { depth: 1.9, half: 2.6, parapet: 1.15 };
@@ -303,6 +305,8 @@ export function emitRailways(world: TileWorld, ways: OsmWay[], pos: Map<number, 
     for (const n of w.nodes) lift.set(n, Math.max(lift.get(n) ?? 0, h));
   }
   const pointLift: Map<string, number> = new Map(); // "track:i" -> level needed at a point
+  /** Per track and point: the level the approaches reach it at, below the ground too (just past where they touch down). */
+  const reach: number[][] = [];
   /** Max-plus spread: each node's level is the highest any lift reaches it, coming down at RAIL_GRADE. */
   const spread = () => {
     const h = new Map(lift);
@@ -317,22 +321,23 @@ export function emitRailways(world: TileWorld, ways: OsmWay[], pos: Map<number, 
       let best = -1, bh = -Infinity;
       for (const n of open) if (h.get(n)! > bh) { bh = h.get(n)!; best = n; }
       open.delete(best);
-      if (bh <= 0) break;
+      if (bh <= -TOUCHDOWN) break;
       for (const e of adj.get(best) ?? []) {
         if (!mainKeep(e.w)) continue;
         const nh = bh - RAIL_GRADE * e.d;
-        if (nh > (h.get(e.to) ?? 0)) { h.set(e.to, nh); open.add(e.to); }
+        if (nh > (h.get(e.to) ?? -TOUCHDOWN)) { h.set(e.to, nh); open.add(e.to); }
       }
     }
     mainTracks.forEach((t, ti) => {
-      t.y = t.pts.map((_, i) => Math.max(0, viaNodes(h, t.seg[i], -RAIL_GRADE), pointLift.get(`${ti}:${i}`) ?? 0));
+      reach[ti] = t.pts.map((_, i) => Math.max(viaNodes(h, t.seg[i], -RAIL_GRADE), pointLift.get(`${ti}:${i}`) ?? -Infinity));
+      t.y = reach[ti].map((v) => Math.max(0, v));
     });
   };
   spread();
   for (let iter = 0; iter < 20; iter++) {
     let added = 0;
     mainTracks.forEach((t, ti) => t.pts.forEach((p, i) => {
-      if (!near(p) || t.y[i] <= 0.3) return;
+      if (!near(p) || (t.y[i] <= 0.3 && !(isYes(t.w.tags.bridge) && reach[ti][i] > -TOUCHDOWN))) return;
       // (A little over, and a little wide: the road may rise between the 8 m samples.)
       const need = needOver(p, t.y[i], RAIL_DECK.half + 1, RAIL_DECK);
       if (need === null || t.y[i] >= need - 0.05) return;
@@ -372,6 +377,8 @@ export function emitRailways(world: TileWorld, ways: OsmWay[], pos: Map<number, 
         // Alongside (not crossing) and at the same height.
         if (Math.abs(oy - Math.max(0, t.y[i])) > 1.5 || Math.abs(dot(norm(sub(b, a)), dir)) < 0.9) return;
         const q: P = [a[0] + (b[0] - a[0]) * tt, a[1] + (b[1] - a[1]) * tt];
+        // Beside this point, not ahead of or behind it (the same line going on as another way).
+        if (Math.abs(dot(sub(q, p), dir)) > d / 2) return;
         const ownLeft = dot(sub(q, p), perp(dir)) > 0;
         if (ownLeft && d < best.l) { best.l = d; t.nL[i] = d; }
         if (!ownLeft && d < best.r) { best.r = d; t.nR[i] = d; }

@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { airU } from '../env/Air';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { SHADOW_LAYER } from './layers';
 
@@ -177,6 +178,7 @@ export class Showroom {
     this.saved = { background: this.scene.background, fog: this.scene.fog, env: this.scene.environment };
     this.scene.background = new THREE.Color(0x0d0c0a);
     this.scene.fog = null;
+    airU.on.value = 0;
     // The city sky would tint the shop; a neutral studio environment lights the paint instead
     // (with Reflections on, the car's own probe sees the shop round it).
     this.scene.environment = this.studio();
@@ -223,6 +225,7 @@ export class Showroom {
       this.scene.environment = this.saved.env;
     }
     this.root.visible = false;
+    airU.on.value = 1;
   }
 
   /** Keeps the stage under the car (x, z and ground height). */

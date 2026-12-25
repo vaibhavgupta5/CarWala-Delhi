@@ -1,5 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { If } from 'three/tsl';
+import { fastDraw } from './fastDraw';
+import { REFLECT_LAYER } from './layers';
+import type { Picker, Ranged } from './ranged';
 
 export interface RendererBundle {
   renderer: THREE.WebGPURenderer;
@@ -23,7 +26,10 @@ export async function createRenderer(canvas: HTMLCanvasElement): Promise<Rendere
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL2';
   joinUploads(renderer.backend as unknown as Uploads);
+  (renderer as unknown as { drawingPipeline: unknown }).drawingPipeline = new CityPipeline();
+  drawPieces(renderer.backend as never);
   skipStill(renderer as unknown as { _nodes: Nodes });
+  fastDraw(renderer);
   THREE.SpotLight.registerNode(BeamNode as never);
   return { renderer, backend };
 }
@@ -43,7 +49,7 @@ class BeamNode extends THREE.SpotLightNode {
   }
 }
 
-interface Drawn { object: THREE.Object3D & { still?: boolean; instanceMatrix?: { version: number }; count?: number }; getMonitor(): { renderId: number } }
+interface Drawn { object: THREE.Object3D & { still?: boolean; /** Its instances are sent by itself (Streets.ts). */ fed?: boolean; instanceMatrix?: { version: number }; count?: number }; getMonitor(): { renderId: number } }
 interface Nodes { needsRefresh(o: Drawn): number; getNodeFrameForRender(o: Drawn): { renderId: number } }
 
 /** Raise it when something every material reads was replaced (a new shadow map): still objects are then prepared afresh. */
@@ -63,7 +69,7 @@ function skipStill(renderer: { _nodes: Nodes }) {
     const q = o.object;
     if (!q.still) return full.call(this, o);
     // (Moved with its whole map, or an instance of it changed: a lamp post knocked down.)
-    const w = q.matrixWorld.elements, made = (q.instanceMatrix ? q.instanceMatrix.version * 4096 + q.count! : 0) + w[12] * 0.37 + w[14] * 0.61;
+    const w = q.matrixWorld.elements, made = (q.instanceMatrix && !q.fed ? q.instanceMatrix.version * 4096 + q.count! : 0) + w[12] * 0.37 + w[14] * 0.61;
     let s = seen.get(o);
     if (!s) seen.set(o, (s = { left: 0, epoch: -1, made }));
     if (s.left-- <= 0 || s.epoch !== stillness.epoch || s.made !== made) {
@@ -105,4 +111,93 @@ function joinUploads(backend: Uploads) {
     }
     send.call(this, b);
   };
+}
+
+/** What three.js keeps in its walk through the scene, as far as CityPipeline uses it. */
+interface Walk {
+  renderer: THREE.WebGPURenderer;
+  _frustum: THREE.Frustum;
+  _projScreenMatrix: THREE.Matrix4;
+}
+
+type RenderList = Parameters<THREE.StandardDrawingPipeline['project']>[3];
+
+/**
+ * How three.js collects what a camera sees, with three shortcuts: groups that choose their own contents
+ * (Picker) do so on the way; for the sun's shadow map only what casts one is collected; and an object with a `depth`
+ * is sorted by that.
+ */
+class CityPipeline extends THREE.StandardDrawingPipeline {
+  private view: Picker['view'] = 'main';
+
+  project(object: THREE.Object3D, camera: THREE.Camera, order: number, list: RenderList, clip: never) {
+    if (!object.visible) return;
+    const o = object as THREE.Mesh & Picker & { isMesh?: boolean; isGroup?: boolean; isScene?: boolean; isClippingGroup?: boolean; isBundleGroup?: boolean; depth?: number };
+    const seen = (object.layers.mask & camera.layers.mask) !== 0;
+    if (o.isMesh && !Array.isArray(o.material)) {
+      // (In the shadow pass only what casts one; something hung on the others may.)
+      if (seen && (this.view !== 'shadow' || o.castShadow) && !this.isCulled(o, camera) && o.material.visible) {
+        const g = o.geometry;
+        let z = o.depth;
+        if (z === undefined) {
+          // The middle of it, as the camera's matrix has it: only for sorting.
+          if (g.boundingSphere === null) g.computeBoundingSphere();
+          const c = g.boundingSphere!.center, w = o.matrixWorld.elements, p = (this as unknown as Walk)._projScreenMatrix.elements;
+          z = p[2] * (w[0] * c.x + w[4] * c.y + w[8] * c.z + w[12]) + p[6] * (w[1] * c.x + w[5] * c.y + w[9] * c.z + w[13]) + p[10] * (w[2] * c.x + w[6] * c.y + w[10] * c.z + w[14]) + p[14];
+        }
+        super.pushRenderItem(list, o, g, o.material, order, z, null as never, clip);
+      }
+    } else if (o.isGroup && !o.isClippingGroup && !o.isBundleGroup) {
+      if (o.view && o.view !== this.view) return;
+      if (o.pick) o.pick((this as unknown as Walk)._frustum);
+      if (seen) order = o.renderOrder;
+    } else {
+      if (o.isScene) {
+        const over = (object as THREE.Scene).overrideMaterial as (THREE.Material & { isShadowPassMaterial?: boolean }) | null;
+        this.view = over?.isShadowPassMaterial ? 'shadow' : camera.layers.mask & (1 << REFLECT_LAYER) ? 'reflect' : 'main';
+      }
+      if (this.view === 'shadow' && o.isMesh && !o.castShadow) {
+        for (const c of o.children) this.project(c, camera, order, list, clip);
+        return;
+      }
+      super.project(object, camera, order, list, clip);
+      return;
+    }
+    const kids = object.children;
+    for (let i = 0; i < kids.length; i++) this.project(kids[i], camera, order, list, clip);
+  }
+
+  /** (What comes next may be no scene at all: the full-screen passes.) */
+  finishRenderList(list: RenderList) {
+    super.finishRenderList(list);
+    this.view = 'main';
+  }
+
+  pushRenderItem(list: RenderList, object: THREE.Object3D & { depth?: number }, geometry: THREE.BufferGeometry, material: THREE.Material, order: number, z: number, group: never, clip: never) {
+    super.pushRenderItem(list, object, geometry, material, order, object.depth ?? z, group, clip);
+  }
+}
+
+/** The last step of drawing a Ranged mesh: all its pieces in one call (WebGL), or one after another (WebGPU). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function drawPieces(backend: any) {
+  const draw = backend._draw;
+  if (backend.isWebGPUBackend) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    backend._draw = function (this: any, ro: { object: Ranged }, info: unknown, data: unknown, pipe: unknown, binds: unknown, bufs: unknown, params: { vertexCount: number; firstVertex: number }, ...rest: unknown[]) {
+      const o = ro.object;
+      if (!o.ranged) return draw.call(this, ro, info, data, pipe, binds, bufs, params, ...rest);
+      for (let i = 0; i < o.pieces; i++) {
+        params.vertexCount = o.counts[i];
+        params.firstVertex = o.starts[i] / 4;
+        draw.call(this, ro, info, data, pipe, binds, bufs, params, ...rest);
+      }
+    };
+  } else {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    backend._draw = function (this: any, o: Ranged, buffers: { renderMultiDraw(s: Int32Array, c: Int32Array, n: number): void }, ...rest: unknown[]) {
+      if (o.ranged) buffers.renderMultiDraw(o.starts, o.counts, o.pieces);
+      else draw.call(this, o, buffers, ...rest);
+    };
+  }
 }

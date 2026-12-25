@@ -14,9 +14,14 @@
  *   - pier-in-lane: a pier's footprint reaches into a carriageway running under or past it.
  *   - rail-low: an elevated or ramping railway is over a road with less than 5 m under its deck.
  *   - metro-at-grade: a metro line runs at road level inside a carriageway.
+ *   - rail-on-road: a railway crosses a road on the level where OpenStreetMap has no level crossing
+ *     (there the track and the road share a point) and it isn't one of LEVELLED, the bridges the map
+ *     is known to lay flat. Needs data/osm/<zone>.json.
  */
 import { parseTile } from '../../src/world/delhi/tileFormat.ts';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { Projection } from './geo.ts';
+import { ZONES } from './zones.ts';
 
 const MAPS = 'public/maps';
 const zones = process.argv.slice(2).length ? process.argv.slice(2) : readdirSync(MAPS).filter((z: string) => z !== 'delhi' && existsSync(`${MAPS}/${z}/world.json`));
@@ -42,6 +47,25 @@ const FURNITURE: Record<number, { name: string; h: number; r: number }> = {
 const MIN_CLEAR = 5;
 /** Rail deck: depth below the rail and half-width. */
 const RAIL_DECK = { depth: 1.4, half: 2.4 };
+
+/**
+ * Short bridges the map lays flat, as level crossings (emitRailways in areas.ts for the railway's,
+ * isFlyover in roads.ts for the road's), by part, in the part's own metres.
+ */
+const LEVELLED: Record<string, [number, number, string][]> = {
+  central: [[-37, 1629, 'Vivekanand Marg, under the railway in OSM']],
+  link: [
+    [2434, 810, 'a tertiary road, under the railway in OSM'],
+    [2849, 864, 'Vinay Marg Underpass, under the railway in OSM'],
+  ],
+  highway: [
+    [-1171, 2826, 'Sardar Patel Marg, over the railway in OSM'],
+    [-1587, 2241, 'San Martin Marg, over the railway in OSM'],
+    [-986, 2984, 'Upper Ridge Road, over the railway in OSM'],
+    [-904, 3054, 'Upper Ridge Road, over the railway in OSM'],
+    [-2642, 1505, 'Shanti Path, over the railway in OSM'],
+  ],
+};
 
 let failures = 0;
 for (const zone of zones) {
@@ -85,7 +109,7 @@ for (const zone of zones) {
     return out;
   }
   const where = (x: number, z: number) => `(${x.toFixed(0)}, ${z.toFixed(0)})`;
-  const report: Record<string, string[]> = { 'pole-in-lane': [], 'pier-in-lane': [], 'furniture-in-lane': [], 'rail-low': [], 'metro-at-grade': [] };
+  const report: Record<string, string[]> = { 'pole-in-lane': [], 'pier-in-lane': [], 'furniture-in-lane': [], 'rail-low': [], 'metro-at-grade': [], 'rail-on-road': [] };
   const fail = (k: string, msg: string) => report[k].push(msg);
 
   // --- Street lights and poles (tile props) ---
@@ -154,7 +178,8 @@ for (const zone of zones) {
     if (hit) fail('pier-in-lane', `${pr.kind} pier at ${where(pr.x, pr.z)} (top ${pr.top.toFixed(1)}): ${hit}`);
   }
 
-  // --- Rail clearance over roads, and metro at grade in roads ---
+  // --- Rail clearance over roads, metro at grade in roads, and tracks across roads that have no level crossing ---
+  const crossings = levelCrossings(zone);
   for (const l of world.rails as { n: string; m: number; pts: number[]; y: number[] }[]) {
     if (l.y[0] < -1) continue; // underground
     let lastBad = -1e9;
@@ -177,6 +202,11 @@ for (const zone of zones) {
             lastBad = s;
             break;
           }
+          if (y <= 0.3 && !l.m && Math.abs(ry) < 1 && crossings && !crossings.some(([cx, cz, reach]) => Math.hypot(cx - x, cz - z) < reach)) {
+            fail('rail-on-road', `railway ${l.n || '(unnamed)'} at ${where(x, z)} crosses ${r.n || r.c} on the level: no level crossing there in OSM`);
+            lastBad = s;
+            break;
+          }
         }
       }
     }
@@ -192,6 +222,26 @@ for (const zone of zones) {
 }
 console.log(failures ? `FAIL: ${failures} problems` : 'OK');
 process.exit(failures ? 1 : 0);
+
+/** Where a railway may cross a road on the level: OSM's crossings (a point shared by a track and a road) and LEVELLED, with how far each reaches (m). */
+function levelCrossings(zone: string): [number, number, number][] | null {
+  const file = `data/osm/${zone}.json`, spec = Object.values(ZONES).find((z) => z.id === zone);
+  if (!spec || !existsSync(file)) return null;
+  const proj = new Projection(spec.origin[0], spec.origin[1], spec.scaleLat);
+  const ways = (JSON.parse(readFileSync(file, 'utf8')).elements as { type: string; tags?: Record<string, string>; nodes?: number[]; geometry?: { lat: number; lon: number }[] }[]).filter((e) => e.type === 'way' && e.tags && e.nodes && e.geometry);
+  const onRail = new Set<number>();
+  for (const w of ways) if (/^(rail|narrow_gauge|light_rail)$/.test(w.tags!.railway ?? '')) for (const n of w.nodes!) onRail.add(n);
+  const out: [number, number, number][] = (LEVELLED[zone] ?? []).map(([x, z]) => [x, z, 45]);
+  for (const w of ways) {
+    if (!w.tags!.highway) continue;
+    w.nodes!.forEach((n, i) => {
+      if (!onRail.has(n) || !w.geometry![i]) return;
+      const [x, z] = proj.project(w.geometry![i].lat, w.geometry![i].lon);
+      out.push([x, z, 20]);
+    });
+  }
+  return out;
+}
 
 /** Piers as the build placed them before data/debug/*.structures.json existed (approximate). */
 function oldPiers(world: { edges: { pts: number[]; y: number[]; w: number }[]; rails: { pts: number[]; y: number[] }[] }, _roads: Road[]): Pier[] {

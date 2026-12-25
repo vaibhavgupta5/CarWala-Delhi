@@ -130,6 +130,8 @@ const mulberry = (s0: number) => {
   };
 };
 const rnd = mulberry(seed * 0x9e3779b9);
+/** The car has its own, so that a change in the crowd does not send it down other streets. */
+const route = mulberry(seed * 0x85ebca6b + 1);
 const ids = mulberry(seed + 12345);
 let inCrowd = false;
 Math.random = () => {
@@ -184,7 +186,7 @@ new PerformanceObserver((list) => {
 }).observe({ entryTypes: ['gc'] });
 const slowFrames: { t0: number; t1: number; at: number; ms: number }[] = [];
 const frameTimes: string[] = [];
-let allocated = 0, allocN = 0;
+let allocated = 0, allocN = 0, merged = 0, looks = 0;
 
 // Private state, for measuring.
 type P = { x: number; y: number; z: number; alpha: number; slot: number; role: number; crossing: boolean; wait: number; dodge: number; flee: number; home: unknown; chase: number; down: number; stagger: number; lat: number; edge: { halfW: number; swL: number; swR: number; pedestrian: boolean }; act: number; removed: boolean };
@@ -211,7 +213,7 @@ function drive() {
     const node = dir > 0 ? edge.b : edge.a;
     const opts = graph.adj[node].map((id: number) => graph.edges[id]).filter((e: typeof edge) => e !== edge && e.rank <= 3 && e.len > 20);
     if (opts.length) {
-      edge = opts[Math.floor(rnd() * opts.length)];
+      edge = opts[Math.floor(route() * opts.length)];
       dir = edge.a === node ? 1 : -1;
       s = dir > 0 ? 0 : edge.len;
     } else dir = -dir;
@@ -303,6 +305,13 @@ function frame(car: { x: number; z: number; yaw: number; y: number }, horn = fal
       sumN += n;
       samples++;
     }
+    // (Two people within 35 cm of each other, near enough to the camera to see it.)
+    for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) {
+      const p = C.peds[i], q = C.peds[j];
+      if (p.role || q.role || p.down > 0 || q.down > 0) continue;
+      if (Math.hypot(p.x - q.x, p.z - q.z) < 0.35 && Math.hypot(p.x - car.x, p.z - car.z) < 60) merged++;
+    }
+    looks++;
     for (const p of C.peds) {
       if (graph.inBuilding(p.x, p.z)) inside++;
       const e = p.edge;
@@ -351,6 +360,9 @@ console.log(`  people: ${minN}–${maxN} (mean ${people.toFixed(0)}; target 210)
 console.log(`  pops in view: ${pops} appearing, ${popOuts} vanishing`);
 if (popWhere.length) console.log(`    ${popWhere.join('\n    ')}`);
 console.log(`  inside a building: ${inside} of ${(samples * people).toFixed(0)} samples; walking in the road: ${roadWander} (${((100 * roadWander) / Math.max(1, samples * people)).toFixed(2)}%)`);
+console.log(`  pairs standing inside each other within 60 m: ${(merged / looks).toFixed(2)} at a time`);
+// (Some brush past each other in narrow lanes; before they made room it was 7 to 10.)
+check(merged / looks < 3, 'people keep out of each other');
 check(pops === 0 && popOuts === 0, 'nobody appears or vanishes in plain view');
 check(minN > 150, 'density holds (never under 150 of 210 after the first 10 s)');
 check(inside / Math.max(1, samples * people) < 0.002, 'people stay out of buildings');

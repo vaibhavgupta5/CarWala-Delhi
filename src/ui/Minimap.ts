@@ -1,9 +1,9 @@
 import type { RoadGraph } from '../world/delhi/RoadGraph';
 import { AREAS, areaRect, type Area } from '../world/zones';
 import { BigMap } from './BigMap';
-import { fmtDist, routeLeft, type Rect, type Spot } from './delhiMap';
+import { fmtDist, plain, routeLeft, type Rect, type Spot } from './delhiMap';
 import { MapTiles, RADAR_LEVEL, SCALE } from './MapTiles';
-import { arrow, disc, monument, ramp, routeLine, train, ROUTE, type TrainDot } from './mapIcons';
+import { arrow, disc, monument, plane, ramp, routeLine, train, FLYING, GROUNDED, ROUTE, TRAVEL, type TrainDot } from './mapIcons';
 import { COLORS } from './mapPaint';
 import './bigmap.css';
 
@@ -61,7 +61,11 @@ const SIZE = 240;
 /** The car's place on the radar: below the middle, for more of the road ahead. */
 const CX = SIZE / 2, CY = SIZE * 0.62;
 /** Monuments off the radar shown on its rim: the nearest few within this many metres. */
-const RIM_REACH = 1500, RIM_MAX = 7;
+const RIM_REACH = 1500, RIM_MAX = 4;
+/** The same for the well-known places you can travel to. */
+const HOT_REACH = 3000, HOT_MAX = 4;
+/** Planes in the air are pinned to the rim from this far off. */
+const PLANE_REACH = 2500;
 
 /** The parts of the city this map has: all of them, or none when it is one part on its own. */
 function areasOf(graph: RoadGraph): Area[] {
@@ -110,6 +114,8 @@ export class Minimap {
   remotes: RemoteDot[] = [];
   /** Live trains (set each frame by the game). */
   trains: TrainDot[] = [];
+  /** Planes at the airport, on the ground and in the air (y < -100: out of the sky for now). */
+  planes: readonly { x: number; y: number; z: number; yaw: number }[] = [];
   /** Stunt ramps: small hazard-yellow wedges, pointing the way they launch. */
   ramps: { x: number; z: number; yaw: number }[] = [];
   /** Named metro stations: drawn on the big map with their names. */
@@ -270,13 +276,23 @@ export class Minimap {
 
   private rimAt = { x: 1e9, z: 1e9 };
   private rim = new Set<Monument>();
-  /** The nearest monuments, worked out again every hundred metres or so. */
+  /** The nearest well-known places, nearest first. */
+  private hot: Spot[] = [];
+  /** Monuments that aren't one of those places under another name. */
+  private others: Monument[] | null = null;
+  /** The nearest monuments and places, worked out again every hundred metres or so. */
   private nearRim() {
     const { x, z } = this.player;
     if (Math.hypot(x - this.rimAt.x, z - this.rimAt.z) < 100) return;
     this.rimAt = { x, z };
     const d = (m: Monument) => Math.hypot(m.x - x, m.z - z);
-    this.rim = new Set(this.monuments.filter((m) => d(m) < RIM_REACH).sort((a, b) => d(a) - d(b)).slice(0, RIM_MAX));
+    const spots = this.travel?.().spots ?? [];
+    this.others ??= this.monuments.filter((m) => {
+      const n = plain(m.name);
+      return !spots.some((s) => Math.hypot(s.x - m.x, s.z - m.z) < 350 && (plain(s.name).includes(n) || n.includes(plain(s.name))));
+    });
+    this.rim = new Set(this.others.filter((m) => d(m) < RIM_REACH).sort((a, b) => d(a) - d(b)).slice(0, RIM_MAX));
+    this.hot = spots.filter((s) => d(s) < HOT_REACH).sort((a, b) => d(a) - d(b)).slice(0, HOT_MAX);
   }
 
   private name(text: string, x: number, y: number, color: string) {
@@ -300,7 +316,7 @@ export class Minimap {
     g.beginPath();
     g.roundRect(0, 0, s, s, 18);
     g.clip();
-    g.fillStyle = COLORS.ground;
+    g.fillStyle = COLORS.unbuilt;
     g.fillRect(0, 0, s, s);
     g.translate(CX, CY);
     g.rotate(rot);
@@ -321,7 +337,7 @@ export class Minimap {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     this.nearRim();
-    for (const m of this.monuments) {
+    for (const m of this.others ?? this.monuments) {
       if (Math.abs(m.x - x) > RIM_REACH + 150 || Math.abs(m.z - z) > RIM_REACH + 150) continue;
       this.at(m.x, m.z);
       if (this.inside(14)) {
@@ -335,6 +351,8 @@ export class Minimap {
         g.globalAlpha = 1;
       }
     }
+    this.drawHot(x, z);
+    this.drawPlanes(x, z, rot);
     for (const b of this.blips) {
       this.at(b.x, b.z);
       if (!this.inside(10)) {
@@ -394,6 +412,54 @@ export class Minimap {
     g.fillStyle = '#fff';
     g.font = 'bold 11px system-ui, sans-serif';
     g.fillText('N', mx, my + 0.5);
+  }
+
+  /** The well-known places near by: named on the radar, or on its rim, the nearest with its name and distance. */
+  private drawHot(x: number, z: number) {
+    if (!this.big.layers.travel) return;
+    const g = this.g;
+    let next = true;
+    for (const s of this.hot) {
+      const d = Math.hypot(s.x - x, s.z - z);
+      if (d < 40) continue;
+      this.at(s.x, s.z);
+      if (this.inside(14)) {
+        disc(g, this.sx, this.sy, 8, TRAVEL, '★');
+        g.font = '700 10px system-ui, sans-serif';
+        this.name(s.name, this.sx, this.sy + 15, '#c9fbf7');
+        continue;
+      }
+      this.toRim(11);
+      disc(g, this.sx, this.sy, next ? 7 : 6, TRAVEL, '★');
+      // One label is enough to read at speed, and the waypoint's comes first.
+      if (next && !this.routeTarget) this.tag(this.sx, this.sy, `${s.name.split(',')[0]} ${fmtDist(d)}`, TRAVEL);
+      next = false;
+    }
+  }
+
+  /** Planes: on the radar where they stand; those in the air also on its rim; from the rest of the city, the way to the airport. */
+  private drawPlanes(x: number, z: number, rot: number) {
+    if (!this.big.layers.planes) return;
+    const g = this.g, [x0, z0, x1, z1] = areaRect('airport');
+    if (this.areas.length && (x < x0 - 400 || x > x1 + 400 || z < z0 - 400 || z > z1 + 400)) {
+      this.at((x0 + x1) / 2, (z0 + z1) / 2);
+      this.toRim(12);
+      g.fillStyle = 'rgba(8, 10, 14, 0.8)';
+      g.beginPath();
+      g.arc(this.sx, this.sy, 9, 0, Math.PI * 2);
+      g.fill();
+      plane(g, this.sx, this.sy, Math.PI / 4, 7, GROUNDED);
+    }
+    for (const p of this.planes) {
+      if (p.y < -100 || Math.abs(p.x - x) > PLANE_REACH || Math.abs(p.z - z) > PLANE_REACH) continue;
+      const up = p.y > 3;
+      this.at(p.x, p.z);
+      if (!this.inside(up ? 12 : -12)) {
+        if (!up) continue;
+        this.toRim(12);
+      }
+      plane(g, this.sx, this.sy, Math.atan2(-Math.cos(p.yaw), -Math.sin(p.yaw)) + rot + Math.PI / 2, up ? 11 : 13, up ? FLYING : GROUNDED);
+    }
   }
 
   /**

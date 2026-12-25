@@ -19,13 +19,13 @@ The city is built from OpenStreetMap: Old Delhi's bazaars, Connaught Place and I
 | | |
 | --- | --- |
 | <img src="docs/images/game/india-gate.webp" alt="A supercar in front of India Gate at dusk" width="420"> | **A real city.** Streets, buildings and monuments stand where they stand in Delhi. The Red Fort, Jama Masjid, India Gate, Humayun's Tomb, Jantar Mantar and more are modelled one by one. |
-| <img src="docs/images/game/airport-plane.webp" alt="A hatchback beside an airliner at the airport" width="420"> | **An airport you can drive around.** Park next to an airliner on the apron, or drive past Terminal 3. |
+| <img src="docs/images/game/airport-plane.webp" alt="A hatchback beside an airliner at the airport" width="420"> | **An airport you can drive around.** Park next to an airliner on the apron among fuel trucks and baggage carts, or drive past the taxis at Terminal 3. |
 | <img src="docs/images/game/runway-run.webp" alt="A speed run on the runway at 177 km/h" width="420"> | **A runway to find your top speed.** The board times 0-100, 0-200 and the quarter mile, and keeps your top speed. |
 | <img src="docs/images/game/race.webp" alt="A street race against rivals" width="420"> | **Races and jobs.** Sprints, circuits, time trials, checkpoint rushes and deliveries, 85 events in all, against computer rivals on Easy, Medium or Hard, or against the clock. Rivals have names and driving styles: they defend, use nitro and crack under pressure. Tuck in behind one for a slipstream. |
 | <img src="docs/images/game/garage.webp" alt="The garage with a sports coupe on show" width="420"> | **22 vehicles and a garage.** From an auto rickshaw to a tank. Tune the engine and tyres, then change paint, wheels, livery, spoilers, stance, tint, underglow, horn and number plate. |
 | <img src="docs/images/game/driver-seat.webp" alt="The view from the driver's seat" width="420"> | **A driver's seat in every one of them.** Live dials, a working mirror, hands on the wheel, and wipers when it rains. |
-| <img src="docs/images/game/rain.webp" alt="A supercar in the rain at night in Chandni Chowk" width="420"> | **Day, night and weather.** The sun sets, the shops light up and the roads turn wet and slippery in the rain. It can also haze over, fog up or blow dust. |
-| <img src="docs/images/game/chandni-chowk.webp" alt="Driving through Chandni Chowk with the game's display on" width="420"> | **Traffic that behaves like traffic.** It overtakes, honks, squeezes through and makes way when you horn. People, cows and street dogs share the road. |
+| <img src="docs/images/game/rain.webp" alt="A supercar in the rain at night in Chandni Chowk" width="420"> | **Day, night and weather.** The sun sets, the shops light up and the roads turn wet and slippery in the rain. It can also haze over, fog up or blow dust. Off the road, tyres raise dust and leave tracks, or throw mud when it rains. |
+| <img src="docs/images/game/chandni-chowk.webp" alt="Driving through Chandni Chowk with the game's display on" width="420"> | **Traffic that behaves like traffic.** It overtakes, honks, squeezes through and makes way when you horn. People, cows and street dogs share the road, toll plazas take their fee, and the barriers come down when a train is due. |
 | <img src="docs/images/game/tank.webp" alt="The tank on the lawns by the Red Fort" width="420"> | **And some trouble.** Armed gangs on foot and in black SUVs, a gun truck, and a tank that flattens cars. |
 
 ## The models: free to look at, easy to reuse
@@ -215,6 +215,7 @@ These parts come from others and keep their own terms:
 | --- | --- | --- |
 | Map data (`data/osm`, `public/maps`) | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors | Open Database License (ODbL) |
 | Hindi voices (`public/voices`, `public/voicepack`) | Made with the Piper voices Pratham and Priyamvada, from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices) | CC BY-NC-SA 4.0: **non-commercial use only**, shared under the same terms |
+| People (`public/people.bin`, `models/people`) | Bodies, clothes, hair and skins based on [MakeHuman](https://github.com/makehumancommunity/makehuman) community assets | CC0 |
 | Sound effects | Freesound recordings, listed in [public/audio/CREDITS.md](public/audio/CREDITS.md) | CC0 |
 | Menu music | "The Last Laugh" by AberrantRealities, from Pixabay | Pixabay Content License: for use in the game, not as a separate track |
 | Fonts (`public/fonts`) | Barlow Condensed, Saira Stencil One, Noto Sans Devanagari | SIL Open Font License 1.1 |

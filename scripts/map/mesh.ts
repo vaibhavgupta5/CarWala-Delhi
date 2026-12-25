@@ -32,15 +32,17 @@ export const MAT = {
   grime: 21, //      decal atlas (alpha), 4 columns x 2 rows (see GRIME in roads.ts): column 0 full height is the
   //                 kerb dust band; v .5-1: manhole, patch, oil; v 0-.5: gully grating, drain slab, soil / broken paving
   dirt: 22, //       kachcha (unpaved) track with tyre ruts: u 0..1 across the track, v = metres / 4
+  carving: 23, //    the monuments' trim sheet: u repeats along a band, v picks it (src/world/delhi/monumentBands.ts)
+  oldstone: 24, //   weathered rubble and plaster of the old tombs and gates, takes a tint, uv = metres / 4
 } as const;
-export const MAT_COUNT = 23;
+export const MAT_COUNT = 25;
 
 /**
  * Materials whose meshes carry per-vertex normals (curved landmark parts).
  * Everything else is made of flat faces and is flat-shaded at runtime from
  * screen-space derivatives, which saves 12 bytes per vertex.
  */
-export const SMOOTH = new Set<number>([MAT.steel, MAT.redstone, MAT.marble, MAT.arches, MAT.stripes, MAT.dome]);
+export const SMOOTH = new Set<number>([MAT.steel, MAT.redstone, MAT.marble, MAT.arches, MAT.stripes, MAT.dome, MAT.carving, MAT.oldstone]);
 
 /** Instanced props: one shared mesh per kind at runtime. Must match src/world/delhi/props.ts. */
 export const PROP = {

@@ -202,6 +202,8 @@ export interface Agent {
   /** What it is waiting behind (agent id, −1 the player, 0 nothing), for how long, and seconds of squeezing past it. */
   lead: number;
   waitT: number;
+  /** Metres still to go over a level crossing's tracks (0 or less: not on any). */
+  overTracks: number;
   ghost: number;
   /** Seconds waiting behind an obstacle for oncoming traffic (the longer, the pushier). */
   obsWait: number;
@@ -248,6 +250,26 @@ export interface TrafficEvents {
   carImpulse(ix: number, iz: number, px: number, pz: number, dv: number): void;
   /** Two vehicles (or one and a wall) crashed here at this closing speed (m/s). */
   crash?(x: number, z: number, dv: number): void;
+}
+
+/** How far past the booms of a level crossing traffic must not appear (m). */
+export const PAST_BOOM = 6;
+
+/** A barrier over a road (a level crossing, a toll plaza). Its owner opens and shuts it; traffic obeys. */
+export interface RoadGate {
+  edge: number;
+  /** Where vehicles stop (m along the road), and the direction of travel it is for. */
+  s: number;
+  dir: 1 | -1;
+  shut: boolean;
+  /** Fastest anyone goes through (m/s). */
+  vmax: number;
+  /** Tracks past the line to keep clear: nobody drives onto them without room to get off (m; 0: none). */
+  beyond: number;
+  /** The roads those tracks lie on (often others than the gate's own): nothing appears between s0 and s1 (PAST_BOOM outside the booms). A link between the carriageways is not for turning back over them. */
+  tracks?: { edge: number; s0: number; s1: number; link?: boolean }[];
+  /** Lanes between toll booths: offsets left of the centre line in travel direction. */
+  lanes: number[] | null;
 }
 
 /** A map traffic can drive into across a seam: its roads, and where it sits. */
@@ -539,13 +561,15 @@ export class Traffic implements HitTaker {
       for (const o of this.others) if ((o.x - x) ** 2 + (o.z - z) ** 2 < 144) { crowded = true; break; }
       if (crowded) continue;
       // Not on a one-way into a dead end.
-      if (e.oneway && g.adj[e.b].length === 1 && !g.seamNodes.has(e.b)) continue;
+      if (this.leadsNowhere(g, e)) continue;
       // Not on (or just before) a ramp.
       const obs = g === this.graph ? this.obstacles.get(e.id) : undefined;
       if (obs && obs.some((o) => s > o.s0 - 12 && s < o.s1 + 12)) continue;
+      if (g === this.graph && this.byGate(e, s)) continue;
       if (!allowSeen && this.seenAt(x, this.tmp.y, z, g, ox, oz)) continue;
       const kind = this.pickKind(e);
       if (!kind) return;
+      if ((kind === 'chaat' || ANIMAL.has(kind)) && g === this.graph && this.gateAt.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 3600)) continue;
       if (!this.fits(g, e, kind) || (e.pedestrian && !PED_OK.has(kind))) continue;
       this.make(g, ox, oz, e, s, kind);
       return;
@@ -576,7 +600,7 @@ export class Traffic implements HitTaker {
       mean, jump: false, blind: 0, blindOn: null, blindPlayer: false,
       ut: -1, utR: 1, utX: 0, utY: 0, utZ: 0, utFx: 0, utFz: 1, utLat: 0,
       crashed: false, wreck: 0, rage: 0, ragePending: false, foe: null, ragePlayer: false,
-      visT: 0, seen: false, bumpCd: 0, lead: 0, waitT: 0, ghost: 0, obsWait: 0, rev: 0, revOpp: 0, revT: 0, jamT: 0,
+      visT: 0, seen: false, bumpCd: 0, lead: 0, waitT: 0, overTracks: 0, ghost: 0, obsWait: 0, rev: 0, revOpp: 0, revT: 0, jamT: 0,
     };
     this.byId.set(a.id, a);
     this.setupNext(a);
@@ -641,6 +665,23 @@ export class Traffic implements HitTaker {
     return a.dir > 0 ? a.edge.b : a.edge.a;
   }
 
+  /** One-ways that end at a dead end, or lead only to such roads (worked out once for each). */
+  private nowhere = new WeakMap<RoadGraph, Map<number, boolean>>();
+  private leadsNowhere(g: RoadGraph, e: Edge): boolean {
+    if (!e.oneway || g.seamNodes.has(e.b)) return false;
+    let m = this.nowhere.get(g);
+    if (!m) this.nowhere.set(g, (m = new Map()));
+    const known = m.get(e.id);
+    if (known !== undefined) return known;
+    m.set(e.id, false);
+    const dead = g.adj[e.b].every((id) => {
+      const o = g.edges[id];
+      return o === e || o.cls === 'footway' || o.pedestrian || (o.oneway && (o.a !== e.b || this.leadsNowhere(g, o)));
+    });
+    m.set(e.id, dead);
+    return dead;
+  }
+
   private chooseNext(a: Agent, node: number): Edge | null {
     const g = a.g;
     let total = 0;
@@ -660,7 +701,7 @@ export class Traffic implements HitTaker {
       const dead = g.adj[far].length === 1 && !g.seamNodes.has(far);
       // Never a one-way into a dead end (a road cut off at the map's edge): turning round in it
       // means meeting everyone coming the other way. (No other way: U-turn here instead.)
-      if (dead && e.oneway) continue;
+      if (this.leadsNowhere(g, e) || (g === this.graph && this.onTracks.get(e.id)?.[0].link)) continue;
       const v = (1.2 + straight) * (1 + e.rank * 0.4) * (dead ? 0.15 : 1);
       opts.push(e);
       w.push(v);
@@ -795,6 +836,74 @@ export class Traffic implements HitTaker {
       // (s is padded by 1 m at each end beyond the ramp itself)
       this.obsBoxes.push({ x: t.x + t.dz * lat, z: t.z - t.dx * lat, yaw: Math.atan2(t.dx, t.dz), hw: (o.l1 - o.l0) / 2, hl: Math.max(0.5, (o.s1 - o.s0) / 2 - 1) });
     }
+  }
+
+  private gates = new Map<number, RoadGate[]>();
+  /** How far ahead the gate from gateAhead is (m, from the middle of the vehicle; negative: just passed). */
+  private gateD = 0;
+
+  setGates(list: RoadGate[]) {
+    this.gates.clear();
+    for (const g of list) {
+      const l = this.gates.get(g.edge);
+      if (l) l.push(g);
+      else this.gates.set(g.edge, [g]);
+    }
+    this.onTracks.clear();
+    for (const g of list)
+      for (const t of g.tracks ?? []) {
+        const l = this.onTracks.get(t.edge);
+        if (l) l.push(t);
+        else this.onTracks.set(t.edge, [t]);
+      }
+    this.gateAt = list.map((g) => {
+      const p = this.graph.sample(this.graph.edges[g.edge], g.s, { x: 0, y: 0, z: 0, dx: 0, dz: 0 });
+      return { x: p.x, z: p.z };
+    });
+  }
+  /** The stretches of road among railway tracks, by road. */
+  private onTracks = new Map<number, { s0: number; s1: number; link?: boolean }[]>();
+  /** Where the gates are: no food stall or sleeping dog close by, for the queue to end up on the tracks. */
+  private gateAt: { x: number; z: number }[] = [];
+
+  /** The next gate on this vehicle's way (on its road or the next one), up to 110 m ahead or 12 m behind it. */
+  private gateAhead(a: Agent, toEnd: number): RoadGate | null {
+    let best: RoadGate | null = null;
+    this.gateD = 110;
+    for (let k = 0; k < 2; k++) {
+      const e = k ? a.next : a.edge, dir = k ? a.nextDir : a.dir;
+      if (!e || (k && (a.endKind !== 0 || toEnd > 110))) break;
+      const list = this.gates.get(e.id);
+      if (!list) continue;
+      for (const g of list) {
+        if (g.dir !== dir) continue;
+        const d = k ? toEnd + (dir > 0 ? g.s : e.len - g.s) : (g.s - a.s) * dir;
+        if (d > -12 && d < this.gateD) {
+          best = g;
+          this.gateD = d;
+        }
+      }
+    }
+    return best;
+  }
+
+  /** Between the booms of a level crossing? */
+  private amongTracks(e: Edge, s: number) {
+    const list = this.onTracks.get(e.id);
+    if (list) for (const t of list) if (s > t.s0 + PAST_BOOM && s < t.s1 - PAST_BOOM) return true;
+    return false;
+  }
+
+  /** Too close to a gate (or on the tracks behind it) for a vehicle to appear. */
+  private byGate(e: Edge, s: number) {
+    if (this.onTracks.get(e.id)?.some((t) => s > t.s0 && s < t.s1)) return true;
+    const list = this.gates.get(e.id);
+    if (!list) return false;
+    for (const g of list) {
+      const d = (g.s - s) * g.dir;
+      if (d < (g.lanes ? 40 : 12) && d > -g.beyond - 20) return true;
+    }
+    return false;
   }
 
   /** Does a vehicle's footprint at (x, z, yaw) overlap a ramp? (This map's only.) */
@@ -1882,7 +1991,8 @@ export class Traffic implements HitTaker {
       a.jamT = faceOff || a.rev === 1 ? a.jamT + dt : Math.max(0, a.jamT - dt * 2);
       if (faceOff && a.rev === 0 && a.jamT > 3 && leader!.rev === 0) {
         const mine = this.backRoom(a), theirs = this.backRoom(leader!);
-        const me = Math.abs(mine - theirs) > 1 ? mine > theirs : a.id < leader!.id;
+        // (Off the railway tracks first.)
+        const me = a.overTracks > 0 !== leader!.overTracks > 0 ? leader!.overTracks > 0 : Math.abs(mine - theirs) > 1 ? mine > theirs : a.id < leader!.id;
         // (Even boxed in: those behind it back up first, see below.)
         if (me) this.startRev(a, 1, leader!.id);
         else this.startRev(leader!, 1, a.id);
@@ -1894,8 +2004,31 @@ export class Traffic implements HitTaker {
       else if (a.rev === 0 && leader && !oncoming && a.waitT > 5 && Math.abs(leader.speed) < 0.3 && Math.abs(leadSd) > (a.half[0] + leader.half[0]) * 0.4 && this.backRoom(a) > 1.5) this.startRev(a, 4, leader.id);
       if (a.jamT > 15 && leader && !this.seen(a) && !this.seen(leader)) (a.id < leader.id ? a : leader).gone = true;
 
+      // A barrier ahead: stop at the line while it is shut (unless too close to), slow through a toll.
+      const gate = a.ut < 0 && this.gates.size && a.g === this.graph ? this.gateAhead(a, toEnd) : null;
+      const line = gate ? this.gateD - a.half[2] : 0;
+      // (Behind it are tracks: from here until it is off them, it waits for nobody.)
+      if (gate && gate.beyond > 0 && line <= 0) a.overTracks = gate.beyond + a.half[2] + this.gateD;
+      // (Back over them by a link between the carriageways, past no gate: the same, until it is off them.)
+      else if (a.overTracks <= 0 && this.onTracks.size && a.g === this.graph && this.amongTracks(a.edge, a.s)) a.overTracks = 1;
+      const over = a.overTracks > 0;
+
       // Junction ahead: wait for whoever is crossing.
-      if (a.ut < 0) gap = Math.min(gap, this.junctionGap(a, toEnd));
+      if (a.ut < 0 && !over) gap = Math.min(gap, this.junctionGap(a, toEnd));
+
+      let held = false;
+      if (gate && line > -0.4) {
+        // (Open, but someone slow is still on the far side: no driving onto the tracks to wait there.)
+        // Nor onto a narrow one with someone coming over it: no meeting head on between the rails.
+        const full = gate.beyond > 0 && !!leader && gap > line && (oncoming
+          ? leader.overTracks > 0 && a.edge.halfW < 3.2
+          : vl < 5 && gap < line + gate.beyond + a.half[2] * 2 + 1.5);
+        if ((gate.shut || full) && line > (a.speed * a.speed) / (2 * b.dec) - 0.5 && line < gap) {
+          gap = Math.max(0, line);
+          vl = 0;
+          held = line < 14;
+        }
+      }
 
       // Speed: the road's, slower into turns and U-turns, nothing while stopped for a reason.
       let want = a.vmax * (a.edge.rank <= 1 ? 0.6 : a.edge.cls === 'motorway' ? 1.7 : 1);
@@ -1904,15 +2037,18 @@ export class Traffic implements HitTaker {
       if (a.ut >= 0) cap = a.kind === 'bike' ? 3.5 : 2.5;
       else if (a.endKind === 0) cap = approach(a.vTurn, toEnd, bc);
       else if (a.endKind === 1) cap = approach(2.5, this.uturnStart(a) - u, bc);
+      if (gate) cap = Math.min(cap, approach(gate.vmax, line, bc * 0.6));
       if (animal) {
         a.idle -= dt;
         // Knocked, or with a car waiting on it for a few seconds, it moves on instead of blocking the lane.
         a.crowded = Math.max(0, a.crowded + (a.idle > 0 && this.waitedOn(a, px, pz) ? dt : -dt));
-        if (a.crowded > 4 || a.stun > 0) a.idle = Math.min(a.idle, 0);
+        if (a.crowded > 4 || a.stun > 0 || over) a.idle = Math.min(a.idle, 0);
         want = a.idle > 0 ? 0 : a.vmax;
         // Cows amble for a few seconds; dogs trot off further, then flop down again.
         if (a.idle < (a.kind === 'dog' ? -15 : -8)) a.idle = a.kind === 'dog' ? 6 + Math.random() * 25 : 10 + Math.random() * 40;
       } else if (a.kind === 'chaat') want = 0;
+      // On the tracks everybody steps on it, a man with a handcart too.
+      if (over && a.kind !== 'chaat') want = Math.max(want, animal ? 2 : 4);
       if (a.stun > 0) {
         a.stun -= dt;
         want = 0;
@@ -1969,7 +2105,7 @@ export class Traffic implements HitTaker {
       if (a.rev > 0) this.reversing(a, u, v0, dt);
 
       // Delhi lane discipline: squeeze past slow things on the right, drift back left after.
-      const stuck = gap < 12 && a.speed < want * 0.6 && want > 1;
+      const stuck = gap < 12 && a.speed < want * 0.6 && want > 1 && !held;
       a.blocked = stuck ? a.blocked + dt : Math.max(0, a.blocked - dt * 2);
       const room = a.edge.halfW - a.half[0] - 0.15;
       const nearEnd = a.endKind === 0 && toEnd < a.r1 + 3;
@@ -2008,6 +2144,12 @@ export class Traffic implements HitTaker {
       if (oncoming && gap < 18) a.latTarget = Math.max(a.latTarget, home + 1);
       // Backing up out of the way: over to our kerb.
       if (a.rev === 1 || a.rev === 3) a.latTarget = room;
+      // Between the booths of a toll: the nearest lane, and no changing it in the queue.
+      if (gate?.lanes && this.gateD < 75) {
+        let to = gate.lanes[0];
+        for (const l of gate.lanes) if (Math.abs(l - a.lat) < Math.abs(to - a.lat)) to = l;
+        a.latTarget = to;
+      }
       a.latTarget = Math.max(-room, Math.min(room, a.latTarget));
       // (Following someone to it: round it only once first in line.)
       this.leadGap = leader && !oncoming ? gap : 60;
@@ -2045,6 +2187,7 @@ export class Traffic implements HitTaker {
 
       // Advance along the route.
       const ds = a.speed * dt;
+      if (over) a.overTracks -= ds;
       if (a.ut >= 0) {
         a.ut += ds / a.utR;
         if (a.ut >= Math.PI) {

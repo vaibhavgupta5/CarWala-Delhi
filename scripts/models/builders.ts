@@ -10,14 +10,14 @@ import { buildBike } from '../../src/cars/models/bike';
 import { buildF1 } from '../../src/cars/models/f1';
 import { buildGunTruck } from '../../src/cars/models/gunTruck';
 import { buildTank } from '../../src/cars/models/tank';
-import { FEATURE, loadPeople } from '../../src/city/people';
+import { FACES, FEATURE, loadPeople } from '../../src/city/people';
 import { animalMaterial, buildAnimals } from '../../src/city/animals';
 import { PEDAL } from '../../src/city/vehicles';
 import { buildKinds } from '../../src/city/meshes';
 import { buildSuvExtras } from '../../src/city/gangMeshes';
 import { createPropKit } from '../../src/world/delhi/props';
 import { createMapMaterials, MAT } from '../../src/world/delhi/materials';
-import { Rail } from '../../src/world/delhi/Rail';
+import { mainLivery, metroLivery, stillCar, type Livery, type TrainKind } from '../../src/world/delhi/trainModels';
 import { MetroEntrances } from '../../src/world/delhi/StreetFeatures';
 import { Boundary } from '../../src/world/delhi/Boundary';
 import { Ramps } from '../../src/world/delhi/Ramps';
@@ -163,24 +163,24 @@ async function traffic(id: string) {
 
 // ---- People ----
 const F = FEATURE;
-const LOOKS: Record<string, [string, number[], number]> = {
-  // skin, top, bottom, hair, accent, shoes
-  man: ['man', [0xb07a55, 0x7fb3d5, 0x2f3a4f, 0x17120f, 0x2f3a4f, 0x201612], F.moustache],
-  kurta: ['kurta', [0x9a6845, 0xf4e9d8, 0xe8e2d0, 0x1d1512, 0x6d2d5e, 0x4a2f1c], F.moustache],
-  salwar: ['salwar', [0xc99670, 0xe36b9a, 0xf4f4f2, 0x120f0e, 0xe0a030, 0x6a4a2a], 0],
-  saree: ['saree', [0xb07a55, 0xc2185b, 0xc2185b, 0x120f0e, 0xf9a825, 0x4a2f1c], 0],
-  sikh: ['sikh', [0xb07a55, 0xd9e6f2, 0x2d3440, 0x17120f, 0xf08a1c, 0x201612], 0],
-  elder: ['kurta', [0x9a6845, 0xf4f4f2, 0xe8e2d0, 0xc9c4bb, 0x8c2a6a, 0x4a2f1c], F.moustache | F.glasses | F.stick],
-  'gang-boss': ['suit', [0x9a6845, 0x121217, 0x121217, 0x0f0c0b, 0xe0ae48, 0x08080a], F.legs | F.scarf | F.pistol],
-  'gang-suit': ['suit', [0x8a5a3c, 0x121217, 0x121217, 0x0f0c0b, 0x34363c, 0x08080a], F.legs | F.pistol],
-  'gang-street': ['vest', [0x8a5a3c, 0xfaf8f2, 0xf3efe3, 0x0f0c0b, 0xc22a2a, 0x4a2a16], F.lathi],
-  'gang-band': ['vest', [0x7d5236, 0xfaf8f2, 0xf3efe3, 0x0f0c0b, 0xc22a2a, 0x4a2a16], F.band | F.katta],
+const LOOKS: Record<string, [string, number[], number, number]> = {
+  // skin, top, bottom, hair, accent, shoes; what they wear and carry; face
+  man: ['man', [0xb07a55, 0x7fb3d5, 0x2f3a4f, 0x17120f, 0x2f3a4f, 0x201612], F.moustache | F.parted, FACES.young],
+  kurta: ['kurta', [0x9a6845, 0xf4e9d8, 0xe8e2d0, 0x1d1512, 0x6d2d5e, 0x4a2f1c], F.moustache | F.parted, FACES.middle],
+  salwar: ['salwar', [0xc99670, 0xe36b9a, 0xf4f4f2, 0x120f0e, 0xe0a030, 0x6a4a2a], F.dupatta | F.plait, FACES.girl],
+  saree: ['saree', [0xb07a55, 0xc2185b, 0xc2185b, 0x120f0e, 0xf9a825, 0x4a2f1c], F.bun, FACES.woman],
+  sikh: ['sikh', [0xb07a55, 0xd9e6f2, 0x2d3440, 0x17120f, 0xf08a1c, 0x201612], F.turban | F.beard | F.moustache, FACES.middle],
+  elder: ['kurta', [0x9a6845, 0xf4f4f2, 0xe8e2d0, 0xc9c4bb, 0x8c2a6a, 0x4a2f1c], F.moustache | F.glasses | F.stick, FACES.old],
+  'gang-boss': ['suit', [0x9a6845, 0x121217, 0x121217, 0x0f0c0b, 0xe0ae48, 0x08080a], F.legs | F.scarf | F.pistol, FACES.middle],
+  'gang-suit': ['suit', [0x8a5a3c, 0x121217, 0x121217, 0x0f0c0b, 0x34363c, 0x08080a], F.legs | F.pistol, FACES.rough],
+  'gang-street': ['vest', [0x8a5a3c, 0xfaf8f2, 0xf3efe3, 0x0f0c0b, 0xc22a2a, 0x4a2a16], F.lathi | F.mop, FACES.rough],
+  'gang-band': ['vest', [0x7d5236, 0xfaf8f2, 0xf3efe3, 0x0f0c0b, 0xc22a2a, 0x4a2a16], F.band | F.katta, FACES.old],
 };
 async function human(id: string) {
   const b = await loadPeople();
   if (!b) throw new Error('people.bin did not load');
-  const [type, tints, features] = LOOKS[id];
-  return person(b, type, tints, features, id);
+  const [type, tints, features, face] = LOOKS[id];
+  return person(b, type, tints, features, id, face);
 }
 
 // ---- Animals: kind, coat, the random number that picks the pattern ----
@@ -279,18 +279,15 @@ async function prop(renderer: THREE.WebGPURenderer, id: string) {
 }
 
 // ---- Trains ----
+const STOCK: Record<string, [TrainKind, () => Livery]> = {
+  'metro-cab': ['metroCab', () => metroLivery('Blue Line', '#2a62b8', 1, 0)], metro: ['metro', () => metroLivery('Blue Line', '#2a62b8', 1, 0)],
+  'metro-cab-magenta': ['metroCab', () => metroLivery('Magenta Line', '#b5197c', 1, 0)], 'metro-cab-violet': ['metroCab', () => metroLivery('Violet Line', '#5a3fa0', 0, 1)], 'metro-cab-airport': ['metroCab', () => metroLivery('Airport Express', '#e87722', 1, 1)],
+  loco: ['loco', () => mainLivery('#e9e2cf')], coach: ['coach', () => mainLivery('#b3252b')], 'power-car': ['power', () => mainLivery('#b3252b')], 'express-cab': ['vbCab', () => mainLivery('#ffffff')], express: ['vb', () => mainLivery('#ffffff')],
+  'open-wagon': ['boxes', () => mainLivery('#7a3527')], 'tank-wagon': ['tanks', () => mainLivery('#c4bba0')], 'guard-van': ['van', () => mainLivery('#7a3527')],
+};
 async function train(renderer: THREE.WebGPURenderer, id: string) {
-  const line = (m: number, n: string) => ({ n, c: '', m, pts: [0, 0, 0, 2000], y: [0, 0] }), graph = { rails: [line(1, 'Yellow Line'), line(0, 'Main line')], stations: [], edges: [], bounds: [0, 0, 1, 1] };
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const rail = new Rail(graph as any, new Proxy({}, { get: () => () => 0 }) as any) as any;
-  const kind = id === 'metro-cab' ? 'metroCab' : id, colour = new THREE.Color(id === 'loco' ? '#b3262b' : id === 'coach' ? '#9e2a2b' : '#ffc20e'), g = new THREE.Group();
-  for (const q of rail.meshes as { kind: string; im: THREE.InstancedMesh; tinted: boolean }[]) if (q.kind === kind) {
-    const im = new THREE.InstancedMesh(q.im.geometry, q.im.material, 1);
-    im.setMatrixAt(0, new THREE.Matrix4());
-    if (q.tinted) im.setColorAt(0, colour);
-    g.add(im);
-  }
-  if (!g.children.length) throw new Error(`no ${kind} was built`);
+  const [kind, look] = STOCK[id], g = new THREE.Group();
+  g.add(stillCar(kind, look()));
   return ground(await tidy(g, { renderer, keep: new Map() }, id), id);
 }
 

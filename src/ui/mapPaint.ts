@@ -36,6 +36,8 @@ export interface Indexed extends MapSource {
 }
 
 export const COLORS = {
+  /** Delhi past the edge of what is built. */
+  unbuilt: '#474a4d',
   ground: '#2c3033',
   building: '#3d4246',
   buildingTall: '#464c51',
@@ -94,7 +96,7 @@ export function* paint(g: Ctx, s: Indexed, left: number, top: number, scale: num
     for (let i = a + 1; i < b; i++) g.lineTo(px(p[i * 2] / div), pz(p[i * 2 + 1] / div));
   };
   g.clearRect(0, 0, w, h);
-  // Nothing past the edge of the land: roads that run off it would trail out over the sea.
+  // Nothing past the edge of the land: roads that run off it would trail out over the grey.
   g.save();
   g.beginPath();
   for (const [a, b, c, d] of s.land) g.rect(px(c), pz(d), (c - a) * scale, (d - b) * scale);
