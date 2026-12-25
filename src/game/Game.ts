@@ -22,7 +22,7 @@ import { AreaTitle } from '../ui/AreaTitle';
 import { Minimap } from '../ui/Minimap';
 import { wetU } from '../env/Wet';
 import { Environment, WEATHER_KINDS, WEATHER_LABELS, type WeatherKind } from '../env/Environment';
-import { wakeAll } from '../render/wake';
+import { kindsIn, wake } from '../render/wake';
 import { distantSwatch } from '../cars/distant';
 import { Post } from '../render/Post';
 import { RoutePath } from '../render/RoutePath';
@@ -175,7 +175,10 @@ export class Game {
   bundle!: City;
   private ground!: THREE.Mesh;
 
-  async load(progress: (t: string) => void = () => {}) {
+  private streetShaders: Promise<void> = Promise.resolve();
+
+  /** `cars`: the car bodies on their way. */
+  async load(progress: (t: string) => void = () => {}, cars?: Promise<unknown>) {
     progress('Loading Delhi…');
     const hooks = {
       wet: (m: THREE.MeshStandardMaterial) => this.env.registerWet(m),
@@ -183,7 +186,17 @@ export class Game {
     };
     this.ground = DelhiWorld.ground(this.r.renderer);
     this.scene.add(this.ground);
-    const b = await openCity({ sim: this.sim, assets: DelhiWorld.assets(this.r.renderer, hooks), hooks });
+    const assets = DelhiWorld.assets(this.r.renderer, hooks);
+    // While the roads are still coming down the line, the shaders of the streets are made.
+    const s = this.settings, early = DelhiWorld.swatches(assets);
+    this.post.setQuality(s.quality, s.antialias);
+    this.env.state.hours = this.save.data.hours;
+    this.env.update(0.016, this.car.position, this.camera);
+    this.streetShaders = this.post.compile(() => {
+      this.scene.add(early);
+      return () => this.scene.remove(early);
+    });
+    const b = await openCity({ sim: this.sim, assets, hooks });
     this.scene.add(b.root);
     this.useCity(b);
     b.boundary.attach();
@@ -238,6 +251,7 @@ export class Game {
     this.applySettings();
     this.env.state.hours = this.save.data.hours;
     progress('Building your car…');
+    await cars;
     this.applyCurrentCar();
     progress('Streaming the city…');
     await this.spawnAt(Number(localStorage.getItem('carwala.spawn.delhi')) || 0);
@@ -487,14 +501,11 @@ export class Game {
     this.car.update(this.sim.prev, this.sim.curr, 1, 0, { night: false, braking: false });
     this.rig.update(0, this.car.position, this.car.quaternion, 0, 0);
     this.env.update(0.016, this.car.position, this.camera);
-    // Side by side: the shaders compile in the graphics driver while the page draws the map.
-    const swatches = this.world.swatches();
-    swatches.add(distantSwatch());
-    this.scene.add(swatches);
-    const sleep = wakeAll(this.scene);
-    await Promise.all([this.post.warm(), this.minimap.drawAhead()]);
+    // Only what the title screen shows: the rest is prepared behind it (warmRest).
+    await this.streetShaders;
+    const sleep = wake(kindsIn([this.traffic.root, this.crowd.root]));
+    await this.post.warm();
     sleep();
-    this.scene.remove(swatches);
 
     const perfInfo = { drawCalls: 0, triangles: 0, width: 0, height: 0, extra: '' };
     this.loop = new FixedLoop(1 / SIM_HZ, {
@@ -531,6 +542,20 @@ export class Game {
       },
     });
     this.loop.start();
+  }
+
+  /**
+   * Prepares, behind the title screen, what was not in its picture: shaders for the rest of the city,
+   * weather, sparks and blasts, and the map. (All of it before the menu made the start twice as long.)
+   */
+  async warmRest() {
+    void this.minimap.drawAhead();
+    const swatches = this.world.swatches();
+    swatches.add(distantSwatch());
+    // (Nothing to see: each is drawn at no size.)
+    this.scene.add(swatches);
+    await this.post.warmRest(kindsIn([this.scene]), () => this.paused);
+    this.scene.remove(swatches);
   }
 
   private beforeSteps(dt: number) {

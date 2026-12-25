@@ -41,7 +41,7 @@ export interface WorldJson {
   /** Stations (m = metro, e = entrance). */
   stations?: { n: string; x: number; z: number; m: number; e: number }[];
   /** Footprints; `wide`: 32-bit coordinates (the whole city) instead of 16-bit (one part). */
-  buildings: { count: number; wide?: number; counts: string; heights: string; coords: string };
+  buildings: { count: number; wide?: number; counts: string; heights: string; coords: string | Int32Array };
 }
 
 export interface Edge {
@@ -146,7 +146,8 @@ export class RoadGraph {
     });
     this.buildingCounts = b64(w.buildings.counts, Uint8Array);
     this.buildingHeights = b64(w.buildings.heights, Uint8Array);
-    this.buildingCoords = w.buildings.wide ? b64(w.buildings.coords, Int32Array) : b64(w.buildings.coords, Int16Array);
+    const c = w.buildings.coords;
+    this.buildingCoords = typeof c !== 'string' ? c : w.buildings.wide ? b64(c, Int32Array) : b64(c, Int16Array);
   }
 
   /**

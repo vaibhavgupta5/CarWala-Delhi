@@ -492,34 +492,45 @@ export class DelhiWorld {
    * is built. Take the group out of the scene afterwards.
    */
   swatches() {
-    const seen = new Set<string>(), group = new THREE.Group();
-    const key = (o: THREE.Mesh) => `${(o.material as THREE.Material).uuid} ${(o as THREE.InstancedMesh).isInstancedMesh ? 1 : 0} ${o.castShadow ? 1 : 0}`;
-    const add = (m: THREE.Mesh) => {
-      const k = key(m);
-      if (seen.has(k)) return;
-      seen.add(k);
-      m.scale.setScalar(0);
-      m.receiveShadow = true;
-      m.frustumCulled = false;
-      group.add(m);
-    };
-    const geo = Streets.speck();
-    for (const mat of Object.values(this.mats)) if (mat) add(new THREE.Mesh(geo, mat));
-    add(new THREE.Mesh(Streets.speck(true), proxyMat));
-    for (const parts of this.kit.kinds) {
-      for (const part of parts ?? []) {
-        const im = new THREE.InstancedMesh(part.geo, part.mat, 1);
-        if (part.tinted) im.setColorAt(0, new THREE.Color(1, 1, 1));
-        im.castShadow = part.shadow;
-        add(im);
-      }
-    }
+    const group = DelhiWorld.swatches({ mats: this.mats, kit: this.kit }), geo = Streets.speck();
+    const add = (m: THREE.Mesh) => group.add(DelhiWorld.swatch(m));
     // What a post leaves when it is knocked down.
     for (const m of this.breakables.swatches(geo, Object.keys(BREAKABLE_PROPS).map((k) => this.kit.kinds[+k]))) add(m);
     if (this.signsByTile.size) {
       const boards = this.boardMesh([...this.signsByTile.values()][0].slice(0, 1));
       boards.matrixAutoUpdate = true;
       add(boards);
+    }
+    return group;
+  }
+
+  private static swatch(m: THREE.Mesh) {
+    m.scale.setScalar(0);
+    m.receiveShadow = true;
+    m.frustumCulled = false;
+    return m;
+  }
+
+  /** The street materials and furniture alone: their shaders can be made before the map is there. */
+  static swatches({ mats, kit }: Pick<MapAssets, 'mats' | 'kit'>) {
+    const seen = new Set<string>(), group = new THREE.Group();
+    const key = (o: THREE.Mesh) => `${(o.material as THREE.Material).uuid} ${(o as THREE.InstancedMesh).isInstancedMesh ? 1 : 0} ${o.castShadow ? 1 : 0}`;
+    const add = (m: THREE.Mesh) => {
+      const k = key(m);
+      if (seen.has(k)) return;
+      seen.add(k);
+      group.add(DelhiWorld.swatch(m));
+    };
+    const geo = Streets.speck();
+    for (const mat of Object.values(mats)) if (mat) add(new THREE.Mesh(geo, mat));
+    add(new THREE.Mesh(Streets.speck(true), proxyMat));
+    for (const parts of kit.kinds) {
+      for (const part of parts ?? []) {
+        const im = new THREE.InstancedMesh(part.geo, part.mat, 1);
+        if (part.tinted) im.setColorAt(0, new THREE.Color(1, 1, 1));
+        im.castShadow = part.shadow;
+        add(im);
+      }
     }
     return group;
   }

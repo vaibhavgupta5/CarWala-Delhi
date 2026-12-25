@@ -113,6 +113,8 @@ const tri = (names: Record<string, number>) => {
   const g = new THREE.InstancedBufferGeometry();
   for (const [k, n] of Object.entries(names)) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(3 * n), n));
   g.setIndex(new THREE.BufferAttribute(new Uint16Array([0, 1, 2]), 1));
+  // (Left alone it is infinite: WebGL shrugs, WebGPU throws and the game never starts.)
+  g.instanceCount = 1;
   return g;
 };
 
@@ -322,6 +324,8 @@ export class Airport implements HitTaker {
     this.fixed = new Glows(5200, g, false);
     this.moving = new Glows(128, g, true);
 
+    // (A canvas nobody has asked for a context has no picture to send: WebGPU complains.)
+    this.signCanvas.getContext('2d');
     this.signTex = new THREE.CanvasTexture(this.signCanvas);
     this.signTex.colorSpace = THREE.SRGBColorSpace;
     this.signTex.anisotropy = 4;

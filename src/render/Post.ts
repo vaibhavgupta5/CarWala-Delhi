@@ -14,6 +14,7 @@ import { sharpen } from 'three/addons/tsl/display/SharpenNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import type { Quality } from '../game/Save';
 import { stillness } from './createRenderer';
+import { wake } from './wake';
 import { pacing } from '../core/pacing';
 
 interface Preset {
@@ -433,7 +434,7 @@ export class Post {
   private trimAge = 99;
 
   adapt(frameMs: number, dt: number) {
-    if (!this.dynamic) return;
+    if (!this.dynamic || this.busy) return;
     // Judge frames against the cadence the loop is holding (see pacing.ts), in 60 Hz terms:
     // at a steady 30 on a 60 Hz screen, a 33 ms frame is on time.
     const norm = (frameMs * (1000 / 60)) / (pacing.divisor * pacing.vsyncMs);
@@ -517,6 +518,86 @@ export class Post {
     } else await this.renderer.compileAsync(this.scene, this.camera);
     await this.warmFrame();
   }
+
+  /**
+   * The shaders of `kinds` (see wake.ts), while the game goes on: made by the driver, then drawn once in
+   * a frame that a proper one replaces before anyone sees it (for shadows, which the compiler leaves out).
+   * All at once while `calm` (a menu is up). On the move that would take the picture down to a few frames
+   * a second: then one or two now and then, and the drawing waits for a menu, or else for the end.
+   */
+  async warmRest(kinds: THREE.Object3D[], calm: () => boolean) {
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    // (A street the car has since left is gone.)
+    const here = (o: THREE.Object3D) => {
+      while (o.parent) o = o.parent;
+      return o === this.scene;
+    };
+    const draw = async (some: THREE.Object3D[]) => {
+      const sleep = wake(some.filter(here)), drawn = this.warmFrame();
+      sleep();
+      this.render();
+      await drawn;
+    };
+    let undrawn: THREE.Object3D[] = [];
+    try {
+      for (let i = 0; i < kinds.length; ) {
+        // (Slow frames at full tilt say nothing about the machine: no lower settings for them.)
+        const quiet = (this.busy = calm()), some = kinds.slice(i, (i += quiet ? 40 : 2)).filter(here);
+        // (Gathered for the compiler alone: they stay where they are.)
+        const list = new THREE.Object3D();
+        list.children = some;
+        await this.compile(() => wake(some), list);
+        undrawn.push(...some);
+        if (quiet) {
+          await draw(undrawn);
+          undrawn = [];
+          await wait(0);
+        } else for (let k = 0; k < 4 && !calm(); k++) await wait(100);
+      }
+      while (undrawn.length) {
+        for (let k = 0; k < 20 && !calm(); k++) await wait(100);
+        await draw(undrawn.splice(0, calm() ? 40 : 12));
+      }
+    } finally {
+      this.busy = false;
+    }
+  }
+  private busy = false;
+
+  /** Compiles the shaders of what the scene (or just `part` of it) holds between `show` and the function it returns. */
+  async compile(show: () => () => void, part: THREE.Object3D = this.scene) {
+    const r = this.renderer, p = this.scenePass as (NonNullable<typeof this.scenePass> & { _mrt?: THREE.MRTNode | null }) | null;
+    // (As PassNode.compileAsync does, but nothing stays set while the game draws in between.)
+    if (p) {
+      p.renderTarget.samples = p.options.samples ?? r.samples;
+      p.renderTarget.texture.type = r.getOutputBufferType();
+      r.getDrawingBufferSize(this.pixels);
+      p.setSize(this.pixels.x, this.pixels.y);
+    }
+    const target = r.getRenderTarget(), mrt = r.getMRT();
+    // (After each step three puts back the target it was called with, the pass's: the game's next frame would be drawn into that.)
+    const inner = r as unknown as { _finishPreCompile(): void }, finish = inner._finishPreCompile;
+    inner._finishPreCompile = function () {
+      finish.call(this);
+      r.setRenderTarget(target);
+      r.setMRT(mrt);
+    };
+    if (p) {
+      r.setRenderTarget(p.renderTarget);
+      r.setMRT(p._mrt ?? null);
+    }
+    const sleep = show();
+    const compiled = r.compileAsync(part, this.camera, this.scene);
+    sleep();
+    r.setRenderTarget(target);
+    r.setMRT(mrt);
+    try {
+      await compiled;
+    } finally {
+      inner._finishPreCompile = finish;
+    }
+  }
+  private pixels = new THREE.Vector2();
 
   /**
    * One frame drawn under the splash for what compileAsync leaves out (shadows, bloom and the other

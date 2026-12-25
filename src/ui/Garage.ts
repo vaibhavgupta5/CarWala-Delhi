@@ -411,7 +411,8 @@ export class Garage {
   prebuildSoon() {
     const look = () => {
       if (this.built) return;
-      if (this.game.resting) void this.stage;
+      // (Behind a menu only: it takes two seconds, too long for a car waiting at a barrier.)
+      if (this.game.paused) void this.stage;
       else setTimeout(look, 1500);
     };
     setTimeout(look, 600);

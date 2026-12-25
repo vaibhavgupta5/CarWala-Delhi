@@ -110,11 +110,14 @@ export async function setupGame(game: Game, loading: HTMLElement) {
     menu.show(null);
   };
   await game.start();
-  garage.prebuildSoon();
-  game.gangs.suvSoon();
   menu.show('title');
   loading.classList.add('done');
   setTimeout(() => loading.remove(), 600);
+  // The rest behind the menu, one thing after another.
+  void game.warmRest().catch((e) => console.warn(e)).then(() => {
+    garage.prebuildSoon();
+    game.gangs.suvSoon();
+  });
   net.start();
   return { prog, garage, menu, net };
 }

@@ -30,14 +30,17 @@ async function boot() {
   autoHideCursor();
   // The title beat: starts on the splash (or at the first tap), stops when driving starts.
   const music = new MenuMusic({ level: () => 0.4 });
-  preloadMenuTrack();
   music.attachSplash(loading);
   if (import.meta.env.DEV) Object.assign(window, { carwalaAudio: { music, voicePack } });
   const status = (t: string) => splash.status(t);
   const track = new URLSearchParams(location.search).has('track');
   // The save says which map: its files start downloading while the engine and textures are set up.
   const save = new SaveStore();
-  const saved = save.load().then(() => track || prefetchMap(WORLD.id));
+  const read = save.load();
+  const saved = read.then(() => track || prefetchMap(WORLD.id));
+  // The player's car in full, every other car's coarse body (traffic, rivals until theirs land).
+  const cars: Promise<unknown> = read.then((): unknown => track || Promise.all([carById(save.data.current).model ? null : loadCar(save.data.current).catch(() => null), loadFar(CARS.filter((c) => !c.model && !isRide(c)).map((c) => c.id))]));
+  void Promise.allSettled([saved, cars]).then(preloadMenuTrack);
   const [r, sim] = await Promise.all([createRenderer(canvas), SimBridge.load(1 / SIM_HZ)]);
 
   // `?track` keeps the Phase 1 physics test ground for tuning.
@@ -49,15 +52,12 @@ async function boot() {
   }
 
   await saved;
-  // The player's car in full, every other car's coarse body (traffic, rivals until theirs land).
-  const cars = Promise.all([carById(save.data.current).model ? null : loadCar(save.data.current).catch(() => null), loadFar(CARS.filter((c) => !c.model && !isRide(c)).map((c) => c.id))]);
   music.host.level = () => save.data.settings.volume * save.data.settings.music;
   splash.setZone(save.data.zone);
-  await cars;
   const game = new Game(r, sim, save);
   // HD voices, once downloaded, replace the built-in barks and metro clips.
   voicePack.attach(game.city);
-  await game.load(status);
+  await game.load(status, cars);
   splash.status('Waking up the traffic…');
   splash.progress(0.92);
   const parts = await setupGame(game, loading);

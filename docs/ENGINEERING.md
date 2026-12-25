@@ -636,7 +636,7 @@ This replaces everything above about separate maps, map borders and PIN codes: t
   (`TOUCHDOWN`) short of it. Before, a deck 0.2 m lower nearby could drop 21 tracks into the streets. `check-structures.ts` has a
   `rail-on-road` rule for it: a track may cross a road on the level only at an OSM crossing or a listed place.
 - **Level crossings** (`src/world/delhi/Crossings.ts`) are found from the map: a drivable road and a mainline track, both at street level. The
-  warning starts at least 21 s before the train. Booms have no collider, so nobody can be shut in. Trains stop at stations, never across a road.
+  warning starts 17 s (`NOTICE` in `Rail.ts`) before the train. Booms have no collider, so nobody can be shut in. Trains stop at stations, never across a road.
 - **Tolls** (`Toll.ts`): Rajokri on NH-48 and Bijwasan on the Dwarka Expressway. Slow down and the boom opens for a fee; events are free.
   `scripts/crossings-check.ts` runs five minutes of traffic at every crossing and toll.
 - **Airport** (`scripts/map/airport-town.ts`, `src/world/AirportLife.ts`, `airportGear.ts`): Aerocity and Terminal 1 are built from all mapped streets and
@@ -691,3 +691,25 @@ Commit 5f09f92 against the round after it, on the charger, Ultra, 1330x631, WebG
 | Textures | 439 MB | 599 MB |
 
 The runs differ among themselves by 3 to 7 fps. The longer start is the bigger pictures (sky, ground, monuments, trains) going to the graphics chip.
+
+### Loading sooner, barriers that open again (Dec 2026)
+
+- **WebGPU start.** An instanced geometry whose `instanceCount` is still `Infinity` when three compiles it stops WebGPU ("drawIndexed ... Value is infinite").
+  The airport did that, so the game never left the loading screen there. Give every `InstancedBufferGeometry` a count when it is made.
+- **Order of the start** (`main.ts`, `Game.load`). The save, the city file and the car are asked for at once. The build adds preload links for the city's roads,
+  tile list, people, traffic and physics (`askEarly` in `vite.config.ts`); the menu track waits for them. Street shaders compile during the download, from
+  small swatches of each material (`DelhiWorld.swatches`).
+- **Packed roads** (`packWorld.ts`). The build ships `world.json` as `world.bin`: differences, split by byte, so it compresses to 1.5 MB instead of 2.3 MB.
+  `scripts/pack-check.ts` proves nothing is lost.
+- **The rest behind the menu** (`Game.warmRest`, `Post.warmRest`). Only what the first view needs is compiled before the menu; the rest follows behind it,
+  or two at a time if the player drives off at once. The garage is built only while a menu is open.
+- **A trap in three r187.** `compileAsync` puts back the render target it was called with after each pipeline. Frames drawn meanwhile then go to an
+  off-screen target and the screen is black. `Post.compile` puts the real one back; go through it, and never run two at once.
+- **Signalman** (`Rail.signal`). A mainline train leaves its station only if it comes over every road together with another train, or at least 45 s apart
+  from it. Barriers used to stay down for up to 178 s when trains followed each other; now 53 s at most, 30 to 43 s as a rule.
+- **People at the barriers** (`Crowd.setRails`). They wait before the boom, also round a corner, are not shoved past it, and run if caught between the
+  booms. No fights start near the tracks. `scripts/crossing-walkers.ts` counts people in front of a train: none now, 171 in the same eight minutes without the rule.
+- **Races.** None with rivals goes over the tracks; `crossings-check.ts` fails if one ever does.
+
+Start to menu, commit 8b1bf6c against this round, production builds at 20 Mbit/s, WebGL2, in turn, the laptop charging: 22.0 and 21.8 s before, 20.1 and 18.8 s after.
+With a full battery (faster chips): 16.2 to 16.5 s before, 12.4 to 14.0 s after. WebGPU: did not start before, 12.5 s now.

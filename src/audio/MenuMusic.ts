@@ -14,9 +14,14 @@ import '../ui/resources.css';
 const TRACK_URL = `${import.meta.env.BASE_URL}audio/menu-theme.mp3`;
 let trackData: Promise<ArrayBuffer | null> | null = null;
 
+let letGo = () => {};
+/** The track is as big as the city's roads: it waits until those and the cars are in. */
+const cityIn = new Promise<void>((r) => (letGo = r));
+
 /** The track's bytes, fetched once (decoded per context, since each context is closed after use). */
 function trackBytes() {
-  trackData ??= fetch(TRACK_URL)
+  trackData ??= cityIn
+    .then(() => fetch(TRACK_URL))
     .then((r) => (r.ok ? r.arrayBuffer() : null))
     .catch(() => null);
   return trackData;
@@ -62,8 +67,9 @@ export class Track {
   }
 }
 
-/** Fetches the track early (during loading), so it can start the moment sound is allowed. */
+/** Fetches the track once the city's files are in, so it can start the moment sound is allowed. */
 export function preloadMenuTrack() {
+  letGo();
   void trackBytes();
 }
 

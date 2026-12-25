@@ -1,8 +1,9 @@
 import { defineConfig, type Connect, type Plugin } from 'vite';
-import { rename, readFile, readdir, stat, unlink, writeFile } from 'node:fs/promises';
+import { readFile, readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { brotliCompress, constants, gzip } from 'node:zlib';
 import { promisify } from 'node:util';
 import { join, normalize, resolve } from 'node:path';
+import { packWorld } from './src/world/packWorld';
 
 // /api and /ws go to the multiplayer server (`npm run server`) in development.
 const server = process.env.CARWALA_SERVER ?? 'http://localhost:8787';
@@ -118,9 +119,10 @@ function precompress(): Plugin {
           // The game loads the city put together from the parts (maps/delhi), never a part's own lists.
           else if (/\/maps\/(?!delhi\/)[\w-]+\/(?:manifest|world)\.json$/.test(p)) await unlink(p);
           else if (/\/maps\/delhi\/world\.json$/.test(p)) {
-            // 10.9 MB of JSON: as a .bin it is packed like the tiles, also on hosts that take files as they are.
+            // 10.9 MB of JSON: packed (src/world/packWorld.ts), then compressed like the tiles, also on hosts that take files as they are.
             const q = p.replace(/json$/, 'bin');
-            await rename(p, q);
+            await writeFile(q, packWorld(JSON.parse(await readFile(p, 'utf8'))));
+            await unlink(p);
             files.push(q);
           } else if (COMPRESSIBLE.test(p)) files.push(p);
         }
@@ -158,10 +160,31 @@ function precompress(): Plugin {
   };
 }
 
+/**
+ * The page asks for the big files the start needs as soon as it opens, not when the code that wants
+ * them has come down and started. (Low priority: that code goes first.)
+ */
+function askEarly(): Plugin {
+  return {
+    name: 'carwala-ask-early',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, ctx) {
+        const sim = Object.keys(ctx.bundle ?? {}).find((f) => /carwala_sim.*\.wasm$/.test(f));
+        if (!sim) this.warn('no physics file to ask for early');
+        return ['maps/delhi/world.bin', 'maps/delhi/manifest.json', 'people.bin', 'traffic.bin', sim]
+          .filter((f) => f)
+          .map((f) => ({ tag: 'link', attrs: { rel: 'preload', as: 'fetch', href: `/${f}`, crossorigin: true, fetchpriority: 'low' }, injectTo: 'head' as const }));
+      },
+    },
+  };
+}
+
 export default defineConfig({
   // Vercel serves files only: unless VITE_SERVER names a game server, the game there leaves online play out.
   define: { 'import.meta.env.VITE_NO_SERVER': JSON.stringify(process.env.VERCEL && !process.env.VITE_SERVER ? '1' : '') },
-  plugins: [compressedAssets(), precompress()],
+  plugins: [compressedAssets(), askEarly(), precompress()],
   server: {
     port: 5180,
     strictPort: true,
