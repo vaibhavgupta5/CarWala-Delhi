@@ -182,6 +182,8 @@ export interface Spot {
   x: number;
   z: number;
   area?: string;
+  /** A toll plaza: where its booths are. */
+  toll?: { x: number; z: number };
 }
 export interface PlaceRow {
   /** Index into the spots. */
@@ -219,18 +221,106 @@ export function placeGroups(spots: readonly Spot[], x: number, z: number): Place
 
 export const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f'’.]/g, '').toLowerCase();
 
-/** Places whose name (or area) has the typed words, best match first, then nearest. */
-export function findPlaces(spots: readonly Spot[], typed: string, x: number, z: number, max = 8) {
-  const words = plain(typed).split(/\s+/).filter(Boolean);
+/** What the search box can find, in the order they come when names match equally well. */
+export const FOUND = ['area', 'spot', 'toll', 'sight', 'metro', 'event', 'place', 'street'] as const;
+export interface Findable {
+  kind: (typeof FOUND)[number];
+  name: string;
+  /** What it is, in a word or two. */
+  sub: string;
+  x: number;
+  z: number;
+  /** Fast-travel spot, or -1. */
+  spot: number;
+  /** An area's id. */
+  id?: string;
+  /** Other names people type for it. */
+  also?: string;
+}
+
+/** Short names and other spellings, as typed. */
+const ALIAS: Record<string, string> = {
+  cp: 'connaught place', igi: 'indira gandhi airport', t1: 'terminal 1', t3: 'terminal 3', rk: 'r k', def: 'defence', defense: 'defence', gurgaon: 'gurugram', stn: 'station',
+  jln: 'jln', ndls: 'new delhi', iit: 'iit', gk: 'greater kailash', railway: 'railway', tol: 'toll',
+};
+/** Parts of Delhi people will look for that aren't in the game. */
+const NOT_BUILT = [
+  'Karol Bagh', 'Paharganj', 'Rohini', 'Dwarka', 'Noida', 'Gurugram', 'Saket', 'Nehru Place', 'Lotus Temple', 'Qutub Minar', 'Akshardham', 'Pitampura', 'Janakpuri', 'Rajouri Garden',
+  'Model Town', 'Kashmere Gate', 'Civil Lines', 'Laxmi Nagar', 'Mayur Vihar', 'Okhla', 'Malviya Nagar', 'Greater Kailash', 'Kalkaji', 'Mehrauli', 'Punjabi Bagh', 'Shahdara', 'Jamia Nagar',
+  'Ghaziabad', 'Faridabad', 'Tilak Nagar', 'Patel Nagar', 'Narela', 'Najafgarh', 'Chhatarpur', 'Tughlaqabad', 'Majnu ka Tilla',
+];
+
+/** At most `max` slips (a letter wrong, missing or extra, or two swapped) between `a` and the start of `b`. */
+function close(a: string, b: string, max: number) {
+  if (Math.abs(a.length - b.length) > max && b.length < a.length) return false;
+  let p2: number[] = [], p = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const r = [i];
+    for (let j = 1; j <= b.length; j++) {
+      r[j] = Math.min(p[j] + 1, r[j - 1] + 1, p[j - 1] + +(a[i - 1] !== b[j - 1]));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) r[j] = Math.min(r[j], p2[j - 2] + 1);
+    }
+    p2 = p;
+    p = r;
+  }
+  return Math.min(...p.slice(Math.max(0, a.length - max))) <= max;
+}
+
+/** How well a name answers the typed words: 0 best, -1 not at all. */
+function match(words: string[], text: string, area: string) {
+  const parts = text.split(/[\s,()&/-]+/).filter(Boolean), all = words.join(' ');
+  if (text === all) return 0;
+  if (text.startsWith(all)) return 1;
+  if (words.every((w) => parts.some((q) => q.startsWith(w)))) return 2;
+  if (words.every((w) => text.includes(w))) return 3;
+  if (area && words.every((w) => text.includes(w) || area.includes(w))) return 4;
+  // Misspelt: the first letter right, and one slip in a word of four letters, two in a long one.
+  if (words.every((w) => parts.some((q) => q.startsWith(w) || (w.length > 3 && q[0] === w[0] && close(w, q, w.length > 6 ? 2 : 1))))) return 5;
+  return -1;
+}
+
+const wordsOf = (typed: string) => {
+  const t = plain(typed).trim();
+  return (ALIAS[t] ?? t.split(/\s+/).map((w) => ALIAS[w] ?? w).join(' ')).split(/\s+/).filter(Boolean);
+};
+
+/**
+ * Anything on the map by name: areas, colonies, streets, stations, monuments, markets. Best match
+ * first, then the better-known kind, then the nearest; one row for a name that several things share.
+ */
+export function findAll(all: readonly Findable[], typed: string, x: number, z: number, max = 12) {
+  const words = wordsOf(typed), typedAs = plain(typed).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
-  return spots
-    .map((s, i) => {
-      const name = plain(s.name), area = plain(AREAS.find((a) => a.id === spotArea(s))?.name ?? '');
-      if (!words.every((w) => name.includes(w) || area.includes(w))) return null;
-      const score = name.startsWith(words[0]) ? 0 : name.includes(` ${words[0]}`) ? 1 : name.includes(words[0]) ? 2 : 3;
-      return { i, name: s.name, dist: Math.hypot(s.x - x, s.z - z), score };
-    })
-    .filter((r) => r !== null)
-    .sort((a, b) => a.score - b.score || a.dist - b.dist)
-    .slice(0, max);
+  // (As typed first: "Gurgaon" is in street names too.)
+  const best = (text: string, area: string) => {
+    const a = match(typedAs, text, area), b = match(words, text, area);
+    return a < 0 ? b : b < 0 ? a : Math.min(a, b);
+  };
+  const rows: (Findable & { dist: number; score: number })[] = [];
+  for (const f of all) {
+    const area = f.kind === 'spot' ? plain(areaAt(f.x, f.z).name) : '';
+    let score = best(plain(f.name), area);
+    if (f.also && score !== 0) {
+      const s = best(f.also, '');
+      if (s >= 0 && (score < 0 || s < score)) score = s;
+    }
+    if (score >= 0) rows.push({ ...f, score, dist: Math.hypot(f.x - x, f.z - z) });
+  }
+  rows.sort((a, b) => a.score - b.score || FOUND.indexOf(a.kind) - FOUND.indexOf(b.kind) || a.dist - b.dist);
+  // Right spellings leave no room for guesses.
+  const sure = rows.some((r) => r.score < 4), out: typeof rows = [];
+  for (const r of rows) {
+    if (out.length >= max) break;
+    if (sure && r.score > 4) continue;
+    const n = plain(r.name);
+    if (out.some((o) => plain(o.name) === n && (r.kind === 'street' || Math.hypot(o.x - r.x, o.z - r.z) < 500))) continue;
+    out.push(r);
+  }
+  return out;
+}
+
+/** The part of Delhi meant, when it is one the game doesn't have. */
+export function notBuilt(typed: string) {
+  const words = wordsOf(typed);
+  return words.join('').length < 3 ? null : (NOT_BUILT.find((n) => { const s = match(words, plain(n), ''); return s >= 0 && s < 6; }) ?? null);
 }

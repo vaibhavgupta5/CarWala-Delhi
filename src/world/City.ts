@@ -15,6 +15,7 @@ import { paintFarGround } from './delhi/farGround';
 import { MAT } from './delhi/materials';
 import { Minimap } from '../ui/Minimap';
 import { buildEvents } from '../game/events';
+import { settleSpots } from './spots';
 import { WORLD } from './zones';
 
 /**
@@ -54,6 +55,7 @@ export async function openCity({ sim, assets, hooks }: CityContext): Promise<Cit
   const rail = new Rail(graph, sim);
   // Level crossings and toll plazas: first, as the roads rise a little over the tracks.
   const gates = new RoadGates(graph, rail, sim, hooks.night);
+  settleSpots(world.spawns, graph, gates.tolls.spots);
   const ramps = new Ramps(graph, sim, WORLD.id, [...rampAvoid(graph, world, rail), ...gates.keepOff()]);
   // Speed breakers (clear of ramps and spawn points) and the metro's street entrances.
   const breakers = new SpeedBreakers(graph, sim, WORLD.id, [

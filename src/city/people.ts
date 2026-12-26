@@ -96,8 +96,8 @@ function finish(type: string, l: Look) {
 
 /** Texels a person, people a row of the texture. */
 const STRIDE = 11, FLOATS = STRIDE * 4, ACROSS = 25;
-/** The row's last joint (how far the arms are folded in, 0 to 2 rad) shares a number with the feature bits: steps of 1/FOLD rad above bit 11. */
-const FOLD = 1000, FOLD_BIT = 11;
+/** The row's last joint (how far the arms are folded in, −1.6 to 2 rad) shares a number with the feature bits: steps of 1/FOLD rad from OUT above bit 11. */
+const FOLD = 1000, FOLD_BIT = 11, OUT = -1.6;
 /** What the first picture's 200 of 255 stands for: the tint as it is. */
 const EVEN = 200 / 255;
 /** Runs of people of one type: shadow only, near, near + middle, middle with a shadow, middle, middle + far, far. */
@@ -247,7 +247,7 @@ function material(tex: THREE.DataTexture, poles: boolean, { maps, faces }: Baked
       ny = y2;
       nz = z2;
       // A sharply bent arm brings the forearm in across the body, as arms do (on the hips, on guard); folding them, much further.
-      const fold: N = float(int(t1.z).shiftRight(int(FOLD_BIT))).div(FOLD).mul(w2);
+      const fold: N = float(int(t1.z).shiftRight(int(FOLD_BIT))).div(FOLD).add(OUT).mul(w2);
       const tw: N = select(arm, bend.negate().sub(0.9).max(0).mul(0.9).add(fold).mul(float(1).sub(s.mul(2))), float(0)).toVar(), s3: N = sin(tw).toVar(), c3: N = cos(tw).toVar();
       const [z4, x4] = turn(z, x, s3, c3), [nz4, nx4] = turn(nz, nx, s3, c3);
       z = z4;
@@ -433,7 +433,7 @@ export class People {
     s[o + 26] = stoop;
     s[o + 27] = fade;
     for (let k = 0; k < 6; k++) s[o + 28 + k] = t[k];
-    s[o + 34] = (look.features & ((1 << FOLD_BIT) - 1)) + (1 << FOLD_BIT) * Math.round(FOLD * Math.max(0, Math.min(2, j[14] || 0)));
+    s[o + 34] = (look.features & ((1 << FOLD_BIT) - 1)) + (1 << FOLD_BIT) * Math.round(FOLD * (Math.max(OUT, Math.min(2, j[14] || 0)) - OUT));
     // (With a pole, aim() writes over these two.)
     s[o + 35] = look.stain;
     s[o + 39] = look.soak;

@@ -111,6 +111,17 @@
 .bm-row { height: 34px; padding: 0 16px 0 36px; font: 600 16px/1.1 var(--ui-font); }
 .bm-row small { display: block; margin-top: 2px; font: 600 13px/1 var(--ui-font); color: #b3bcc6; }
 .bm-row:has(small) { height: 46px; padding-left: 16px; }
+.bm-found { padding-left: 14px; }
+.bm-found:has(small) { padding-left: 14px; }
+.bm-found i { display: grid; place-items: center; flex: none; width: 22px; height: 22px; font: 800 12px/1 var(--ui-font); color: #0b0d12; background: #c3cbd4; border-radius: 50%; }
+.bm-found i.k-area { background: var(--c); border-radius: 4px; }
+.bm-found i.k-spot { background: var(--travel); }
+.bm-found i.k-toll { background: #fff0a6; }
+.bm-found i.k-sight { background: #e8b64c; }
+.bm-found i.k-metro { color: #fff; background: #c8102e; }
+.bm-found i.k-event { background: #ff8a1f; }
+.bm-found i.k-place { font-size: 7px; }
+.bm-found i.k-street { color: #fff; background: #56616d; }
 .bm-row.sel { background: color-mix(in srgb, var(--travel) 32%, transparent); }
 .bm-list .bm-more { height: 34px; padding: 0 16px 0 36px; font: 700 15px/1 var(--ui-font); color: #8fe9e4; }
 .bm-list button:hover, .bm-list button:focus-visible { outline: none; color: #0b0d12; background: #fff; }

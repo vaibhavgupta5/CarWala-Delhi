@@ -210,6 +210,8 @@ export interface FaceOpts {
   /** Collider surface, or omit for render-only. */
   collide?: number;
   color?: RGB;
+  /** A colour for each point instead. */
+  colors?: RGB[];
   /** Normal used for shading; also decides winding (front face points along it). */
   normal?: V3;
 }
@@ -352,7 +354,7 @@ export class TileWorld {
     }
     const c = o.color ?? WHITE;
     const m = t.mesh(o.mat);
-    const ids = order.map((i) => m.vert(pts[i], want, uvs[i][0], uvs[i][1], c));
+    const ids = order.map((i) => m.vert(pts[i], want, uvs[i][0], uvs[i][1], o.colors?.[i] ?? c));
     for (let k = 1; k < ids.length - 1; k++) m.idx.push(ids[0], ids[k], ids[k + 1]);
     for (const p of pts) t.grow(p);
     if (o.collide !== undefined) {

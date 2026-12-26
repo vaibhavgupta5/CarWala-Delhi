@@ -5,16 +5,17 @@
  * Run: node scripts/bigmap-check.ts
  */
 import { existsSync, readFileSync } from 'node:fs';
-import type { Spot, View } from '../src/ui/delhiMap.ts';
+import type { Findable, Spot, View } from '../src/ui/delhiMap.ts';
 // (The game's own files leave the .ts out of their imports; this lets node find them.)
 await import('./traffic-sim-hooks.mjs');
 const {
-  AREA_COLOUR, Declutter, findPlaces, fit, fmtDist, openSpace, pickHit, placeGroups, routeLeft, screenToWorld, spotArea, squareOf, streetLabels, STREET_K, toRect, worldToScreen, zoomAbout,
+  AREA_COLOUR, Declutter, findAll, fit, fmtDist, notBuilt, openSpace, pickHit, placeGroups, plain, routeLeft, screenToWorld, spotArea, squareOf, streetLabels, STREET_K, toRect, worldToScreen, zoomAbout,
 } = await import('../src/ui/delhiMap.ts');
 const { MapTiles, RADAR_LEVEL, SCALE, sourceOf } = await import('../src/ui/MapTiles.ts');
 const { indexed, paint } = await import('../src/ui/mapPaint.ts');
 const { RoadGraph } = await import('../src/world/delhi/RoadGraph.ts');
 const { AREAS, areaAt, areaRect, toWorld } = await import('../src/world/zones.ts');
+const { DROP, settleSpots, startNear } = await import('../src/world/spots.ts');
 
 let failed = 0, passed = 0;
 const check = (ok: boolean, what: string) => {
@@ -151,10 +152,48 @@ console.log(`${painted} pictures painted, at most ${(most / 1e6).toFixed(1)} MB 
   }
   check(toRect([0, 0, 10, 10], 13, 14) === 5 && toRect([0, 0, 10, 10], 5, 5) === 0, 'distance to an area');
 }
-for (const s of spots) check(findPlaces(spots, s.name, 0, 0).some((r) => r.name === s.name), `searching "${s.name}" finds it`);
-check(findPlaces(spots, 'red', 0, 0)[0]?.name.startsWith('Red Fort'), 'a name that starts with the word comes first');
-check(findPlaces(spots, '  ', 0, 0).length === 0 && findPlaces(spots, 'zzzz', 0, 0).length === 0, 'nothing typed, nothing found');
-check(findPlaces(spots, 'a', 0, 0).length <= 8, 'a short list');
+// The search box: spots, areas, streets, stations and colonies, short names and slips of the finger.
+{
+  const all: Findable[] = [
+    ...AREAS.map((a) => ({ kind: 'area' as const, name: a.name, sub: '', x: areaRect(a.id)[0], z: areaRect(a.id)[1], spot: -1, id: a.id, also: a.short.toLowerCase() })),
+    ...spots.map((s, spot) => ({ kind: 'spot' as const, name: s.name, sub: '', x: s.x, z: s.z, spot })),
+    ...[...new Set(graph.edges.map((e) => e.name).filter(Boolean))].map((name) => ({ kind: 'street' as const, name, sub: '', x: 0, z: 0, spot: -1 })),
+    ...(JSON.parse(readFileSync(new URL('places.json', dir), 'utf8')) as [string, string, number, number][]).map(([name, sub, x, z]) => ({ kind: 'place' as const, name, sub, x, z, spot: -1 })),
+  ];
+  const find = (t: string) => findAll(all, t, 0, 0);
+  for (const f of all) check(find(f.name).some((r) => plain(r.name) === plain(f.name)), `searching "${f.name}" finds it`);
+  for (const [typed, want] of [['red', 'Red Fort'], ['cp', 'Connaught Place'], ['igi', 'Indira Gandhi'], ['t3', 'Terminal 3'], ['conaught', 'Connaught'], ['mahipal', 'Mahipalpur'], ['chandini chowk', 'Chandni Chowk'],
+    ['airport', 'Indira Gandhi Airport'], ['vasant vihar', 'Vasant Vihar'], ['janpth', 'Janpath'], ['HAUZ KHAS', 'Hauz Khas'], ['lodi', 'Lodhi']] as const)
+    check(!!find(typed)[0]?.name.startsWith(want), `"${typed}" finds ${want} first (${find(typed).slice(0, 3).map((r) => r.name).join(', ')})`);
+  check(!find('  ').length && !find('zzzz').length, 'nothing typed, nothing found');
+  check(find('a').length <= 12, 'a short list');
+  check(notBuilt('noida') === 'Noida' && notBuilt('karol') === 'Karol Bagh' && notBuilt('dwarka') === 'Dwarka' && notBuilt('zzzz') === null, 'says what is not in the game');
+  const t0 = performance.now();
+  for (let i = 0; i < 20; i++) find('conaught plce');
+  check((performance.now() - t0) / 20 < 12, `a search takes ${((performance.now() - t0) / 20).toFixed(1)} ms`);
+  // Every one of them can be driven to.
+  let far = 0;
+  for (const f of all) {
+    if (f.kind === 'area' || f.kind === 'street') continue;
+    const s = startNear(graph, f.x, f.z);
+    if (!s) far++;
+    else {
+      const n = graph.nearest(s.x, s.z, 12);
+      check(!!n && Number.isFinite(s.yaw), `${f.name}: put down on a road`);
+    }
+  }
+  check(far < 8, `${far} places without a road near them`);
+}
+// Put down on the road, not in the deck of a flyover.
+{
+  const at = { x: 0, y: 0, z: 0, dx: 0, dz: 0 }, list = spots.map((s) => ({ ...s })) as unknown as Parameters<typeof settleSpots>[0];
+  settleSpots(list, graph, []);
+  for (const s of list) {
+    if (s.y < 2) continue;
+    const n = graph.nearest(s.x, s.z, 15, (e) => e.ys.some((v) => v > 1));
+    check(!!n && Math.abs(graph.sample(n.edge, n.s, at).y + DROP - s.y) < 0.05, `${s.name} starts on its road`);
+  }
+}
 
 // --- Names that fit ---------------------------------------------------------------------------------
 {

@@ -1032,6 +1032,19 @@ export function decal(world: TileWorld, c: P, y: number, dir: P, hl: number, hw:
   world.face(world.tileAt(c[0], c[1]), [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], { mat: MAT.grime, normal: [0, 1, 0] });
 }
 
+/** Which roads are looked after (set per part of the city by build-map.ts): clean asphalt with worn lanes, few patches, little dust. */
+export const upkeep: { good: (e: Edge) => boolean } = { good: () => false };
+/** The colour of a kept road, which tells the shader the width of its lanes, from 2.02 m (src/world/delhi/groundNodes.ts); 0 for none. */
+function roadTint(lane: number): RGB {
+  const code = lane > 2.01 && lane < 6.8 ? 16 + Math.round((lane - 2) / 0.02) : 16, r = 245, g = r - (code & 15), b = g - (code >> 4);
+  return [r / 255, g / 255, b / 255];
+}
+/** A road's own colour: none for the old streets. */
+const surface = (e: Edge): RGB | undefined => {
+  const s = e.spec, lanes = s.oneway ? s.lanesTotal : 2 * Math.max(1, Math.floor(s.lanesTotal / 2));
+  return !s.sandstone && upkeep.good(e) ? roadTint((s.halfW * 2) / lanes) : undefined;
+};
+
 /** Emits road, junction, marking, footpath, flyover and pillar geometry. */
 export function emitRoads(world: TileWorld, net: RoadNet & { junctionPolys?: Map<number, { poly: P[]; y: number; center: P; arms: { e: Edge; atStart: boolean }[] }> }) {
   const CHUNK = 40;
@@ -1061,7 +1074,7 @@ export function emitRoads(world: TileWorld, net: RoadNet & { junctionPolys?: Map
         });
         const mat = s.sandstone ? MAT.sandstonePave : MAT.asphalt;
         const us = s.sandstone ? 1 / 3 : 1 / 8;
-        world.strip(t, L, R, cum.map((v) => [0, v * us]), cum.map((v) => [s.halfW * 2 * us, v * us]), { mat, collide: SURF.asphalt });
+        world.strip(t, L, R, cum.map((v) => [0, v * us]), cum.map((v) => [s.halfW * 2 * us, v * us]), { mat, color: surface(e), collide: SURF.asphalt });
       }
       if (!s.sandstone) emitMarkings(world, e, d0, d1);
       if (!s.sandstone && !elevated) emitGrime(world, e, d0, d1);
@@ -1081,13 +1094,14 @@ export function emitRoads(world: TileWorld, net: RoadNet & { junctionPolys?: Map
       const y = j.y + 0.008, v = (p: P, o: number): V3 => [p[0] + n[0] * o, y, p[1] + n[1] * o];
       world.face(t, [v(a, 0), v(b, 0), v(b, w), v(a, w)], [[0.002, 0], [0.002, L / 4], [0.248, L / 4], [0.248, 0]], { mat: MAT.grime, normal: [0, 1, 0] });
     }
+    const kept = j.arms.some(({ e }) => !e.spec.sandstone && upkeep.good(e)) ? roadTint(0) : undefined;
     // Fan from the node centre (polygon is star-shaped around it).
     for (let i = 0; i < j.poly.length; i++) {
       const p = j.poly[i], q = j.poly[(i + 1) % j.poly.length];
       if (dist(p, q) < 0.01) continue;
       world.face(t, [[j.center[0], j.y, j.center[1]], [p[0], j.y, p[1]], [q[0], j.y, q[1]]],
         [[j.center[0] / 8, j.center[1] / 8], [p[0] / 8, p[1] / 8], [q[0] / 8, q[1] / 8]],
-        { mat: MAT.asphalt, collide: SURF.asphalt, normal: [0, 1, 0] });
+        { mat: MAT.asphalt, color: kept, collide: SURF.asphalt, normal: [0, 1, 0] });
       if (j.y > 0.4) {
         world.face(t, [[j.center[0], j.y - 1, j.center[1]], [p[0], j.y - 1, p[1]], [q[0], j.y - 1, q[1]]],
           [[0, 0], [0.5, 0], [0, 0.5]], { mat: MAT.concrete, normal: [0, -1, 0] });
@@ -1282,7 +1296,7 @@ function emitGrime(world: TileWorld, e: Edge, d0: number, d1: number) {
   const s = e.spec;
   const rnd = mulberry32(e.id * 104729 + 3);
   const n = Math.max(1, Math.ceil((d1 - d0) / 40));
-  const band = Math.min(0.9, s.halfW * 0.3);
+  const good = upkeep.good(e), band = Math.min(good ? 0.5 : 0.9, s.halfW * 0.3);
   for (let k = 0; k < n; k++) {
     const a = d0 + ((d1 - d0) * k) / n, b = d0 + ((d1 - d0) * (k + 1)) / n;
     const part = slice(e.pts, e.elev, e.cum, a, b);
@@ -1308,8 +1322,9 @@ function emitGrime(world: TileWorld, e: Edge, d0: number, d1: number) {
       for (let d = d0 + 6 + rnd() * 16; d < d1 - 4; d += 30 + rnd() * 20) quad(d, side * (s.halfW - 0.32), 0.24, 0.5, GRIME.grating);
     }
   }
-  for (let d = d0 + 4 + rnd() * 20; d < d1 - 3; d += 14 + rnd() * 30) {
-    const r = rnd();
+  for (let d = d0 + 4 + rnd() * 20; d < d1 - 3; d += (14 + rnd() * 30) * (good ? 3 : 1)) {
+    // (A kept road: a manhole or a drip of oil, hardly ever a patch.)
+    const r0 = rnd(), r = good && r0 > 0.34 ? 0.62 + r0 * 0.38 : r0;
     const lat = (rnd() * 2 - 1) * Math.max(0, s.halfW - 1.2);
     if (r < 0.28) quad(d, lat, 0.3, 0.3, 1, rnd() * 6.28);
     else if (r < 0.62) quad(d, lat, 0.4 + rnd() * 1.1, 0.5 + rnd() * 1.6, 2, (rnd() - 0.5) * 0.3);
@@ -1506,7 +1521,7 @@ function emitDeck(world: TileWorld, net: RoadNet, e: Edge) {
     const t = world.tileAt(mid[0], mid[1]);
     const L = sec.map((q): V3 => [q.L[0], q.l + ROAD_Y, q.L[1]]), R = sec.map((q): V3 => [q.R[0], q.r + ROAD_Y, q.R[1]]);
     const uv = (x: number) => sec.map((q): [number, number] => [x, q.d * us]);
-    world.strip(t, L, R, uv(0), uv(s.halfW * 2 * us), { mat: s.sandstone ? MAT.sandstonePave : MAT.asphalt, collide: SURF.asphalt });
+    world.strip(t, L, R, uv(0), uv(s.halfW * 2 * us), { mat: s.sandstone ? MAT.sandstonePave : MAT.asphalt, color: surface(e), collide: SURF.asphalt });
     // Down to the ground where it is low, a deck's depth elsewhere.
     const foot = (p: V3): V3 => [p[0], p[1] < SOLID_BELOW ? -0.05 : p[1] - DECK_T, p[2]];
     const z: [number, number] = [0, 0];
@@ -1525,6 +1540,8 @@ function emitDeck(world: TileWorld, net: RoadNet, e: Edge) {
   for (const w of walls) emitParapet(world, w, walls);
   if (!s.sandstone) {
     emitMarkings(world, e, d0, d1, net);
+    // Expansion joints: a strip of black rubber across, one span apart.
+    if (upkeep.good(e)) for (let d = d0 + 15; d < d1 - 8; d += 30) if (elevAt(e, d) > 1.5) line(world, e, d, d + 0.24, 0, s.halfW * 2 - 0.1, [0.045, 0.045, 0.047]);
     // Dust along the edges of its foot, as on the roads around it.
     const sec = sections(e, d0, d1), band = Math.min(0.9, s.halfW * 0.3) / (2 * s.halfW);
     for (let i = 0; i < sec.length - 1; i++) {

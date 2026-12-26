@@ -246,7 +246,7 @@ export class Post {
         const wp = camWorld.mul(vec4(vp, 1)).xyz;
         const camY = camWorld.mul(vec4(0, 0, 0, 1)).y;
         const dist = vp.z.negate();
-        const flat = smoothstep(0.94, 0.99, abs(dot(nv, upV)))
+        const flat = max(smoothstep(0.94, 0.99, abs(dot(nv, upV))), smoothstep(0.5, 0.9, lake))
           .mul(smoothstep(camY.sub(0.25), camY.sub(0.6), wp.y))
           .mul(smoothstep(260, 90, dist));
         const V = normalize(vp);
@@ -255,8 +255,14 @@ export class Post {
         const pud = puddleMask(wp.xz, wetU.puddle);
         const k = flat.mul(fres).mul(mix(wetU.wet.mul(0.3).add(pud.mul(wetU.wet).mul(0.6)), float(1.15), lake)).min(1).toVar();
         // Water is never a perfect mirror: a slow sideways wobble (more on the bare wet asphalt).
-        const wob = mix(mx_noise_float(vec3(wp.x.mul(2.2), 0, wp.z.mul(2.2))).mul(mix(0.009, 0.003, pud)), waterSlope(wp.xz).x.mul(0.35), lake);
+        const wob = vec2(0).toVar();
         If(k.greaterThan(0.01), () => {
+          If(lake.greaterThan(0.5), () => {
+            const s = waterSlope(wp.xz), sv = viewM.mul(vec4(s.x, 0, s.y, 0));
+            wob.assign(vec2(sv.x.mul(0.35), sv.z.mul(-0.5)));
+          }).Else(() => {
+            wob.x.assign(mx_noise_float(vec3(wp.x.mul(2.2), 0, wp.z.mul(2.2))).mul(mix(0.009, 0.003, pud)));
+          });
           const R = reflect(V, upV).toVar();
           const pos = vp.add(upV.mul(0.04)).toVar();
           const prev = vec3(pos).toVar();
@@ -296,7 +302,7 @@ export class Post {
             const edge = smoothstep(0, 0.06, min(min(hitUV.x, hitUV.y), min(float(1).sub(hitUV.x), float(1).sub(hitUV.y))));
             const kk = k.mul(edge);
             // Blurred along the screen's vertical, the way reflections smear on a wet road.
-            const huv = hitUV.add(vec2(wob, 0));
+            const huv = hitUV.add(wob);
             const refl = sceneTex.sample(huv).rgb.mul(0.4)
               .add(sceneTex.sample(huv.add(vec2(0, 0.012))).rgb.mul(0.3))
               .add(sceneTex.sample(huv.sub(vec2(0, 0.012))).rgb.mul(0.3));

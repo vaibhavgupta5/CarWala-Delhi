@@ -20,3 +20,4 @@ for (const id of Object.keys(ZONES)) {
   built++;
 }
 if (built || !missing || !existsSync('public/maps/delhi/world.json')) execFileSync(process.execPath, ['scripts/map/merge.ts'], { stdio: 'inherit' });
+if (built || !existsSync('public/maps/delhi/places.json')) execFileSync(process.execPath, ['scripts/map/search-index.ts'], { stdio: 'inherit' });

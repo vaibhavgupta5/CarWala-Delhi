@@ -2,12 +2,12 @@ import { readPad } from '../input/Input';
 import { areaAt, areaById, areaRect } from '../world/zones';
 import type { Blip, Minimap } from './Minimap';
 import {
-  AREA_COLOUR, Declutter, findPlaces, fit, fmtDist, openSpace, pickHit, placeGroups, plain, screenToWorld, spotArea, squareOf, STREET_K, streetLabels, worldToScreen, zoomAbout,
-  type PlaceGroup, type PlaceRow, type Rect, type Spot, type View,
+  AREA_COLOUR, Declutter, findAll, fit, fmtDist, notBuilt, openSpace, pickHit, placeGroups, plain, screenToWorld, spotArea, squareOf, STREET_K, streetLabels, worldToScreen, zoomAbout,
+  type Findable, type PlaceGroup, type PlaceRow, type Rect, type Spot, type View,
 } from './delhiMap';
 import { arrowNav, h, padNav } from './dom';
 import { SCALE } from './MapTiles';
-import { arrow, disc, monument, plane, ramp, routeLine, train, FLYING, GROUNDED, ROUTE, TRAVEL } from './mapIcons';
+import { arrow, disc, monument, plane, ramp, routeLine, train, FLYING, GROUNDED, ROUTE, TOLL, TRAVEL } from './mapIcons';
 import { COLORS } from './mapPaint';
 
 /** Layers, in legend order: key, label, colour, glyph (markup). */
@@ -35,6 +35,9 @@ const EVENT_ICON: Record<string, { color: string; glyph: string; name: string }>
   rush: { color: '#ffd21f', glyph: '✦', name: 'Checkpoint rush' },
   delivery: { color: '#7ddc6a', glyph: '▣', name: 'Delivery' },
 };
+
+/** Marks of what the search found. */
+const FOUND_ICON: Record<Findable['kind'], string> = { area: '', spot: '»', toll: '₹', sight: '★', metro: 'M', event: '⚑', place: '●', street: '═' };
 
 const UI = '"Barlow Condensed", system-ui, sans-serif';
 const FONT = {
@@ -100,6 +103,8 @@ interface Picked {
   spot: number;
   /** Another driver's id in the room. */
   driver: number;
+  /** The row of the search's findings it came from. */
+  row?: string;
 }
 
 type Project = (x: number, z: number) => [number, number];
@@ -174,7 +179,7 @@ export class BigMap {
     this.open0 = openSpace(this.square, map.land);
     const saved = JSON.parse(localStorage.getItem('carwala.mapLayers') ?? '{}') as Partial<Record<LayerKey, boolean>>;
     this.layers = Object.fromEntries(LAYERS.map((l) => [l.key, saved[l.key] ?? true])) as Record<LayerKey, boolean>;
-    this.find = h('input.bm-find', { type: 'text', placeholder: 'Find a place', autocomplete: 'off', spellcheck: false, 'aria-label': 'Find a place by name', enterkeyhint: 'search' });
+    this.find = h('input.bm-find', { type: 'text', placeholder: 'Search any place or street', autocomplete: 'off', spellcheck: false, 'aria-label': 'Search places, areas, streets and stations by name', enterkeyhint: 'search' });
     this.find.oninput = () => this.renderList();
     this.find.onkeydown = (e) => this.findKey(e);
     this.panel.append(this.find, this.list);
@@ -216,6 +221,15 @@ export class BigMap {
     this.hintFor = '';
     this.renderHint();
     this.find.value = '';
+    this.finds = null;
+    if (!this.namesAsked) {
+      this.namesAsked = true;
+      void fetch('/maps/delhi/places.json').then((r) => (r.ok ? r.json() : [])).then((n) => {
+        this.names = n;
+        this.finds = null;
+        if (this.open && this.find.value) this.renderList();
+      }).catch(() => (this.namesAsked = false));
+    }
     this.openArea = areaAt(p.x, p.z).id;
     this.allOf = '';
     this.renderList();
@@ -355,7 +369,7 @@ export class BigMap {
       const area = spotArea(s), top = !first.has(area);
       first.add(area);
       out.push(this.item({
-        id: `spot:${i}`, kind: 'spot', layer: 'travel', x: s.x, z: s.z, title: s.name, sub: 'Fast travel', spot: i, r: 9,
+        id: `spot:${i}`, kind: 'spot', layer: 'travel', x: s.toll?.x ?? s.x, z: s.toll?.z ?? s.z, title: s.name, sub: s.toll ? 'Toll plaza' : 'Fast travel', spot: i, r: 9,
         pri: top ? 1 : main.has(i) ? 2 : 3, iconK: main.has(i) ? 0 : 0.13, nameK: top ? 0.09 : main.has(i) ? 0.14 : 0.24, font: FONT.spot, colour: '#c9fbf7',
       }));
     });
@@ -479,7 +493,7 @@ export class BigMap {
   private pickSpot(i: number, fly: boolean, fromMap = false) {
     const s = this.spots[i];
     if (!s) return;
-    this.pick({ id: `spot:${i}`, x: s.x, z: s.z, title: s.name, sub: areaById(spotArea(s))?.name ?? '', spot: i, driver: -1 }, fromMap);
+    this.pick({ id: `spot:${i}`, x: s.toll?.x ?? s.x, z: s.toll?.z ?? s.z, title: s.name, sub: areaById(spotArea(s))?.name ?? '', spot: i, driver: -1 }, fromMap);
     if (fly) this.flyTo(s.x, s.z, Math.max(0.5, this.glide?.k ?? this.view.k));
   }
 
@@ -499,14 +513,14 @@ export class BigMap {
     this.card.replaceChildren();
     this.card.classList.remove('show');
     this.cardSize.shown = false;
-    const row = p && (p.spot >= 0 ? `s${p.spot}` : p.driver >= 0 ? `d${p.driver}` : '');
+    const row = p && (p.row ?? (p.spot >= 0 ? `s${p.spot}` : p.driver >= 0 ? `d${p.driver}` : ''));
     for (const b of this.list.querySelectorAll<HTMLElement>('.bm-row')) b.classList.toggle('sel', b.dataset.key === row);
     if (!p) {
       if (had) (document.activeElement as HTMLElement | null)?.blur?.();
       return;
     }
     const d = this.map.device(), me = this.map.player;
-    const go = p.spot >= 0 || p.driver >= 0 ? h('button.go', { type: 'button', onclick: () => this.travel() }, 'Travel here', d.touch && !d.pad ? null : h('kbd', {}, d.pad ? 'A' : 'Enter')) : null;
+    const go = h('button.go', { type: 'button', onclick: () => this.travel() }, 'Travel here', d.touch && !d.pad ? null : h('kbd', {}, d.pad ? 'A' : 'Enter'));
     const wp = h('button', { type: 'button', onclick: () => this.waypointHere() }, this.isWaypoint(p) ? 'Clear waypoint' : 'Set waypoint', d.pad ? h('kbd', {}, 'X') : null);
     this.card.append(h('b', {}, p.title), h('p', {}, [p.sub, `${fmtDist(Math.hypot(p.x - me.x, p.z - me.z))} away`].filter(Boolean).join(' · ')), h('div.bm-acts', {}, go, wp));
     this.cardSize.w = this.card.offsetWidth;
@@ -524,6 +538,7 @@ export class BigMap {
     this.toggle();
     if (p.driver >= 0) this.map.onPlayer(p.driver);
     else if (p.spot >= 0) this.map.onTravel(p.spot);
+    else this.map.onGo(p, p.title);
   }
 
   private waypointHere() {
@@ -554,9 +569,10 @@ export class BigMap {
     this.find.hidden = !spots.length;
     const typed = this.find.value.trim();
     if (typed) {
-      const found = findPlaces(spots, typed, p.x, p.z);
-      for (const r of found) list.append(this.row(r, areaById(spotArea(spots[r.i]))?.short));
-      if (!found.length) list.append(h('p.bm-none', {}, 'No place with that name.'));
+      const found = findAll(this.findable(), typed, p.x, p.z), gone = found.length && found[0].score < 5 ? null : notBuilt(typed);
+      if (gone) list.append(h('p.bm-none', {}, `${gone} isn't in the game yet.`));
+      else if (!found.length) list.append(h('p.bm-none', {}, 'Nothing by that name. Try part of it, or a street nearby.'));
+      if (!gone) found.forEach((f, n) => list.append(this.foundRow(f, n)));
       list.scrollTop = 0;
       return;
     }
@@ -590,8 +606,57 @@ export class BigMap {
     if (key) list.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus({ preventScroll: true });
   }
 
-  private row(r: PlaceRow, area?: string) {
-    const b = h('button.bm-row', { type: 'button', 'data-key': `s${r.i}` }, h('span', {}, r.name, area ? h('small', {}, area) : null), h('em', {}, fmtDist(r.dist)));
+  /** Everything the search box can find, listed when it is first used after the map opens. */
+  private findable(): Findable[] {
+    if (this.finds) return this.finds;
+    const { map } = this, out: Findable[] = [], p = map.player;
+    for (const a of map.areas) {
+      const [x0, z0, x1, z1] = areaRect(a.id);
+      out.push({ kind: 'area', name: a.name, sub: 'Area', x: (x0 + x1) / 2, z: (z0 + z1) / 2, spot: -1, id: a.id, also: plain(a.short) });
+    }
+    this.spots.forEach((s, i) => out.push({ kind: s.toll ? 'toll' : 'spot', name: s.name, sub: s.toll ? 'Toll plaza' : 'Fast travel', x: s.toll?.x ?? s.x, z: s.toll?.z ?? s.z, spot: i }));
+    for (const m of map.monuments) out.push({ kind: 'sight', name: m.name, sub: 'Monument', x: m.x, z: m.z, spot: -1 });
+    for (const s of map.stations) out.push({ kind: 'metro', name: s.name.replace(/ Metro Station$/i, ''), sub: 'Metro station', x: s.x, z: s.z, spot: -1, also: `${plain(s.name)} metro station` });
+    for (const b of map.blips) if (b.kind !== 'checkpoint' && b.label) out.push({ kind: 'event', name: b.label, sub: EVENT_ICON[b.event ?? '']?.name ?? 'Event', x: b.x, z: b.z, spot: -1 });
+    for (const q of map.graph.places) out.push({ kind: 'place', name: q.name, sub: q.kind === 'flyover' ? 'Flyover' : q.kind === 'worship' ? 'Place of worship' : 'Place', x: q.x, z: q.z, spot: -1 });
+    for (const [name, kind, x, z] of this.names) out.push({ kind: 'place', name, sub: kind, x, z, spot: -1 });
+    // Each street once, where it is nearest.
+    const near = new Map<string, { x: number; z: number; d: number }>();
+    for (const e of map.graph.edges) {
+      if (!e.name) continue;
+      const i = e.xs.length >> 1, x = e.xs[i], z = e.zs[i], d = Math.hypot(x - p.x, z - p.z), had = near.get(e.name);
+      if ((!had || d < had.d) && map.inMap(x, z)) near.set(e.name, { x, z, d });
+    }
+    for (const [name, q] of near) out.push({ kind: 'street', name: name.split(';')[0], sub: 'Street', x: q.x, z: q.z, spot: -1 });
+    return (this.finds = out.filter((f) => f.kind === 'area' || map.inMap(f.x, f.z)));
+  }
+  private finds: Findable[] | null = null;
+  /** Colonies, markets, hospitals, parks (scripts/map/search-index.ts): fetched when the map is first opened. */
+  private names: [string, string, number, number][] = [];
+  private namesAsked = false;
+
+  private foundRow(f: Findable & { dist: number }, n: number) {
+    const area = f.kind === 'area' ? '' : areaAt(f.x, f.z).short, row = `f${n}`;
+    const b = h('button.bm-row.bm-found', { type: 'button', 'data-key': row }, h('i', { class: `k-${f.kind}` }, FOUND_ICON[f.kind]), h('span', {}, f.name, h('small', {}, area ? `${f.sub} · ${area}` : f.sub)), h('em', {}, fmtDist(f.dist)));
+    if (f.kind === 'area') {
+      b.style.setProperty('--c', AREA_COLOUR[f.id!] ?? '#fff');
+      b.onfocus = () => this.flyToArea(f.id!);
+      b.onclick = () => {
+        this.find.value = '';
+        this.openUp(f.id!, true);
+        this.list.querySelector<HTMLElement>('.bm-area[aria-expanded="true"]')?.focus({ preventScroll: true });
+      };
+      return b;
+    }
+    this.pressable(b, () => this.picked?.row === row, () => {
+      this.pick({ id: f.spot >= 0 ? `spot:${f.spot}` : `found:${f.name}`, x: f.x, z: f.z, title: f.name, sub: area ? `${f.sub}, ${area}` : f.sub, spot: f.spot, driver: -1, row });
+      this.flyTo(f.x, f.z, Math.max(f.kind === 'street' ? 0.9 : 0.6, this.glide?.k ?? this.view.k));
+    });
+    return b;
+  }
+
+  private row(r: PlaceRow) {
+    const b = h('button.bm-row', { type: 'button', 'data-key': `s${r.i}` }, h('span', {}, r.name), h('em', {}, fmtDist(r.dist)));
     b.classList.toggle('sel', this.picked?.spot === r.i);
     b.onpointerenter = (e) => e.pointerType !== 'touch' && (this.hoverSpot = r.i);
     b.onpointerleave = () => (this.hoverSpot = -1);
@@ -805,7 +870,7 @@ export class BigMap {
       if (!tap) return;
       const hit = pickHit(this.hits.filter((t) => t.pick), e.clientX, e.clientY, e.pointerType === 'touch' ? 12 : 4);
       if (!hit) return this.clickMap(e.clientX, e.clientY);
-      const twice = tapped.title === hit.title && performance.now() - tapped.t < 420 && !!this.picked && (this.picked.spot >= 0 || this.picked.driver >= 0);
+      const twice = tapped.title === hit.title && performance.now() - tapped.t < 420 && !!this.picked;
       tapped = { title: hit.title, t: performance.now() };
       if (twice) this.travel();
       else hit.pick!();
@@ -1042,7 +1107,7 @@ export class BigMap {
 
   private drawIcon(i: Item, x: number, y: number, r: number) {
     const g = this.g;
-    if (i.kind === 'spot') return disc(g, x, y, r, TRAVEL, r > 5 ? '»' : '');
+    if (i.kind === 'spot') return i.sub === 'Toll plaza' ? disc(g, x, y, r, TOLL, r > 5 ? '₹' : '') : disc(g, x, y, r, TRAVEL, r > 5 ? '»' : '');
     if (i.kind === 'sight') return monument(g, x, y, r);
     if (i.kind === 'metro') {
       // The line's colour round the M.

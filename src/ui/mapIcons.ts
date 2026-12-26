@@ -13,6 +13,8 @@ export interface TrainDot {
 export const ROUTE = '#b25cff';
 /** Fast-travel places. */
 export const TRAVEL = '#3fd0c9';
+/** Toll plazas. */
+export const TOLL = '#fff0a6';
 /** Planes in the air, and on the ground. */
 export const FLYING = '#ffe14d', GROUNDED = '#eef2f5';
 const MONUMENT = '#e8b64c';

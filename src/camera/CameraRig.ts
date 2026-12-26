@@ -52,6 +52,11 @@ export class CameraRig {
   private sfT = 0;
   private wasShowroom = false;
   private slide = 0;
+  /** The chase camera from the car, eased; how far the pull of the engine leaves it behind; and the speed last frame. */
+  private arm = new THREE.Vector3();
+  private rel = new THREE.Vector3();
+  private lag = 0;
+  private pace = 0;
   private yS = NaN;
   private yV = 0;
   /** Chase cameras look backwards while held. */
@@ -240,8 +245,17 @@ export class CameraRig {
         this.tmp.x = carPos.x + (this.tmp.x - carPos.x) * this.room;
         this.tmp.z = carPos.z + (this.tmp.z - carPos.z) * this.room;
       }
-      if (this.snapNext) this.pos.copy(this.tmp);
-      else this.pos.lerp(this.tmp, damp(12, dt));
+      // Eased in the car's own frame: easing towards a place that is running away left the camera
+      // behind by the speed over the rate, 7 m more at 300 km/h.
+      this.rel.subVectors(this.tmp, carPos);
+      if (this.snapNext) this.arm.copy(this.rel);
+      else this.arm.lerp(this.rel, damp(12, dt));
+      // What is left of it, for the feel: pressed back a little as it pulls away, closing in under braking.
+      const pull = THREE.MathUtils.clamp((Math.abs(speed) - this.pace) / Math.max(dt, 1e-3), -12, 9);
+      this.pace = Math.abs(speed);
+      this.lag = this.snapNext ? 0 : this.lag + (pull * 0.045 * this.scale - this.lag) * damp(2.5, dt);
+      this.pos.copy(carPos).add(this.arm);
+      if (!this.lookBack) (this.pos.x -= sx * this.lag * this.room), (this.pos.z -= sz * this.lag * this.room);
       this.pos.y = Math.max(this.pos.y, 0.4);
       this.look.set(carPos.x + sx * 2.5 * this.scale, cy + 0.9 * this.scale, carPos.z + sz * 2.5 * this.scale);
       cam.position.copy(this.lookBack ? this.tmp : this.pos);
@@ -265,7 +279,9 @@ export class CameraRig {
       return;
     }
     const base = this.mode === 'hood' || this.mode === 'bumper' ? 70 : this.mode === 'cinematic' ? 45 : 62;
-    const targetFov = base + Math.min(Math.abs(speed) / 50, 1) * (this.mode === 'cinematic' ? 0 : 14) + this.fovBoost;
+    // (Wider makes the car small, as if it ran ahead: the chase view opens less, and only gradually.)
+    const chase = this.mode === 'chase' || this.mode === 'far', pace = Math.min(Math.abs(speed) / (chase ? 75 : 50), 1);
+    const targetFov = base + pace * (this.mode === 'cinematic' ? 0 : chase ? 8 : 14) + this.fovBoost * (chase ? 0.6 : 1);
     cam.fov = this.snapNext ? targetFov : cam.fov + (targetFov - cam.fov) * damp(3, dt);
     cam.updateProjectionMatrix();
     this.snapNext = false;

@@ -4,6 +4,7 @@ import { FixedLoop } from '../core/FixedLoop';
 import { SimBridge, S } from '../sim/SimBridge';
 import { Input } from '../input/Input';
 import type { BreakEvent } from '../world/delhi/Breakables';
+import { startNear } from '../world/spots';
 import type { Rail } from '../world/delhi/Rail';
 import type { MetroEntrances } from '../world/delhi/StreetFeatures';
 import type { Boundary } from '../world/delhi/Boundary';
@@ -28,7 +29,7 @@ import { Post } from '../render/Post';
 import { RoutePath } from '../render/RoutePath';
 import { CarReflections } from '../render/CarReflections';
 import { Traffic } from '../city/Traffic';
-import { HitMeter, type Body2, type HitTaker } from '../city/contacts';
+import { HitMeter, plough, sweeps, type Body2, type HitTaker } from '../city/contacts';
 import { Crowd } from '../city/Crowd';
 import { Gangs } from '../city/Gangs';
 import { Barks } from '../city/Barks';
@@ -41,6 +42,7 @@ import { ControlsCard } from '../ui/ControlsCard';
 import type { RendererBundle } from '../render/createRenderer';
 import { SkidMarks } from '../render/SkidMarks';
 import type { Weapons } from './Weapons';
+import type { Wading } from './Wading';
 
 export const SIM_HZ = 120;
 /** The ground slab moves in steps of this many metres: 20 repeats of its texture (createGroundMaterial). */
@@ -215,6 +217,7 @@ export class Game {
       coins: `₹${this.save.data.coins.toLocaleString('en-IN')}`,
     });
     this.minimap.onTravel = (i) => void (this.canTravel() && this.spawnAt(i));
+    this.minimap.onGo = (p, name) => void (this.canTravel() && this.goNear(p.x, p.z, name));
     this.routePath = new RoutePath(graph);
     this.scene.add(this.routePath.mesh, this.routePath.beacon);
     this.minimap.onWaypoint = (p) => this.setWaypoint(p);
@@ -224,7 +227,7 @@ export class Game {
       bark: (ev, k, x, z) => this.near(x, z, 45) && this.barks.say(ev, k, false, x, z),
       nearMiss: () => this.onNearMiss?.(),
       thelaChase: (x, z) => this.crowd.spawnChaser(x, z),
-      carImpulse: (ix, iz, x, z, dv) => this.gameImpulse(ix, iz, x, z, dv),
+      carImpulse: (ix, iz, x, z, dv) => this.bodyHit(ix, iz, x, z, dv),
       crash: (x, z, dv) => {
         const d = Math.hypot(x - this.car.position.x, z - this.car.position.z);
         if (d < 90) this.audio.crash(dv * (1 - d / 90));
@@ -236,12 +239,13 @@ export class Game {
       bark: (ev, x, z, who) => this.near(x, z, 35) && this.barks.say(ev, who ?? (ev === 'thelaHit' ? 'thela' : 'ped'), false, x, z),
       hit: () => this.onPedHit?.(),
       thud: (v, x, z) => this.near(x, z, 40) && this.audio.bodyThud(v),
-      carImpulse: (ix, iz, x, z, dv) => this.gameImpulse(ix, iz, x, z, dv),
+      carImpulse: (ix, iz, x, z, dv) => this.bodyHit(ix, iz, x, z, dv),
     });
     // Drivers who crash into each other get out and have it out; people step round traffic and posts.
     this.traffic.onRoadRage = (s) => this.crowd.startFight(s, 'roadrage');
     this.crowd.vehicles = () => this.traffic.agents;
     this.crowd.posts = (x, z, pad) => this.postNear(x, z, pad);
+    this.crowd.social.fixtures = () => this.world.gather;
     this.gangs = new Gangs(this);
     this.minimap.gangs = this.gangs.blips;
     this.scene.add(this.traffic.root, this.crowd.root, this.gangs.root);
@@ -412,6 +416,14 @@ export class Game {
     await this.teleport(s.x, s.y, s.z, s.yaw, s.name);
     // A spot named after its neighbourhood gets the big area title instead.
     if (!this.world.areas.some((a) => a.name === s.name)) this.hud.toast(s.name);
+  }
+
+  /** Fast travel to anywhere with a name: the nearest street to it. */
+  async goNear(x: number, z: number, name: string) {
+    const s = startNear(this.graph, x, z);
+    if (!s) return this.hud.toast(`No road near ${name}`, 2.5);
+    await this.teleport(s.x, s.y, s.z, s.yaw, name);
+    this.hud.toast(name);
   }
 
   private tripNo = 0;
@@ -630,7 +642,7 @@ export class Game {
       this.world.breakables.update(dt, this.breakBody, Math.max(0.05, dt * 2));
     }
     const damagePower = (1 - owned.damage * 0.35) * (carById(this.save.data.current).power ?? 1);
-    this.sim.setConditions((this.nitro.active ? 1 + ns.power : 1) * damagePower, this.env.wetness);
+    this.sim.setConditions((this.nitro.active ? 1 + ns.power : 1) * damagePower, Math.max(this.env.wetness, this.soak));
     this.rig.fovBoost += ((this.nitro.active ? 9 : 0) - this.rig.fovBoost) * Math.min(1, dt * 4);
     this.rig.lookBack = input.lookBack;
 
@@ -661,11 +673,15 @@ export class Game {
   repairOffer = false;
   /** Guns, shells and blasts (src/game/Weapons.ts; sets itself here). */
   weapons: Weapons | null = null;
+  /** Cars in water, ripples and spray (src/game/Wading.ts). */
+  wading: Wading | null = null;
   private cullM = new THREE.Matrix4();
   private boundary!: Boundary;
   /** Left out of the car's reflection probe: small, moving or far detail a 128 px cube can't show. */
   private reflectHide: THREE.Object3D[] = [];
   carYaw = 0;
+  /** Standing in water, 0..1: the tyres grip as on a soaked road (set by Wading). */
+  soak = 0;
   /** Tyre marks and tyre smoke (src/render/SkidMarks.ts). */
   readonly skid = new SkidMarks();
 
@@ -755,7 +771,7 @@ export class Game {
     const p = car.position;
     this.env.indoors = this.indoors;
     this.post.detail(this.indoors ? 1.5 : 1);
-    this.env.carGround = this.car.car?.groundY ?? -0.45;
+    this.env.carGround = (this.car.car?.groundY ?? -0.45) + this.car.sink;
     this.env.update(dt, p, this.camera);
     this.world.setNight(this.env.night);
     this.world.setHaze(this.env.skyline);
@@ -898,6 +914,24 @@ export class Game {
       // Bystanders have opinions.
       if (this.near(e.x, e.z, 50)) this.barks.say('smash', 'ped', true, e.x, e.z);
     }
+  }
+
+  /**
+   * What the city's own collisions give back to the car, worked out with its real weight. The physics'
+   * car weighs 2.5 t at most: the same push would stop a 58 t tank against a hatchback.
+   */
+  bodyHit(ix: number, iz: number, x: number, z: number, dv: number) {
+    const k = Math.min(1, (this.sim.getParam(this.sim.paramIndex('mass')) || 1100) / this.traffic.player.mass);
+    this.gameImpulse(ix * k, iz * k, x, z, dv);
+  }
+
+  /** For cars that keep their own box in the physics: true when this vehicle sweeps `q` aside, which then has none (and here is any blow). */
+  sweep(q: Body2, takes: HitTaker) {
+    const P = this.traffic.player;
+    if (!sweeps(P, q.mass)) return false;
+    const p = this.car.position, r = plough(Object.assign(this.hitBody, P, { x: p.x, z: p.z, yaw: this.carYaw }), q, takes);
+    if (r) this.bodyHit(r.ix, r.iz, r.x, r.z, r.dv);
+    return true;
   }
 
   /** A hit the game resolved itself (person, bike, cart, animal): push the car, dent it if it was hard. */

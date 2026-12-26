@@ -17,7 +17,10 @@ import { VOICE_CLIPS } from './voiceClips';
  * abuse, 18+).
  */
 
-export type BarkEvent = 'hit' | 'nearMiss' | 'honkedAt' | 'blocking' | 'pedDodge' | 'pedHit' | 'cowHit' | 'dogHit' | 'thelaHit' | 'chaatHit' | 'wrongWay' | 'fast' | 'smash' | 'fightShout' | 'fightCrowd' | 'fightScatter';
+export type BarkEvent = 'hit' | 'nearMiss' | 'honkedAt' | 'blocking' | 'pedDodge' | 'pedHit' | 'cowHit' | 'dogHit' | 'thelaHit' | 'chaatHit' | 'wrongWay' | 'fast' | 'smash' | 'fightShout' | 'fightCrowd' | 'fightScatter' | Calm;
+/** Said to each other, not shouted at the player: no opener or tag from the road goes on these. */
+type Calm = 'greet' | 'bargain' | 'chai' | 'hail' | 'crowd' | 'help';
+const CALM = new Set<string>(['greet', 'bargain', 'chai', 'hail', 'crowd', 'help'] satisfies Calm[]);
 
 const CLEAN: Record<BarkEvent, string[]> = {
   hit: ['Arre bhai! Dekh ke chala!', 'Oye! Gaadi hai ya tank?', 'Insurance hai na tere paas?', 'Aankhein ghar pe chhod aaya kya?', 'Kya kar raha hai yaar!'],
@@ -37,6 +40,13 @@ const CLEAN: Record<BarkEvent, string[]> = {
   fightShout: [],
   fightCrowd: ['Police bulaun kya?'],
   fightScatter: ['Arre arre arre!'],
+  // People with each other (social.ts); the lines are in MORE.
+  greet: [],
+  bargain: [],
+  chai: [],
+  hail: [],
+  crowd: ['Police bulaun kya?'],
+  help: [],
 };
 
 const DILLI: Partial<Record<BarkEvent, string[]>> = {
@@ -259,6 +269,39 @@ const MORE: Record<'clean' | 'dilli' | 'gaali', Partial<Record<BarkEvent, Pair[]
       ['Sarkari maal hai, bharna padega!', 'सरकारी माल है, भरना पड़ेगा!'],
       ['Koi current mein na aa jaaye!', 'कोई करंट में न आ जाए!'],
     ],
+    greet: [
+      ['Namaste ji, kaise hain?', 'नमस्ते जी, कैसे हैं?'],
+      ['Aur batao, sab badhiya?', 'और बताओ, सब बढ़िया?'],
+      ['Bade din baad mile!', 'बड़े दिन बाद मिले!'],
+      ['Ghar pe sab theek?', 'घर पे सब ठीक?'],
+    ],
+    bargain: [
+      ['Bhaiya, thoda kam karo na!', 'भैया, थोड़ा कम करो ना!'],
+      ['Itna mehenga? Rehne do!', 'इतना महँगा? रहने दो!'],
+      ['Aakhri daam batao!', 'आख़िरी दाम बताओ!'],
+      ['Isse kam nahi hoga ji!', 'इससे कम नहीं होगा जी!'],
+      ['Achha chalo, aadha aadha!', 'अच्छा चलो, आधा आधा!'],
+    ],
+    chai: [
+      ['Bhaiya, ek cutting!', 'भैया, एक कटिंग!'],
+      ['Do chai, cheeni kam!', 'दो चाय, चीनी कम!'],
+      ['Adrak wali banana!', 'अदरक वाली बनाना!'],
+    ],
+    hail: [
+      ['Auto! Khaali hai kya?', 'ऑटो! ख़ाली है क्या?'],
+      ['Meter se chaloge?', 'मीटर से चलोगे?'],
+      ['Itna? Meter se chalo na!', 'इतना? मीटर से चलो ना!'],
+    ],
+    crowd: [
+      ['Kya hua, kya hua?', 'क्या हुआ, क्या हुआ?'],
+      ['Ambulance bulao koi!', 'एम्बुलेंस बुलाओ कोई!'],
+      ['Number note karo gaadi ka!', 'नंबर नोट करो गाड़ी का!'],
+    ],
+    help: [
+      ['Utho bhai, aaram se!', 'उठो भाई, आराम से!'],
+      ['Zyada lagi toh nahi?', 'ज़्यादा लगी तो नहीं?'],
+      ['Haath do, haath do!', 'हाथ दो, हाथ दो!'],
+    ],
   },
   dilli: {
     hit: [
@@ -448,6 +491,8 @@ const CHARACTERS: Record<string, Character[]> = {
     { name: 'College wala', voice: m(128, 1.15, 0.05) },
     { name: 'Didi', voice: fem(228, 1.1) },
   ],
+  lady: [{ name: 'Aunty', voice: fem(212, 1.05, 0.06) }, { name: 'Didi', voice: fem(228, 1.05) }],
+  gent: [{ name: 'Uncle ji', voice: m(98, 0.95, 0.25) }, { name: 'Bhaiya', voice: m(120, 1.05, 0.1) }],
   cow: [{ name: 'Passer-by', voice: m(120, 1.05, 0.1) }, { name: 'Aunty', voice: fem(215, 1.1) }],
   dog: [{ name: 'Passer-by', voice: m(126, 1.1, 0.1) }, { name: 'Aunty', voice: fem(220, 1.12) }],
   chaat: [{ name: 'Golgappewala', voice: m(116, 1.2, 0.3) }],
@@ -533,7 +578,7 @@ export class Barks {
     // Sometimes an interjection in front or a tag after, from the same register (or milder).
     let line = base, hindi = HINDI[base] ?? base;
     const reg = (this.level === 'gaali' && Math.random() < 0.5 ? 'gaali' : this.level !== 'clean' && Math.random() < 0.6 ? 'dilli' : 'clean') as 'clean' | 'dilli' | 'gaali';
-    const roll = Math.random();
+    const roll = CALM.has(ev) ? 0.5 : Math.random();
     const startsWithCall = /^(Arre|Oye|Abe|Haaye|Hey|Uff|Teri|Behen|Hat ja)/i.test(base);
     if (roll < 0.28 && !startsWithCall) {
       const [o, oh] = OPEN[reg][Math.floor(Math.random() * OPEN[reg].length)];

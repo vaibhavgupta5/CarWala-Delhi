@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { materialColor, mix, positionWorld, sin, smoothstep, texture, vec3, vec4 } from 'three/tsl';
 import { farGround } from './farGround';
+import { groundNodes } from './groundNodes';
 import { applyWaterNodes } from '../../env/Water';
 import { monumentMaterials } from './monumentTextures';
 
@@ -117,6 +118,48 @@ function normalFrom(renderer: THREE.WebGPURenderer, t: THREE.Texture, strength =
   return n;
 }
 
+const LINEAR = Float32Array.from({ length: 256 }, (_, i) => (i <= 10 ? i / 255 / 12.92 : ((i / 255 + 0.055) / 1.055) ** 2.4));
+
+/** Mean of a painted texture's green (linear light), from every 7th texel. */
+function meanOf(t: THREE.Texture) {
+  const c = t.image as HTMLCanvasElement, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+  let sum = 0, n = 0;
+  for (let i = 1; i < d.length; i += 28, n++) sum += LINEAR[d[i]];
+  return sum / n;
+}
+
+/** The road picture: clean asphalt, and in its alpha how much wear darkens (below half) or lightens each spot; its relief is the clean one's. */
+function asphaltTex(renderer: THREE.WebGPURenderer) {
+  const rnd = rng(1), W = 512, canvas = () => {
+    const c = document.createElement('canvas');
+    c.width = c.height = W * TEX_SCALE;
+    const g = c.getContext('2d', CPU)!;
+    return { c, g };
+  };
+  const a = canvas(), b = canvas(), S = W * TEX_SCALE;
+  a.g.scale(TEX_SCALE, TEX_SCALE);
+  asphalt(a.g, W, W, rnd);
+  b.g.drawImage(a.c, 0, 0);
+  b.g.scale(TEX_SCALE, TEX_SCALE);
+  asphaltWear(b.g, W, W, rnd);
+  const clean = canvasTex(renderer, a.c), normal = normalFrom(renderer, clean, 0.35);
+  // (Seen at a slant, relief has faded out before the finest filtering would show.)
+  normal.anisotropy = 4;
+  const px = a.g.getImageData(0, 0, S, S).data, worn = b.g.getImageData(0, 0, S, S).data;
+  // (Bottom row first, as a canvas is handed to the graphics chip.)
+  const out = new Uint8Array(px.length);
+  for (let y = 0; y < S; y++)
+    for (let x = 0, i = y * S * 4, o = (S - 1 - y) * S * 4; x < S; x++, i += 4, o += 4) {
+      out[o] = px[i];
+      out[o + 1] = px[i + 1];
+      out[o + 2] = px[i + 2];
+      out[o + 3] = Math.min(255, (127.5 * (LINEAR[worn[i + 1]] + 0.002)) / (LINEAR[px[i + 1]] + 0.002));
+    }
+  const map = new THREE.DataTexture(out, S, S);
+  Object.assign(map, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, colorSpace: THREE.SRGBColorSpace, anisotropy: clean.anisotropy, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true });
+  return { map, normal, mean: meanOf(clean) };
+}
+
 /** Canvas scale of textures painted at other than TEX_SCALE (for the normal-map strength). */
 const scaleOf = new WeakMap<THREE.Texture, number>();
 
@@ -141,11 +184,7 @@ function stains(g: CanvasRenderingContext2D, w: number, h: number, rnd: () => nu
   }
 }
 
-/**
- * 8 m of Delhi bitumen (u across the road from its left edge, v along it):
- * fine dark aggregate with lighter stones, polished and darker oily bands,
- * sealed cracks, square-cut repair patches, and dust settled in the texture.
- */
+/** 8 m of clean bitumen (u across the road from its left edge, v along it): fine dark aggregate with lighter stones. */
 const asphalt: Painter = (g, w, h, rnd) => {
   g.fillStyle = '#4a4a4a';
   g.fillRect(0, 0, w, h);
@@ -160,6 +199,10 @@ const asphalt: Painter = (g, w, h, rnd) => {
     g.fillStyle = `rgba(${v},${v - 4},${v - 10},${0.3 + rnd() * 0.4})`;
     g.fillRect(rnd() * w, rnd() * h, 1.5, 1.5);
   }
+};
+
+/** What years in Delhi do to it: sun-bleached and oily areas, sealed cracks, square-cut repair patches, settled dust. */
+const asphaltWear: Painter = (g, w, h, rnd) => {
   // Large-scale tone variation (resurfacing, sun-bleaching).
   for (let i = 0; i < 10; i++) {
     const x = rnd() * w, y = rnd() * h, r = 60 + rnd() * 140;
@@ -318,9 +361,11 @@ const concrete: Painter = (g, w, h, rnd) => {
   g.fillStyle = '#a4a09a';
   g.fillRect(0, 0, w, h);
   noise(g, w, h, rnd, 9000, 160, 40, 2);
-  stains(g, w, h, rnd, 10, 'rgba(70,65,60,0.2)');
+  // Air holes and grit. (Stains and streaks are put on by place, not here: they gave the repeat away.)
+  noise(g, w, h, rnd, 900, 90, 50, 1, 0.5);
+  stains(g, w, h, rnd, 10, 'rgba(70,65,60,0.05)');
   g.strokeStyle = 'rgba(60,60,60,0.35)';
-  g.lineWidth = 2;
+  g.lineWidth = 1.4;
   g.strokeRect(0, 0, w, h);
 };
 
@@ -1292,7 +1337,8 @@ export function createMapMaterials(renderer: THREE.WebGPURenderer, hooks?: Mater
   /** Colour map with a matching relief (normal) map. */
   const relief = (id: number, map: THREE.Texture, strength: number, p: THREE.MeshStandardMaterialParameters) =>
     std(id, { map, normalMap: normalFrom(renderer, map, strength), normalScale: new THREE.Vector2(1, 1), ...p });
-  relief(MAT.asphalt, tex(renderer, 512, 512, asphalt, 1), 0.35, { roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  const road = asphaltTex(renderer);
+  std(MAT.asphalt, { map: road.map, normalMap: road.normal, normalScale: new THREE.Vector2(1, 1), roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   relief(MAT.paving, tex(renderer, 256, 256, paving, 2), 1.6, { roughness: 0.85 });
   relief(MAT.sandstonePave, tex(renderer, 256, 256, sandstonePave, 3), 2.5, { roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   std(MAT.paint, { color: 0xffffff, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });
@@ -1313,7 +1359,8 @@ export function createMapMaterials(renderer: THREE.WebGPURenderer, hooks?: Mater
   }
   relief(MAT.roof, tex(renderer, 256, 256, roof, 9), 1.5, { roughness: 0.95 });
   std(MAT.tank, { roughness: 0.5 });
-  std(MAT.grass, { map: tex(renderer, 256, 256, grass, 11), roughness: 1, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  const lawn = tex(renderer, 256, 256, grass, 11);
+  std(MAT.grass, { map: lawn, roughness: 1, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   // (The picture only gives the flat stand-ins of far tiles their colour.)
   applyWaterNodes(std(MAT.water, { map: tex(renderer, 64, 64, water, 12), polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
   std(MAT.ballast, { map: tex(renderer, 128, 128, ballast, 13), roughness: 1 });
@@ -1328,6 +1375,10 @@ export function createMapMaterials(renderer: THREE.WebGPURenderer, hooks?: Mater
   std(MAT.grime, {
     map: tex(renderer, 1024, 512, grime, 22), transparent: true, depthWrite: false, roughness: 0.9,
     polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8,
+  });
+  (mats[MAT.concrete] as THREE.MeshStandardMaterial).normalMap!.anisotropy = 4;
+  groundNodes(renderer, rng(31), { mean: road.mean, lawn: meanOf(lawn) }, {
+    asphalt: mats[MAT.asphalt], paint: mats[MAT.paint], concrete: mats[MAT.concrete], grass: mats[MAT.grass],
   });
   if (hooks) for (const id of [MAT.grime, MAT.asphalt, MAT.paving, MAT.sandstonePave, MAT.concrete, MAT.paint, MAT.kerb, MAT.roof, MAT.marble, MAT.ballast, MAT.dirt, MAT.oldstone]) hooks.wet(mats[id] as THREE.MeshStandardMaterial);
   return mats;

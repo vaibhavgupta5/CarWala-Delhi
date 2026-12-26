@@ -8,7 +8,7 @@
 
 ### [▶ Play it now](https://carwala-delhi.vercel.app)
 
-Nothing to install and no login. It is best with a keyboard or a controller on a computer; phones get on-screen pedals.
+Nothing to install and no login. It needs a laptop, computer or tablet: a keyboard or a controller is best, and tablets get on-screen pedals. On a phone you get a page with a button to share the link.
 
 The city is built from OpenStreetMap: Old Delhi's bazaars, Connaught Place and India Gate, Lodhi Road, South Extension, Hauz Khas, the NH-48 expressway and Indira Gandhi Airport, joined into one map about 19 km wide and 14 km deep. You can drive across all of it without a loading screen: 1,934 km of road and 102,150 buildings, shared with autos, buses, cows, food carts and crowds.
 
@@ -25,7 +25,7 @@ The city is built from OpenStreetMap: Old Delhi's bazaars, Connaught Place and I
 | <img src="docs/images/game/garage.webp" alt="The garage with a sports coupe on show" width="420"> | **22 vehicles and a garage.** From an auto rickshaw to a tank. Tune the engine and tyres, then change paint, wheels, livery, spoilers, stance, tint, underglow, horn and number plate. |
 | <img src="docs/images/game/driver-seat.webp" alt="The view from the driver's seat" width="420"> | **A driver's seat in every one of them.** Live dials, a working mirror, hands on the wheel, and wipers when it rains. |
 | <img src="docs/images/game/rain.webp" alt="A supercar in the rain at night in Chandni Chowk" width="420"> | **Day, night and weather.** The sun sets, the shops light up and the roads turn wet and slippery in the rain. It can also haze over, fog up or blow dust. Off the road, tyres raise dust and leave tracks, or throw mud when it rains. |
-| <img src="docs/images/game/chandni-chowk.webp" alt="Driving through Chandni Chowk with the game's display on" width="420"> | **Traffic that behaves like traffic.** It overtakes, honks, squeezes through and makes way when you horn. People, cows and street dogs share the road, toll plazas take their fee, and the barriers come down when a train is due. |
+| <img src="docs/images/game/chandni-chowk.webp" alt="Driving through Chandni Chowk with the game's display on" width="420"> | **Traffic that behaves like traffic.** It overtakes, honks, squeezes through and makes way when you horn. People, cows and street dogs share the road, toll plazas take their fee, and the barriers come down when a train is due. On the footpath people greet each other, haggle, queue for chai, take selfies and help someone up. Drive into a lake and the water splashes, ripples and slows the car. |
 | <img src="docs/images/game/tank.webp" alt="The tank on the lawns by the Red Fort" width="420"> | **And some trouble.** Armed gangs on foot and in black SUVs, a gun truck, and a tank that flattens cars. |
 
 ## The models: free to look at, easy to reuse

@@ -64,6 +64,7 @@ export interface Spawn {
   yaw: number;
   /** The part of the city it is in (src/world/zones.ts AREAS). */
   area: string;
+  toll?: { x: number; z: number };
 }
 
 /** Materials and prop meshes every map shares (made once: new materials mean shader compiles). */
@@ -136,6 +137,8 @@ const ROLES = Object.values(MAT).map((m) =>
   : m === MAT.asphalt || m === MAT.paint || m === MAT.grass || m === MAT.water || m === MAT.sandstonePave || m === MAT.dirt ? Role.Stand : Role.Both);
 /** Prop id of shop awnings (scripts/map/mesh.ts PROP). */
 const AWNING = 5;
+/** And of what people gather at (city/social.ts). */
+const GATHER: Record<number, 'booth' | 'stall'> = { 11: 'booth', 12: 'stall' };
 const UNLOAD = 620;
 /** The list of tiles near the car is made again after this many metres. */
 const SCAN = 40;
@@ -559,6 +562,9 @@ export class DelhiWorld {
     });
   }
 
+  /** Chai stalls and police booths in the tiles that are up. */
+  gather: { kind: 'booth' | 'stall'; x: number; y: number; z: number; yaw: number; tile: string }[] = [];
+
   private queueBuild(t: Tile) {
     const d = t.data!;
     t.pending.push(() => {
@@ -568,6 +574,8 @@ export class DelhiWorld {
       t.pending.unshift(...this.streets.fill(piece, (s) => this.flatten(s)), ...d.props.map((g) => () => {
         const c = this.streets.addProps(piece, g);
         if (g.kind === AWNING) t.awnings = g.data.slice();
+        const kind = GATHER[g.kind];
+        if (kind) for (let i = 0; i + 7 < g.data.length; i += 8) this.gather.push({ kind, x: g.data[i], y: g.data[i + 1], z: g.data[i + 2], yaw: g.data[i + 3], tile: t.key });
         const brk = BREAKABLE_PROPS[g.kind];
         if (c && brk) this.addPosts(brk, t.key, c);
       }), () => {
@@ -653,7 +661,9 @@ export class DelhiWorld {
       const w = img.width, h = img.height;
       let data: Uint8ClampedArray;
       const own = (img as HTMLCanvasElement).getContext?.('2d', { willReadFrequently: true });
-      if (own) data = own.getImageData(0, 0, w, h).data;
+      const raw = (img as unknown as { data?: Uint8Array }).data;
+      if (raw) data = raw as unknown as Uint8ClampedArray;
+      else if (own) data = own.getImageData(0, 0, w, h).data;
       else {
         const cv = document.createElement('canvas');
         cv.width = w;
@@ -694,6 +704,15 @@ export class DelhiWorld {
       const walls = mat === MAT.facadeA || mat === MAT.facadeB || mat === MAT.shutters ? 255 : 0;
       for (; v < end; v++) {
         const i = v * 4;
+        // (Roads and tarmac carry codes in their colour: see groundNodes.ts.)
+        const code = col[i + 1] - col[i + 2];
+        if ((mat === MAT.asphalt && code > 0) || (mat === MAT.paint && col[i] < 90)) {
+          const k = mat === MAT.asphalt ? 1.33 : 1;
+          out[i] = col[i + 1] * c.r * k * 1.05;
+          out[i + 1] = col[i + 1] * c.g * k;
+          out[i + 2] = col[i + 1] * c.b * k * 0.92;
+          continue;
+        }
         out[i] = col[i] * c.r;
         out[i + 1] = col[i + 1] * c.g;
         out[i + 2] = col[i + 2] * c.b;
@@ -721,6 +740,7 @@ export class DelhiWorld {
     t.pending = [];
     t.data = undefined;
     t.awnings = undefined;
+    this.gather = this.gather.filter((f) => f.tile !== t.key);
     t.state = 'idle';
   }
 }

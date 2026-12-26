@@ -5,7 +5,7 @@ import { buildAnimals } from './animals';
 import { Herd, newWalk, stepWalk, type Walk } from './herd';
 import { buildKinds } from './meshes';
 import { Fleet, newDrawn, type Drawn } from './vehicles';
-import { NpcBoxes, contactPoint, give, inertiaOf, satBoxes, shareHit, type Body2, type HitTaker, type Share } from './contacts';
+import { NpcBoxes, contactPoint, give, inertiaOf, satBoxes, sweeps, shareHit, type Body2, type HitTaker, type Share } from './contacts';
 import { advance, approach, drawnAt, junctionWindow, newPose, speedStep, turnSpeed, uturnAt, wrap, type Idm, type Legs } from './trafficPath';
 
 /** Per-kind behaviour: top speed (m/s), acceleration, braking, how much it weaves. */
@@ -1229,6 +1229,16 @@ export class Traffic implements HitTaker {
     return best;
   }
 
+  /**
+   * Whether a vehicle is thrown aside by the player's car as a weight against a weight, instead of
+   * being a wall to it in the physics: bikes, carts and autos always; cars when a tank or a nine-tonne
+   * limousine comes (a wall, even one that gives way a frame later, stopped it dead and threw it back).
+   */
+  private swept(a: Agent) {
+    const m = MASS[a.kind] ?? 1200;
+    return m < LIGHT_KG || sweeps(this.player, m);
+  }
+
   /** Mass of a traffic vehicle (kg). */
   massOf(a: Agent) {
     return MASS[a.kind] ?? 1200;
@@ -1876,8 +1886,8 @@ export class Traffic implements HitTaker {
       const b = BEHAVIOUR[a.kind];
       a.hitAge += dt;
       a.bumpCd -= dt;
-      const light = (MASS[a.kind] ?? 1200) < LIGHT_KG;
-      const near = Math.abs(a.x - px) < 8 && Math.abs(a.z - pz) < 8;
+      const light = this.swept(a);
+      const near = Math.abs(a.x - px) < 11 && Math.abs(a.z - pz) < 11;
       if (light) {
         if (near) this.contact(a, px, pz, pyaw);
       } else if (a.simId) this.leanOn(a, px, pz, pyaw, dt);
@@ -2333,7 +2343,11 @@ export class Traffic implements HitTaker {
     const B = this.boxes;
     B.begin(this.dtNow);
     for (const a of this.agents) {
-      if ((MASS[a.kind] ?? 1200) < LIGHT_KG) continue;
+      if (this.swept(a)) {
+        if (a.simId) this.sim.removeNpc(a.simId);
+        a.simId = 0;
+        continue;
+      }
       const d = Math.hypot(a.x - px, a.z - pz);
       if (!a.simId && d < PHYS_IN) a.simId = this.sim.addNpc(a.half[0], a.half[1], a.half[2]);
       else if (a.simId && d > PHYS_OUT) {

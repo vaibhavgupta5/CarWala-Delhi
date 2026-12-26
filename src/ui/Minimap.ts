@@ -3,7 +3,7 @@ import { AREAS, areaRect, type Area } from '../world/zones';
 import { BigMap } from './BigMap';
 import { fmtDist, plain, routeLeft, type Rect, type Spot } from './delhiMap';
 import { MapTiles, RADAR_LEVEL, SCALE } from './MapTiles';
-import { arrow, disc, monument, plane, ramp, routeLine, train, FLYING, GROUNDED, ROUTE, TRAVEL, type TrainDot } from './mapIcons';
+import { arrow, disc, monument, plane, ramp, routeLine, train, FLYING, GROUNDED, ROUTE, TOLL, TRAVEL, type TrainDot } from './mapIcons';
 import { COLORS } from './mapPaint';
 import './bigmap.css';
 
@@ -126,6 +126,8 @@ export class Minimap {
   /** The city's fast-travel places, in each area the best-known first. */
   travel: (() => { here: string; spots: Spot[] }) | null = null;
   onTravel: (spot: number) => void = () => {};
+  /** Travel to any other place: the nearest road to it. */
+  onGo: (p: { x: number; z: number }, name: string) => void = () => {};
   /** Travel to another driver in your online room. */
   onPlayer: (id: number) => void = () => {};
   /** The room's code for the drivers list header (null in a public room). */
@@ -278,6 +280,7 @@ export class Minimap {
   private rim = new Set<Monument>();
   /** The nearest well-known places, nearest first. */
   private hot: Spot[] = [];
+  private tolls: { x: number; z: number }[] = [];
   /** Monuments that aren't one of those places under another name. */
   private others: Monument[] | null = null;
   /** The nearest monuments and places, worked out again every hundred metres or so. */
@@ -292,7 +295,8 @@ export class Minimap {
       return !spots.some((s) => Math.hypot(s.x - m.x, s.z - m.z) < 350 && (plain(s.name).includes(n) || n.includes(plain(s.name))));
     });
     this.rim = new Set(this.others.filter((m) => d(m) < RIM_REACH).sort((a, b) => d(a) - d(b)).slice(0, RIM_MAX));
-    this.hot = spots.filter((s) => d(s) < HOT_REACH).sort((a, b) => d(a) - d(b)).slice(0, HOT_MAX);
+    this.tolls = spots.flatMap((s) => (s.toll && d(s) < HOT_REACH ? [s.toll] : []));
+    this.hot = spots.filter((s) => !s.toll && d(s) < HOT_REACH).sort((a, b) => d(a) - d(b)).slice(0, HOT_MAX);
   }
 
   private name(text: string, x: number, y: number, color: string) {
@@ -418,6 +422,10 @@ export class Minimap {
   private drawHot(x: number, z: number) {
     if (!this.big.layers.travel) return;
     const g = this.g;
+    for (const t of this.tolls) {
+      this.at(t.x, t.z);
+      if (this.inside(12)) disc(g, this.sx, this.sy, 8, TOLL, '₹');
+    }
     let next = true;
     for (const s of this.hot) {
       const d = Math.hypot(s.x - x, s.z - z);

@@ -115,9 +115,16 @@ export class CarAudio {
     if (dv > 6) playOnce(ctx, this.shots.crash_1 ?? null, this.sfx, 0.5, 0.8);
   }
 
+  /** How deep the car stands in water, 0..1: engine, exhaust and tyres sound from under it. */
+  under = 0;
+  /** Where one-shot sounds go. */
+  get hits() {
+    return this.sfx;
+  }
+
   /** Noise buffer for one-shot synth hits (made on first use). */
   private noiseBuf: AudioBuffer | null = null;
-  private noise(ctx: AudioContext) {
+  noise(ctx: AudioContext) {
     if (!this.noiseBuf) {
       const n = ctx.sampleRate;
       this.noiseBuf = ctx.createBuffer(1, n, n);
@@ -466,7 +473,8 @@ export class CarAudio {
     for (const { osc, mult } of this.engineOsc) {
       osc.frequency.setTargetAtTime(firing * mult, t, 0.012);
     }
-    this.engineFilter.frequency.setTargetAtTime(350 + rpm * 0.18 + load * 1800, t, tc);
+    const wade = 1 - this.under * 0.72;
+    this.engineFilter.frequency.setTargetAtTime((350 + rpm * 0.18 + load * 1800) * wade, t, tc);
     // Voices sit on top of the mix: the engine drops well back while someone talks.
     const duck = (t < this.duckUntil ? 0.2 : 1) * (this.hush ? 0 : 1);
     // Recorded loop for the low and middle revs; the synth fades in as the loop runs out of range.
@@ -482,7 +490,7 @@ export class CarAudio {
     if (this.engineLoop) {
       this.engineLoop.src.playbackRate.setTargetAtTime(Math.max(0.5, rate), t, 0.02);
       this.engineLoop.gain.gain.setTargetAtTime(this.hush ? 0 : loop * (1.4 + load * 1.2), t, this.hush ? 0.15 : tc);
-      this.engineLoop.filter.frequency.setTargetAtTime(900 + load * 5000 + rpm * 0.4, t, tc);
+      this.engineLoop.filter.frequency.setTargetAtTime((900 + load * 5000 + rpm * 0.4) * wade, t, tc);
     }
     this.synthMix.gain.setTargetAtTime(synth, t, tc);
 
@@ -499,7 +507,7 @@ export class CarAudio {
     this.prevGear = gear;
     this.prevThrottle = throttle;
     this.intakeFilter.frequency.setTargetAtTime(500 + rpm * 0.35, t, tc);
-    this.intakeGain.gain.setTargetAtTime(this.hush ? 0 : throttle * (0.05 + (rpm / 7000) * 0.12), t, tc);
+    this.intakeGain.gain.setTargetAtTime(this.hush ? 0 : throttle * (0.05 + (rpm / 7000) * 0.12) * wade, t, tc);
 
     // Tire noise: strongest sliding wheel; squeal on hard surfaces, crunch on dirt.
     let slide = 0;
@@ -520,7 +528,7 @@ export class CarAudio {
       this.squealGain.gain.setTargetAtTime(squeal * 0.15, t, tc);
     } else this.squealGain.gain.setTargetAtTime(squeal, t, tc);
     this.squealFilter.frequency.setTargetAtTime(1000 + Math.min(slide, 2) * 300, t, tc);
-    this.gravelGain.gain.setTargetAtTime((onDirt / 4) * Math.min(speed / 15, 1) * 0.35, t, tc);
+    this.gravelGain.gain.setTargetAtTime((onDirt / 4) * Math.min(speed / 15, 1) * 0.35 * Math.max(0, 1 - this.under * 3), t, tc);
     this.windGain.gain.setTargetAtTime(Math.min((speed * speed) / 2500, 1) * 0.25 * (t < this.duckUntil ? 0.2 : 1), t, 0.1);
     if (this.hornLoop) this.hornLoop.gain.gain.setTargetAtTime(horn ? 0.9 : 0, t, 0.012);
     else this.hornGain.gain.setTargetAtTime(horn ? 0.5 : 0, t, 0.01);

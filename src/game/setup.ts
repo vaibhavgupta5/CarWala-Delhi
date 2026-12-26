@@ -5,6 +5,7 @@ import { Progression } from './Progression';
 import { MetroRide } from '../ui/MetroRide';
 import { Alerts } from '../ui/Alerts';
 import { Weapons } from './Weapons';
+import { Wading } from './Wading';
 import { Coach } from '../ui/Coach';
 import { Garage, applyHorn } from '../ui/Garage';
 import { Menu, devCheats } from '../ui/Menu';
@@ -26,6 +27,8 @@ export async function setupGame(game: Game, loading: HTMLElement) {
   // Damage warning / roadside repair and the stuck button; the gun truck's roof gun.
   new Alerts(game, prog);
   new Weapons(game, prog);
+  const wading = (game.wading = new Wading(game));
+  game.weapons!.fx.water = (x, y, z, power) => wading.struck(x, y, z, power);
   new Coach(game, prog);
   // The airport's planes and its runway speed run (before game.start, so they are ready on the loading screen).
   const airport = new Airport({

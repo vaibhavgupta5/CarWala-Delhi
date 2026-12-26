@@ -1073,6 +1073,7 @@ export class Net {
       this.v.copy(r.shown.p);
       this.qa.copy(r.shown.q);
       r.car.root.position.copy(this.v);
+      if (this.v.y < 1.5) r.car.root.position.y -= g.wading?.sink(this.v.x, this.v.z) ?? 0;
       r.car.root.quaternion.copy(this.qa);
       r.car.root.visible = true;
       r.car.update(dt, r.speed, g.env.lampsOn, g.camera.position);

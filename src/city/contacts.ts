@@ -108,6 +108,26 @@ export function shareHit(p: Body2, x: number, z: number, yaw: number, hw: number
   return { k: b / (a + b), cx: c.x, cz: c.z };
 }
 
+/** Whether `p` (a tank, a nine-tonne limousine) sweeps a car of `mass` aside instead of meeting it as a wall. */
+export const sweeps = (p: { mass: number }, mass: number) => p.mass > 5000 && p.mass > mass * 4;
+
+/**
+ * A heavy player's car running into `q`, which has no box in the sim meanwhile: where they touch and
+ * close in, the blow a wall would have given is handed to `takes`, which shares it out by weight.
+ * Returns the impulse left for the player's car (kg·m/s with its real weight), or null: no blow.
+ */
+export function plough(p: Body2, q: Body2, takes: HitTaker) {
+  if (Math.abs(p.x - q.x) > 9 || Math.abs(p.z - q.z) > 9) return null;
+  const h = satBoxes(p.x, p.z, p.yaw, p.hw, p.hl, q.x, q.z, q.yaw, q.hw, q.hl);
+  if (!h) return null;
+  const { nx, nz } = h, closing = (p.vx - q.vx) * nx + (p.vz - q.vz) * nz;
+  if (closing < 0.1) return null;
+  const dv = closing * 1.15, s = takes.hitBy(p, -nx * dv, -nz * dv);
+  if (!s) return null;
+  const m = p.mass * (1 - s.k) * dv;
+  return { ix: -nx * m, iz: -nz * m, x: s.cx, z: s.cz, dv: (1 - s.k) * dv };
+}
+
 /** The velocity change the player's car took from collisions over a frame's physics steps. */
 export class HitMeter {
   /** m/s, world. */

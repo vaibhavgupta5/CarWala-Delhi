@@ -34,6 +34,8 @@ export const newLife = (): Life => ({ cars: [], folk: [], boards: [], planes: []
 
 const PAINTED = MAT.tank;
 const PAINT: RGB = [0.93, 0.93, 0.9], YELLOW: RGB = [0.98, 0.76, 0.1];
+/** Kept asphalt without lanes (roads.ts roadTint). */
+export const KEPT: RGB = [245 / 255, 245 / 255, 244 / 255];
 const STEEL: RGB = [0.5, 0.52, 0.55], PALE: RGB = [0.86, 0.87, 0.88];
 const KERB_H = 0.18;
 const r1 = (v: number) => Math.round(v * 10) / 10, r2 = (v: number) => Math.round(v * 100) / 100;
@@ -47,7 +49,7 @@ const rect = (o: P, u: P, n: P, a0: number, a1: number, d0: number, d1: number):
 /** A level quad, in the tile of its middle. */
 function slab(world: TileWorld, q: P[], y: number, mat: number, uv: number, color: RGB, collide?: number) {
   const m = lerp2(q[0], q[2], 0.5);
-  world.face(world.tileAt(m[0], m[1]), q.map((p) => [p[0], y, p[1]] as V3), q.map((p) => [p[0] * uv, p[1] * uv] as [number, number]), { mat, color, collide, normal: [0, 1, 0] });
+  world.face(world.tileAt(m[0], m[1]), q.map((p) => [p[0], y, p[1]] as V3), q.map((p) => (mat === MAT.paint ? [0, 0] : [p[0] * uv, p[1] * uv]) as [number, number]), { mat, color, collide, normal: [0, 1, 0] });
 }
 /** An upright post or beam between two points. */
 function post(world: TileWorld, p: P, y0: number, y1: number, r: number, color: RGB, collide = false) {
@@ -140,11 +142,11 @@ export function emitForecourt(world: TileWorld, net: RoadNet, f: Front, life: Li
     if (e[3] - e[0] < 0.5 || e[2] - e[1] < 0.5) continue;
     // The lay-by, level with the road.
     if (s.bay > 0) {
-      slab(world, [p(a0, e[3] - LAY), p(a1, e[2] - LAY), p(a1, e[2]), p(a0, e[3])], y0 - 0.004, MAT.asphalt, 1 / 8, [0.92, 0.92, 0.92], SURF.asphalt);
+      slab(world, [p(a0, e[3] - LAY), p(a1, e[2] - LAY), p(a1, e[2]), p(a0, e[3])], y0 - 0.004, MAT.asphalt, 1 / 8, KEPT, SURF.asphalt);
       e[2] -= LAY;
       e[3] -= LAY;
     } else if (s.bay < 0) {
-      slab(world, [p(a0, e[0]), p(a1, e[1]), p(a1, e[1] + LAY), p(a0, e[0] + LAY)], y0 - 0.004, MAT.asphalt, 1 / 8, [0.92, 0.92, 0.92], SURF.asphalt);
+      slab(world, [p(a0, e[0]), p(a1, e[1]), p(a1, e[1] + LAY), p(a0, e[0] + LAY)], y0 - 0.004, MAT.asphalt, 1 / 8, KEPT, SURF.asphalt);
       e[0] += LAY;
       e[1] += LAY;
     }
@@ -278,7 +280,7 @@ export function emitCarPark(world: TileWorld, net: RoadNet, ring: P[], life: Lif
   // (In pieces of up to 24 m: each lands in its own tile.)
   for (let a = -b.hu; a < b.hu; a += cells) for (let d = -b.hv; d < b.hv; d += cells) {
     const q = [p(a, d), p(Math.min(b.hu, a + cells), d), p(Math.min(b.hu, a + cells), Math.min(b.hv, d + cells)), p(a, Math.min(b.hv, d + cells))];
-    if (q.every((c) => pointInPoly(lerp2(c, lerp2(q[0], q[2], 0.5), 0.02), ring))) slab(world, q, 0.016, MAT.asphalt, 1 / 8, [0.95, 0.95, 0.95], SURF.asphalt);
+    if (q.every((c) => pointInPoly(lerp2(c, lerp2(q[0], q[2], 0.5), 0.02), ring))) slab(world, q, 0.016, MAT.asphalt, 1 / 8, KEPT, SURF.asphalt);
     else {
       let cut: P[] = q;
       // The lot's edge: the square cut by each side it crosses (lots are near enough convex).
@@ -294,7 +296,7 @@ export function emitCarPark(world: TileWorld, net: RoadNet, ring: P[], life: Lif
         cut = next;
       }
       const mid = cut.length > 2 ? centroid(positive(cut)) : null;
-      if (mid && pointInPoly(mid, ring)) world.flat(world.tileAt(mid[0], mid[1]), positive(cleanRing(cut)), 0.016, { mat: MAT.asphalt, color: [0.95, 0.95, 0.95], uvScale: 1 / 8, collide: SURF.asphalt });
+      if (mid && pointInPoly(mid, ring)) world.flat(world.tileAt(mid[0], mid[1]), positive(cleanRing(cut)), 0.016, { mat: MAT.asphalt, color: KEPT, uvScale: 1 / 8, collide: SURF.asphalt });
     }
   }
   const BAY = 2.6, DEEP = 5, AISLE = 6.4, MOD = DEEP * 2 + AISLE;
@@ -353,7 +355,7 @@ export function emitKerbParking(world: TileWorld, net: RoadNet, inside: (p: P) =
       let ok = !blocks.some((b) => pad.some((q) => pointInPoly(q, b)));
       for (const q of [...pad.slice(2), lerp2(pad[2], pad[3], 0.5), c]) if (ok) carriagewaysNear(net, q, 0.4, (o) => { if (o !== e || q !== c) ok = false; });
       if (!ok || out.some((o) => dist([o[0], o[2]], c) < 5.6)) continue;
-      slab(world, pad, 0.02, MAT.asphalt, 1 / 8, [0.95, 0.95, 0.95], SURF.asphalt);
+      slab(world, pad, 0.02, MAT.asphalt, 1 / 8, KEPT, SURF.asphalt);
       const h = rnd();
       out.push([r2(c[0]), 0.02, r2(c[1]), +facing(scale(dir, side > 0 ? -1 : 1)).toFixed(3), h < 0.25 ? 0 : h < 0.45 ? 1 : h < 0.6 ? 2 : h < 0.85 ? 3 : 4]);
     }
@@ -426,7 +428,7 @@ export function emitDecks(world: TileWorld, ring: P[], levels: number, inset: (r
     world.prism(t, ring, y - 0.45, y + 0.85, { mat: MAT.concrete, color: [0.88, 0.87, 0.84], noTop: true });
     world.flat(t, ring, y - 0.45, { mat: MAT.concrete, color: [0.5, 0.5, 0.5], down: true });
   }
-  world.flat(t, ring, H, { mat: MAT.asphalt, color: [0.9, 0.9, 0.9], uvScale: 1 / 8 });
+  world.flat(t, ring, H, { mat: MAT.asphalt, color: KEPT, uvScale: 1 / 8 });
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i], b = ring[(i + 1) % ring.length], L = dist(a, b), n = Math.max(1, Math.round(L / 11));
     for (let k = 0; k < n; k++) {

@@ -8,7 +8,7 @@ import { carById } from '../cars/catalog';
 import { fitToFight, FOLDED, J, LEG, lineBlocked, moveAmount, NJ, onFoot, phaseRate, runBlend, walkPose } from './crowdLogic';
 import { buildSuvExtras } from './gangMeshes';
 import { FACES, FEATURE, GANG_TYPES, makeLook, People, peopleLod, peopleShadow, type Look } from './people';
-import { NpcBoxes, inertiaOf, satBoxes, shareHit, type Body2, type HitTaker, type Share } from './contacts';
+import { NpcBoxes, inertiaOf, satBoxes, sweeps, shareHit, type Body2, type HitTaker, type Share } from './contacts';
 import type { GunTarget } from '../game/Weapons';
 
 /** Men on foot at most, groups at once, and gang cars. */
@@ -715,7 +715,7 @@ export class Gangs implements HitTaker {
     if (dv < 0.05) return null;
     for (const s of this.suvs) {
       const b = s.body;
-      if (!s.simId || Math.abs(s.x - p.x) > 8 || Math.abs(s.z - p.z) > 8) continue;
+      if ((!s.simId && !sweeps(p, b.mass)) || Math.abs(s.x - p.x) > 8 || Math.abs(s.z - p.z) > 8) continue;
       const h = satBoxes(p.x, p.z, p.yaw, p.hw + 0.3, p.hl + 0.3, s.x, s.z, s.yaw, b.hw, b.hl);
       if (!h || -(h.nx * dvx + h.nz * dvz) / dv < 0.2) continue;
       const sh = shareHit(p, s.x, s.z, s.yaw, b.hw, b.hl, b.mass, dvx, dvz), f = (-p.mass * (1 - sh.k)) / b.mass;
@@ -1887,8 +1887,9 @@ export class Gangs implements HitTaker {
     T.z = s.z + dz * u * edge;
     T.r = 0.5 + 0.35 * b.hw + ps * 1.1;
     if (!tr.others.includes(b)) tr.others.push(b);
-    if (!s.simId && dist < 38) s.simId = this.game.sim.addNpc(b.hw, 0.75, b.hl);
-    else if (s.simId && dist > 48) {
+    const swept = this.game.sweep(b, this);
+    if (!s.simId && dist < 38 && !swept) s.simId = this.game.sim.addNpc(b.hw, 0.75, b.hl);
+    else if (s.simId && (dist > 48 || swept)) {
       this.game.sim.removeNpc(s.simId);
       s.simId = 0;
     }

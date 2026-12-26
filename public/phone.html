@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Carwala: open it on a laptop</title>
+    <meta name="description" content="Open-world car game in the streets of Delhi, for laptops and tablets." />
+    <meta name="theme-color" content="#14110f" />
+    <meta name="robots" content="noindex" />
+    <meta property="og:title" content="Carwala: drive all of Delhi in your browser" />
+    <meta property="og:description" content="Races, gangs, autos, cows and the whole of Delhi. Free, nothing to install. Open it on a laptop." />
+    <meta property="og:image" content="https://carwala-delhi.vercel.app/share.jpg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- On a big enough screen this page has nothing to say. -->
+    <script>if(!(/iPhone|iPod|Android.+Mobile/.test(navigator.userAgent)||(matchMedia('(pointer: coarse)').matches&&Math.min(screen.width,screen.height)<600)))location.replace('/')</script>
+    <style>
+@font-face{font-family:'Barlow Condensed';src:url('/fonts/BarlowCondensed-ExtraBold.woff') format('woff');font-weight:800 900;font-display:swap}
+@font-face{font-family:'Barlow Condensed';src:url('/fonts/BarlowCondensed-SemiBold.woff') format('woff');font-weight:100 600;font-display:swap}
+*{box-sizing:border-box}
+html{height:100%;background:#14110f}
+body{margin:0;min-height:100%;display:grid;grid-template-rows:minmax(200px,46svh) 1fr;color:#f2efe8;font:600 18px/1.4 'Barlow Condensed',system-ui,sans-serif}
+.art{position:relative;background:#33201a url('/share.jpg') 50% 60%/cover}
+.art::after{content:'';position:absolute;inset:auto 0 -1px;height:45%;background:linear-gradient(transparent,#14110f)}
+.logo{position:absolute;left:max(20px,env(safe-area-inset-left));top:max(18px,env(safe-area-inset-top));font-weight:800;font-size:44px;line-height:1;color:#ffd23a;text-shadow:0 2px 0 #14110f,0 0 18px rgba(0,0,0,.55)}
+main{padding:8px max(20px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));max-width:520px}
+h1{margin:0 0 8px;font-weight:800;font-size:38px;line-height:1.02;text-wrap:balance}
+p{margin:0 0 20px;color:#cdc6ba;max-width:34ch}
+button,a.b{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;padding:0 18px;border:0;border-radius:6px;font:800 21px/1 'Barlow Condensed',system-ui,sans-serif;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform 120ms ease-out}
+button:active,a.b:active{transform:scale(.97)}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#share{color:#14110f;background:#ffd23a}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.two>*{min-height:50px;font-size:18px;color:#f2efe8;background:#2b2621}
+svg{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+@media (orientation:landscape){body{grid-template:1fr/1fr 1fr}.art::after{inset:0 -1px 0 auto;width:40%;height:auto;background:linear-gradient(90deg,transparent,#14110f)}main{align-self:center;padding-block:16px}h1{font-size:32px}p{margin-bottom:14px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+    </style>
+  </head>
+  <body>
+    <div class="art" role="img" aria-label="A car on the road in Carwala, a game set in Delhi"><div class="logo">CARWALA</div></div>
+    <main>
+      <h1>Delhi needs a bigger screen</h1>
+      <p>Carwala plays on a laptop, computer or tablet, not on a phone. Send the link to yourself and open it there.</p>
+      <button id="share" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg><span>Share the game</span></button>
+      <div class="two">
+        <a class="b" id="wa" target="_blank" rel="noopener">WhatsApp</a>
+        <button id="copy" type="button" aria-live="polite">Copy link</button>
+      </div>
+    </main>
+    <script>
+      var url = location.origin + '/';
+      var text = 'Yeh dekh! Carwala: poori Dilli mein gaadi chalao, seedha browser mein. Races, gangs, autos, cows, sab kuch. Free hai, kuch install nahi karna. Laptop pe kholna:';
+      var share = document.getElementById('share'), copy = document.getElementById('copy');
+      document.getElementById('wa').href = 'https://wa.me/?text=' + encodeURIComponent(text + ' ' + url);
+      function said(b, t) {
+        var was = b.dataset.was || (b.dataset.was = b.textContent);
+        b.lastChild.textContent = t;
+        clearTimeout(b.timer);
+        b.timer = setTimeout(function () { b.lastChild.textContent = was; }, 2200);
+      }
+      function copyTo(b) {
+        function old() {
+          var t = document.createElement('textarea');
+          t.value = text + ' ' + url;
+          document.body.append(t);
+          t.select();
+          var ok = document.execCommand('copy');
+          t.remove();
+          said(b, ok ? 'Copied' : url.replace(/^https?:|\/+/g, ''));
+        }
+        if (!navigator.clipboard) return old();
+        navigator.clipboard.writeText(text + ' ' + url).then(function () { said(b, 'Copied'); }, old);
+      }
+      copy.onclick = function () { copyTo(copy); };
+      share.onclick = function () {
+        if (!navigator.share) return copyTo(share);
+        navigator.share({ title: 'Carwala', text: text, url: url }).catch(function (e) { if (e.name !== 'AbortError') copyTo(share); });
+      };
+    </script>
+  </body>
+</html>

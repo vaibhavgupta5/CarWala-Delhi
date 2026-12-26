@@ -10,6 +10,14 @@
     <meta name="theme-color" content="#14110f" />
     <!-- No Referer on outgoing requests: Google's web TTS (NPC voices) refuses requests that carry one. -->
     <meta name="referrer" content="no-referrer" />
+    <!-- Phones get a page of their own (public/phone.html), before anything of the game is fetched: it needs a bigger screen. -->
+    <script>try{if(/iPhone|iPod|Android.+Mobile/.test(navigator.userAgent)||(matchMedia('(pointer: coarse)').matches&&Math.min(screen.width,screen.height)<600))location.replace('/phone.html')}catch(e){}</script>
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Carwala: drive all of Delhi in your browser" />
+    <meta property="og:description" content="Races, gangs, autos, cows and the whole of Delhi. Free, nothing to install. Open it on a laptop." />
+    <meta property="og:image" content="https://carwala-delhi.vercel.app/share.jpg" />
+    <meta property="og:url" content="https://carwala-delhi.vercel.app/" />
+    <meta name="twitter:card" content="summary_large_image" />
     <!-- The splash is styled here, not in style.css, so it is painted with its colours before any script runs. -->
     <script>try{var z=localStorage.getItem('carwala.zone');if(/^(central|lodhi|south|link|highway|airport)$/.test(z))document.documentElement.dataset.zone=z}catch(e){}</script>
     <link rel="preload" href="/fonts/BarlowCondensed-ExtraBold.woff" as="font" type="font/woff" crossorigin />

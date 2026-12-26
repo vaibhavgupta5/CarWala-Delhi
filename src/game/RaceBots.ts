@@ -7,7 +7,7 @@ import { VisualCar } from '../net/VisualCar';
 import { CARS, carById, carClass, type CarDef } from '../cars/catalog';
 import type { Edge, RoadGraph } from '../world/delhi/RoadGraph';
 import type { OtherBody } from '../city/Traffic';
-import { NpcBoxes, contactPoint, give, inertiaOf, satBoxes, shareHit, type Body2, type HitTaker, type Share } from '../city/contacts';
+import { NpcBoxes, contactPoint, give, inertiaOf, satBoxes, shareHit, sweeps, type Body2, type HitTaker, type Share } from '../city/contacts';
 import { dentBody } from '../car/CarView';
 import { skull } from '../city/Gangs';
 import { buildSuvExtras } from '../city/gangMeshes';
@@ -1654,7 +1654,7 @@ export class RaceBots implements HitTaker {
     if (dv < 0.05) return null;
     let best: Bot | null = null, bd = -Infinity, h2 = { nx: 0, nz: 0 };
     for (const b of this.bots) {
-      if (!b.simId || Math.abs(b.x - p.x) > 8 || Math.abs(b.z - p.z) > 8) continue;
+      if ((!b.simId && !sweeps(p, b.mass)) || Math.abs(b.x - p.x) > 8 || Math.abs(b.z - p.z) > 8) continue;
       // (After a hard hit by a gang the two are already some way apart by the time it's looked into.)
       const near = b.thug ? 0.3 + Math.min(0.5, dv * 0.03) : 0.3;
       const h = satBoxes(p.x, p.z, p.yaw, p.hw + near, p.hl + near, b.x, b.z, b.yaw, b.hw, b.hl);
@@ -1764,8 +1764,9 @@ export class RaceBots implements HitTaker {
     B.begin(dt);
     for (const b of this.bots) {
       const d = Math.hypot(b.x - p.x, b.z - p.z);
-      if (d < 45 && !b.simId) b.simId = g.sim.addNpc(b.hw, b.car.height / 2, b.hl);
-      else if (d > 55 && b.simId) {
+      const swept = g.sweep(b, this);
+      if (d < 45 && !b.simId && !swept) b.simId = g.sim.addNpc(b.hw, b.car.height / 2, b.hl);
+      else if ((d > 55 || swept) && b.simId) {
         g.sim.removeNpc(b.simId);
         b.simId = 0;
       }

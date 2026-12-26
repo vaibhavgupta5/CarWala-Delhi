@@ -5,6 +5,8 @@ import type { Game } from '../../game/Game';
 import { carById } from '../../cars/catalog';
 import type { Edge, RoadGraph } from './RoadGraph';
 import type { Rail } from './Rail';
+import { areaAt } from '../zones';
+import type { Start } from '../spots';
 import { CELL, Crossings, FAR, GateKit, Site, type Boom, type GateGame } from './Crossings';
 
 /**
@@ -62,6 +64,8 @@ interface Plaza {
 export class Tolls {
   readonly root = new THREE.Group();
   readonly list: { x: number; z: number; name: string; lanes: number }[] = [];
+  /** Where fast travel puts a car down: on the way in, with the plaza and its signs ahead. */
+  readonly spots: Start[] = [];
   readonly stops: RoadGate[] = [];
   private plazas: Plaza[] = [];
   /** Seconds before a car can be charged (or told off) again. */
@@ -159,7 +163,11 @@ export class Tolls {
     site.finish(arm);
     this.root.add(site.root);
     this.plazas.push(plaza);
-    this.list.push({ x, z, name: index ? 'Bijwasan' : 'Rajokri', lanes: lanesAll });
+    const name = `${index ? 'Bijwasan' : 'Rajokri'} Toll Plaza`, r = roads[0];
+    this.list.push({ x, z, name, lanes: lanesAll });
+    graph.sample(r.e, Math.max(12, r.s - 150), tmp);
+    // (In the middle lane, not on a line.)
+    this.spots.push({ name, x: tmp.x, y: tmp.y, z: tmp.z, yaw: Math.atan2(tmp.dx, tmp.dz), area: areaAt(tmp.x, tmp.z).id, toll: { x, z } });
   }
 
   /** One yellow rumble strip right across the road, `d` m before the booths. */

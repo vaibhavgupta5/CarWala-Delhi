@@ -91,7 +91,7 @@ async function race(id: number, mode: string) {
   // Damage by gang cars, added up here from the car's own figure (all: whatever hit it).
   let dmgGang = 0, dmgAll = 0, dmgRaw = 0, dmgWas = 0, gangStill = 0, creep = 0;
   const game = {
-    save: { data: { current: CAR.id, owned: { [CAR.id]: own } } }, sim, scene: new THREE.Scene(), traffic, camera, car, carYaw: 0, graph, hitTakers,
+    save: { data: { current: CAR.id, owned: { [CAR.id]: own } } }, sim, scene: new THREE.Scene(), traffic, camera, car, carYaw: 0, graph, hitTakers, sweep: () => false,
     env: { lampsOn: false }, postNear: () => false,
   };
   const path = new RacePath(graph, e, 46);

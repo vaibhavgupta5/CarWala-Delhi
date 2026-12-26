@@ -45,7 +45,7 @@ export const puddleMask = Fn(([p, amount]: [any, any]) => {
  * Returns the slope (world XZ) to tilt the water's normal by.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const ripples = Fn(([p]: [any]) => {
+export const ripples = Fn(([p]: [any]) => {
   const g = vec2(0).toVar();
   for (const [scale, speed, off] of [[2.3, 1.1, 0.0], [3.7, 1.45, 0.5]] as const) {
     const q = p.mul(scale).add(off);
@@ -72,7 +72,7 @@ const ripples = Fn(([p]: [any]) => {
  * 0..1 at a world XZ position.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const caustics = Fn(([p]: [any]) => {
+export const caustics = Fn(([p]: [any]) => {
   const c = float(0).toVar();
   for (const [scale, turn, sp] of [[4.6, 0.5, 1.2], [6.7, -1.1, -1.0]] as const) {
     const cs = Math.cos(turn), sn = Math.sin(turn), t = time.mul(sp);
@@ -117,9 +117,11 @@ export function applyWetNodes(m: THREE.MeshStandardMaterial) {
     return c;
   })();
   const shade = dark.mul(lit);
-  n.colorNode = m.map ? vec4(materialColor.rgb.mul(shade), (materialColor as unknown as ReturnType<typeof vec4>).a) : materialColor.mul(shade);
+  // (Over the material's own nodes, if it has any: groundNodes.ts.)
+  const color = (n.colorNode ?? materialColor) as ReturnType<typeof vec4>, rough = (n.roughnessNode ?? materialRoughness) as typeof materialRoughness, normal = (n.normalNode ?? materialNormal) as typeof materialNormal;
+  n.colorNode = m.map ? vec4(color.rgb.mul(shade), color.a) : color.mul(shade);
   // Wet: a glossy film over the texture (its relief still breaks up reflections); puddles: near mirror.
-  n.roughnessNode = mix(mix(materialRoughness, min(materialRoughness, 0.3), wet), 0.04, pud);
+  n.roughnessNode = mix(mix(rough, min(rough, 0.3), wet), 0.04, pud);
   const slope = Fn(() => {
     const g = vec2(0).toVar();
     If(wetU.rain.greaterThan(0.01).and(pud.greaterThan(0.001)), () => {
@@ -128,5 +130,5 @@ export function applyWetNodes(m: THREE.MeshStandardMaterial) {
     return g;
   })();
   const waterN = cameraViewMatrix.mul(vec4(normalize(vec3(slope.x.negate(), 1, slope.y.negate())), 0)).xyz;
-  n.normalNode = normalize(mix(materialNormal, waterN, pud));
+  n.normalNode = normalize(mix(normal, waterN, pud));
 }

@@ -8,7 +8,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { type P, Projection, cleanRing, positive, signedArea, centroid, pointInPoly, dist, sub, norm, dot, at, mulberry32, add, scale } from './geo.ts';
 import { TileWorld, MAT, SURF, setSeamClip, type ClipPlane } from './mesh.ts';
-import { buildRoadNet, carriagewaysNear, emitRoads, type OsmWay, type Edge, ROAD_Y, PIERS, pierStats, parapetGaps, openDeck, elevAt } from './roads.ts';
+import { buildRoadNet, carriagewaysNear, emitRoads, type OsmWay, type Edge, ROAD_Y, PIERS, pierStats, parapetGaps, openDeck, elevAt, upkeep } from './roads.ts';
 import { emitHighway } from './highway.ts';
 import { Occupancy, emitBuilding, heightFor, infill, buildingStats, type BuildingDef } from './buildings.ts';
 import { isGreen, isWater, isOpenArea, ground, emitWater, emitRailways, emitPlatform, emitWall, railStats } from './areas.ts';
@@ -20,7 +20,7 @@ import { emitGate, emitWallPoly, emitWallLine, emitJamaMasjid, emitIndiaGate, em
 import { emitHeritage } from './landmarks-heritage.ts';
 import { markSkyline, setLandmarkRoads } from './landmarks-kit.ts';
 import { ZONES, seamsOf } from './zones.ts';
-import { prepareAirport, emitAirport, landside } from './airport.ts';
+import { prepareAirport, emitAirport, landside, wellKept } from './airport.ts';
 import { openFronts } from './airport-town.ts';
 
 const zoneId = process.argv[2] ?? 'starter';
@@ -197,6 +197,8 @@ const net = buildRoadNet(ways, pos);
 setLandmarkRoads(net); // monuments keep their colliders off the carriageways
 const fronts = airfield && openFronts(net, airfield.fronts);
 if (fronts) openDeck.at = fronts.open;
+// The expressways, the airport's roads and the main roads out there are kept up; its villages' lanes aren't.
+if (zone.id === 'airport' || zone.id === 'highway') upkeep.good = (e) => e.spec.rank >= 2 || (!!airfield && wellKept(e.pts[e.pts.length >> 1]));
 emitRoads(world, net);
 for (const e of net.edges) {
   // Carriageway, then each side's footpath separately (many roads have one on one side only).

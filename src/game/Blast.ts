@@ -38,6 +38,9 @@ export class Blast {
   private e = new THREE.Euler();
   private zAxis = new THREE.Vector3(0, 0, 1);
 
+  /** Asked first where something strikes the ground: true if that was water, which splashes instead (set by the game). */
+  water: ((x: number, y: number, z: number, power: number) => boolean) | null = null;
+
   constructor() {
     this.root.name = 'blast';
     this.smoke = new Sprites(SMOKE, false);
@@ -80,6 +83,7 @@ export class Blast {
 
   /** Dust off a struck surface, along its normal. */
   dust(x: number, y: number, z: number, nx: number, ny: number, nz: number, size: number) {
+    if (y < 0.12 && this.water?.(x, y, z, 0.05)) return;
     for (let i = 0; i < 2; i++) {
       const s = 0.8 + Math.random() * 1.6;
       this.puff(x + nx * 0.08, y + ny * 0.08, z + nz * 0.08, nx * s + rnd(0.5), ny * s + 0.3 + Math.random() * 0.4, nz * s + rnd(0.5), 0.55 + Math.random() * 0.5,
@@ -150,8 +154,9 @@ export class Blast {
       this.puff(cx + rnd(1), cy + t * 1.5, cz + rnd(1), rnd(1.1), 2 + t * 7.5, rnd(1.1), 4 + Math.random() * 3,
         1.2 * k, (4 + Math.random() * 2.6) * k, 0.075 + t * 0.05, 0.07 + t * 0.05, 0.066 + t * 0.05, 0.62, 0.8, 0.5, i < 6 ? 0.9 : 0, 0.5);
     }
+    const wet = this.water?.(x, y, z, Math.min(1, 0.8 * k)) ?? false;
     // Dust skirt rolling out along the ground.
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 26 && !wet; i++) {
       const a = (i / 26) * Math.PI * 2 + rnd(0.15), sp = (13 + Math.random() * 7) * k;
       this.puff(cx + Math.cos(a), ground + 0.4, cz + Math.sin(a), Math.cos(a) * sp, 0.4 + Math.random() * 0.8, Math.sin(a) * sp, 1.6 + Math.random() * 1.1,
         0.8, (2.6 + Math.random() * 1.4) * k, 0.4, 0.35, 0.28, 0.42, 3, 0.2);
@@ -160,7 +165,7 @@ export class Blast {
       const a = Math.random() * Math.PI * 2, sp = (3 + Math.random() * 11) * k;
       this.chunk(cx, cy, cz, Math.cos(a) * sp + nx * 4, 4 + Math.random() * 11, Math.sin(a) * sp + nz * 4, 0.06 + Math.random() * Math.random() * 0.32, ground);
     }
-    this.mark(x, y, z, nx, ny, nz, (4.6 + Math.random()) * k);
+    if (!wet) this.mark(x, y, z, nx, ny, nz, (4.6 + Math.random()) * k);
   }
 
   /** A burning wreck's plume, called every so often while it burns. */

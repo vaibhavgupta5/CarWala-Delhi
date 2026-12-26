@@ -55,6 +55,8 @@ export class SkidMarks {
   readonly mesh: THREE.Mesh;
   /** Where smoke, dust and clods go (set by Weapons; none on the test track). */
   fx: Blast | null = null;
+  /** Depth of water at (x, z): a wheel in it leaves no mark and no dust, and comes out clean (set by Wading). */
+  water: ((x: number, z: number) => number) | null = null;
   private geo = new THREE.BufferGeometry();
   private data = new Float32Array(SEGS * 4 * FLOATS);
   private buf: THREE.InterleavedBuffer;
@@ -198,6 +200,11 @@ export class SkidMarks {
       const b = S.wheels + w * S.wheelStride;
       const contact = s[b + W.contact] > 0.5;
       const surf = s[b + W.surface];
+      if (this.water && this.water(s[S.pos] + this.v.set(info.wheelMounts[w][0], 0, info.wheelMounts[w][2]).applyQuaternion(q).x, s[S.pos + 2] + this.v.z) > 0.02) {
+        this.live[w] = false;
+        this.mud[w] = 0;
+        continue;
+      }
       const sn = s[b + W.slipNorm], kappa = s[b + W.slipRatio], alpha = s[b + W.slipAngle];
       // How fast the patch slides over the ground: sideways, and wheel against road.
       const lat = speed * Math.min(2, Math.abs(Math.tan(alpha)));

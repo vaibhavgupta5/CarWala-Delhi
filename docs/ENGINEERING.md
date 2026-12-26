@@ -713,3 +713,42 @@ The runs differ among themselves by 3 to 7 fps. The longer start is the bigger p
 
 Start to menu, commit 8b1bf6c against this round, production builds at 20 Mbit/s, WebGL2, in turn, the laptop charging: 22.0 and 21.8 s before, 20.1 and 18.8 s after.
 With a full battery (faster chips): 16.2 to 16.5 s before, 12.4 to 14.0 s after. WebGPU: did not start before, 12.5 s now.
+
+### Search, tolls, camera, heavy vehicles, phones (26 Dec 2026)
+
+- **Search on the big map.** `findAll` in `delhiMap.ts` looks through areas, fast travel spots, tolls, monuments, metro stations, events, streets and
+  the 406 colonies, markets, parks, hospitals and colleges of `places.json` (`scripts/map/search-index.ts`, run by the map build). It knows short names (CP, T3)
+  and forgives a slip of the finger; `notBuilt` names well-known parts of Delhi that are not in the game. Anything found can be travelled to:
+  `startNear` (`world/spots.ts`) puts the car in the left lane of the nearest proper street.
+- **Fast travel onto flyovers.** `settleSpots` takes the height from the road itself; two spots used to start inside the deck, and the car fell through.
+- **Chase camera.** Its place is eased relative to the car, not in the world: easing towards a place that runs away left it behind by speed / 12
+  (4.6 m at 200 km/h). It now stays 6.2 to 6.5 m behind from standstill to 280 km/h, with a small bounded pull when accelerating.
+- **Heavy vehicles** (`sweeps`, `plough` in `contacts.ts`). The physics' car weighs 2.5 t at most and other vehicles are walls to it, so the tank bounced off a hatchback.
+  From 5 t up, and against anything four times lighter, the other vehicle has no box: the blow is worked out from the real weights.
+- **Phones** (`public/phone.html`). The first script in `index.html` sends phones there before the game is fetched. Tablets play.
+
+### Water that moves (26 Dec 2026)
+
+- `env/WaterMap.ts` tells where there is water and how deep, from the map's outlines (made in idle time behind the title). `env/WaterSim.ts` is a small wave
+  equation (192 x 192 over 48 m round the car) that sleeps when nothing moves; its height and slope go into `env/Water.ts` and the mirror in `Post.ts`.
+- `game/Wading.ts` (rules in `wade.ts`) sinks and tips the drawn car (the physics' ground stays flat), slows it, soaks its tyres, and makes wake, spray, foam and sound.
+  Shells and bullets splash (`Blast.water`). Traffic, people and other players' cars make ripples too, but that was never seen in a test.
+- `scripts/water-check.ts`: no road is under water, and all 22 vehicles get out again, forwards and backwards.
+
+### Airport roads and dry grass (26 Dec 2026)
+
+- `world/delhi/groundNodes.ts` shades asphalt, airfield tarmac, concrete and grass: grain, wheel tracks, joints, touchdown rubber, worn paint, dry patches. One small noise
+  picture made at the start, no downloads. Road tiles carry codes in their corner colours (which lane, how kept).
+- Wear and patches used to be baked into a picture that repeats every 8 m, and the runway had no picture at all. That was the "plastic".
+- After changing the map scripts: `node scripts/map/build-map.ts airport`, the same with `highway`, then `node scripts/map/merge.ts`.
+
+### What people do with each other (26 Dec 2026)
+
+- `city/social.ts` runs 13 kinds of scene (chat, meeting, haggling, waiting for the bus, photo, selfie, sitting, hailing an auto, stall, cart, police, gathering, helping up)
+  with `city/gestures.ts`. The crowd keeps the last word: whoever is hit, runs or fights is out of the scene at once. About 0.2 to 0.3 ms a frame.
+- `scripts/social-check.ts` watches the scenes; its count of rides hailed is down to chance.
+
+### This round against commit e21f6e1
+
+WebGPU, Ultra, 1280 x 720, on the charger, two runs each in turn, driving off from Chandni Chowk, Connaught Place, Terminal 3 and Hauz Khas:
+51.4 and 51.7 fps before, 58.4 and 57.3 after (the last one with the picture at 80 %).

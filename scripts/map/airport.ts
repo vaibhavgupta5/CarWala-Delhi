@@ -18,7 +18,7 @@ import { MAT, SURF, PROP, triangulate, setSeamClip, type TileWorld, type Tile, t
 import type { OsmWay, RoadNet } from './roads.ts';
 import type { Occupancy } from './buildings.ts';
 import {
-  type Front, type Life, STYLE, emitBlock, emitCanopy, emitCarPark, emitDecks, emitFireStation, emitForecourt, emitHoardings, emitKerbParking, emitLawns, emitLot, newLife, rect, wayOf,
+  type Front, type Life, KEPT, STYLE, emitBlock, emitCanopy, emitCarPark, emitDecks, emitFireStation, emitForecourt, emitHoardings, emitKerbParking, emitLawns, emitLot, newLife, rect, wayOf,
 } from './airport-town.ts';
 
 interface Node { type: 'node'; id: number; lat: number; lon: number; tags?: Record<string, string> }
@@ -26,7 +26,7 @@ type Tags = Record<string, string>;
 interface Line { id: number; ids: number[]; pts: P[]; tags: Tags }
 
 /** Heights: each layer a little over the one below, so wheels and the eye both get the top one. */
-const Y = { grass: 0.01, apron: 0.018, service: 0.024, taxi: 0.03, runway: 0.036, rubber: 0.042, paint: 0.054 };
+const Y = { grass: 0.01, apron: 0.018, service: 0.024, shoulder: 0.027, taxi: 0.03, runway: 0.036, paint: 0.054 };
 const TAXI_HW = 11.5;
 const SERVICE_HW = 3.5;
 /**
@@ -41,8 +41,20 @@ const WARM = pane(167, 178, 50, 61), COOL = pane(206, 217, 50, 61);
 const MULLION: RGB = [0.8, 0.82, 0.84];
 /** Painted metal: matte, no texture, coloured per vertex. */
 const PAINTED = MAT.tank;
-/** Smooth airfield tarmac: the plain road-paint material in dark grey (no cracks or patches, wet in rain, one mesh with the markings). */
-const TARMAC = MAT.paint, TAXI_GREY: RGB = [0.082, 0.083, 0.086], RUNWAY_GREY = 0.066;
+/**
+ * Airfield tarmac: in the road paint's material (one mesh with the markings), which draws it by its uv, metres along
+ * and across the strip plus 200 across per kind, with dust and tyre rubber (0..1) coded in its colour (see
+ * src/world/delhi/groundNodes.ts). Paint itself has no uv.
+ */
+const TARMAC = { runway: 1, concrete: 2, taxi: 3 } as const, GREY = { 1: 27, 2: 61, 3: 31 } as const;
+type Tarmac = 1 | 2 | 3;
+const tarColor = (kind: Tarmac, dust: number, rubber: number): RGB => {
+  const g = GREY[kind];
+  return [(g + Math.round(dust * 12)) / 255, g / 255, (g - Math.round(rubber * 12)) / 255];
+};
+
+/** Red over green tells the lawn's shader that nobody waters this (groundNodes.ts). */
+const DRY: RGB = [0.93, 0.9, 0.78];
 
 const WHITE: RGB = [0.95, 0.95, 0.93];
 const YELLOW: RGB = [0.98, 0.76, 0.1];
@@ -367,6 +379,8 @@ const AEROCITY = [-3260, -1010, -2660, -380], LANDSIDE = [380, -500, 860, 60];
 const within = (p: P, b: number[]) => p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3];
 /** The loop of roads before Terminal 3: lawns, no houses of the generator's. */
 export const landside = (p: P) => within(p, LANDSIDE);
+/** Where even the smallest road is looked after. */
+export const wellKept = (p: P) => within(p, LANDSIDE) || within(p, AEROCITY);
 /** What the buildings there call themselves: like the real ones, but not quite. */
 const NAMES: [RegExp, string][] = [
   [/JW Marriott/i, 'JW Barriott'], [/Lemon Tree/i, 'Remon Tree Premier'], [/Worldmark 1|World Mark Tower 4/i, 'Borldmark'], [/Worldmark 2/i, 'Borldmark 2'], [/Worldmark 3/i, 'Borldmark 3'],
@@ -439,7 +453,7 @@ export function emitAirport(f: Airfield, o: { world: TileWorld; sky: TileWorld; 
   // --- Ground ---------------------------------------------------------------------------------------
   const quad = (a: P, b: P, c: P, d: P, y: number, mat: number, uv: number, color: RGB, collide?: number) => {
     const m = scale(add(add(a, b), add(c, d)), 0.25);
-    world.face(world.tileAt(m[0], m[1]), [a, b, c, d].map((p) => [p[0], y, p[1]] as V3), [a, b, c, d].map((p) => [p[0] * uv, p[1] * uv] as [number, number]), { mat, color, collide, normal: [0, 1, 0] });
+    world.face(world.tileAt(m[0], m[1]), [a, b, c, d].map((p) => [p[0], y, p[1]] as V3), [a, b, c, d].map((p) => (mat === MAT.paint ? [0, 0] : [p[0] * uv, p[1] * uv]) as [number, number]), { mat, color, collide, normal: [0, 1, 0] });
   };
   // Grass: whole rectangles inside, trimmed cells along the edge.
   for (const [x0, z0, x1, z1] of rects) {
@@ -447,7 +461,7 @@ export function emitAirport(f: Airfield, o: { world: TileWorld; sky: TileWorld; 
       const xe = Math.min(x1, world.originX + (Math.floor((x - world.originX) / 256 + 1e-6) + 1) * 256);
       for (let z = z0; z < z1; ) {
         const ze = Math.min(z1, world.originZ + (Math.floor((z - world.originZ) / 256 + 1e-6) + 1) * 256);
-        quad([x, z], [xe, z], [xe, ze], [x, ze], Y.grass, MAT.grass, 1 / 6, [0.86, 0.9, 0.72]);
+        quad([x, z], [xe, z], [xe, ze], [x, ze], Y.grass, MAT.grass, 1 / 6, DRY);
         z = ze;
       }
       x = xe;
@@ -491,13 +505,25 @@ export function emitAirport(f: Airfield, o: { world: TileWorld; sky: TileWorld; 
       }
     }
   };
+  /** A stretch of taxiway: dusty at its edges. */
+  const taxiway = (pts: P[]) => {
+    const m = miters(pts), E = TAXI_HW, lanes = [-E, -E + 3, E - 3, E];
+    let s0 = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const L = dist(pts[i - 1], pts[i]), n = Math.max(1, Math.ceil(L / 90));
+      for (let k = 0; k < n; k++) {
+        const e = (t: number, v: number): [P, number, number] => [add(lerp2(pts[i - 1], pts[i], t), scale(lerp2(m[i - 1], m[i], t), v)), s0 + L * t, v];
+        quadCollider(world, [e(k / n, E), e(k / n, -E), e((k + 1) / n, -E), e((k + 1) / n, E)].map(([q]) => q), Y.taxi);
+        for (let j = 1; j < lanes.length; j++) tarmac(world, 3, [e(k / n, lanes[j]), e(k / n, lanes[j - 1]), e((k + 1) / n, lanes[j - 1]), e((k + 1) / n, lanes[j])], Y.taxi, (v) => (Math.abs(v) > E - 1 ? 0.8 : 0.08), () => 0);
+      }
+      s0 += L;
+    }
+  };
   const taxiLights: number[] = [];
   for (const t of taxis) {
     const pts = simplify(t.pts, 0.2);
     for (const r of runs(pts, (p) => inApron(p) || inRunway(p, -1))) {
-      ribbon(r, TAXI_HW, Y.taxi, TARMAC, 1, TAXI_GREY, SURF.asphalt);
-      // Darker down the middle, where the nose wheels and the engines pass.
-      ribbon(r, 2.6, Y.taxi + 0.004, TARMAC, 1, TAXI_GREY.map((q) => q * 0.86) as RGB);
+      taxiway(r);
     }
     ribbon(pts, 0.17, Y.paint, MAT.paint, 1, YELLOW);
     // Blue lights along both edges, not where another taxiway joins.
@@ -513,7 +539,7 @@ export function emitAirport(f: Airfield, o: { world: TileWorld; sky: TileWorld; 
   }
   for (const s of f.service) {
     const pts = simplify(s.pts, 0.3);
-    for (const r of runs(pts, (p) => inApron(p) || inRunway(p) || !!taxiGrid.nearest(p, TAXI_HW - 1))) ribbon(r, SERVICE_HW, Y.service, MAT.asphalt, 1 / 8, [0.82, 0.82, 0.8], SURF.asphalt);
+    for (const r of runs(pts, (p) => inApron(p) || inRunway(p) || !!taxiGrid.nearest(p, TAXI_HW - 1))) ribbon(r, SERVICE_HW, Y.service, MAT.asphalt, 1 / 8, KEPT, SURF.asphalt);
   }
   for (const r of runways) emitRunway(world, r, quad);
 
@@ -888,41 +914,43 @@ const GLYPHS: Record<string, [number, number, number, number][]> = {
   R: [[0, 0, 0, 1], [0, 1, 1, 1], [1, 1, 1, 0.5], [0, 0.5, 1, 0.5], [0.4, 0.5, 1, 0]],
 };
 
+/** What the wheels feel of a piece of tarmac: one quad, however many lanes it is drawn in. */
+function quadCollider(world: TileWorld, q: P[], y: number) {
+  const c = lerp2(q[0], q[2], 0.5);
+  world.solid(world.tileAt(c[0], c[1]), (signedArea(q) > 0 ? [...q].reverse() : q).map((p) => [p[0], y, p[1]] as V3), SURF.asphalt);
+}
+
+/** A piece of tarmac: each corner with its metres along and across the strip. */
+function tarmac(world: TileWorld, kind: Tarmac, q: [P, number, number][], y: number, dust: (v: number) => number, rubber: (s: number) => number, collide?: number) {
+  const c = scale(q.reduce((a, [p]) => add(a, p), [0, 0] as P), 1 / q.length);
+  world.face(world.tileAt(c[0], c[1]), q.map(([p]) => [p[0], y, p[1]] as V3), q.map(([, s, v]) => [s, v + 200 * kind]),
+    { mat: MAT.paint, colors: q.map(([, s, v]) => tarColor(kind, dust(v), rubber(s))), collide, normal: [0, 1, 0] });
+}
+
 function emitRunway(world: TileWorld, r: Runway, quad: Quad) {
   const n = perp(r.u);
   const p = (s: number, v: number): P => add(r.a, add(scale(r.u, s), scale(n, v)));
   const rect = (s0: number, s1: number, v0: number, v1: number, y: number, mat: number, uv: number, c: RGB, col?: number) => quad(p(s0, v0), p(s0, v1), p(s1, v1), p(s1, v0), y, mat, uv, c, col);
-  // The strip, darker down the middle, and black with rubber where the wheels touch down.
-  const lanes = [-1, -0.42, -0.2, -0.06, 0.06, 0.2, 0.42, 1].map((v) => v * r.hw);
-  const rnd = mulberry32(Math.round(r.len));
-  const SEG = 48;
+  /** Tyre rubber along the strip: where the wheels touch down, thickest some 300 m past each threshold. */
+  const rubber = (s: number) => Math.max(0, ...[s - r.thr[0], r.thr[1] - s].map((d) => (d < 60 || d > 1100 ? 0 : d < 300 ? (d - 60) / 240 : 1 - (d - 300) / 800)));
+  const lanes = [-1, -0.72, 0.72, 1].map((v) => v * r.hw), edge = (v: number) => (Math.abs(v) > r.hw * 0.9 ? 1 : 0.06);
+  const SEG = 48, SHOULDER = 5;
   for (let s = 0; s < r.len - 0.1; s += SEG) {
     const e = Math.min(r.len, s + SEG), mid = (s + e) / 2;
-    const conc = r.concrete.some(([a, b]) => mid > a && mid < b);
-    const rub = Math.max(0, ...[mid - r.thr[0], r.thr[1] - mid].map((d) => (d < 60 || d > 1100 ? 0 : d < 300 ? (d - 60) / 240 : 1 - (d - 300) / 800)));
-    const tone = 0.8 + rnd() * 0.05;
+    const kind = r.concrete.some(([a, b]) => mid > a && mid < b) ? TARMAC.concrete : TARMAC.runway;
     // Colliders are one quad across; the picture is in lanes.
     world.solid(world.tileAt(...p(mid, 0)), [p(s, r.hw), p(e, r.hw), p(e, -r.hw), p(s, -r.hw)].map((q) => [q[0], Y.runway, q[1]] as V3), SURF.asphalt);
-    for (let k = 1; k < lanes.length; k++) {
-      const c = (lanes[k - 1] + lanes[k]) / 2 / r.hw, w = Math.abs(c) < 0.05 ? 0.55 : Math.abs(c) < 0.15 ? 1 : Math.abs(c) < 0.33 ? 0.7 : 0;
-      const v = tone * (Math.abs(c) > 0.5 ? 1 : 0.94) * (1 - rub * w * (conc ? 0.62 : 0.3)) * (conc ? 0.92 : 1), g = v * (RUNWAY_GREY / 0.82);
-      if (conc) rect(s, e, lanes[k - 1], lanes[k], Y.runway, TARMAC, 1, [v * 0.27, v * 0.268, v * 0.255]);
-      else rect(s, e, lanes[k - 1], lanes[k], Y.runway, TARMAC, 1, [g, g, g * 1.03]);
-    }
-    // Concrete ends: thin joints between the slabs, along and across.
-    if (conc) {
-      const J: RGB = [0.12, 0.118, 0.11];
-      for (let v = 7.5; v < r.hw - 1; v += 7.5) for (const q of [-v, v]) rect(s, e, q - 0.05, q + 0.05, Y.rubber, TARMAC, 1, J);
-      for (let d = s; d < e; d += 12) rect(d - 0.05, d + 0.05, -r.hw, r.hw, Y.rubber, TARMAC, 1, J);
-    }
+    const piece = (k: Tarmac, v0: number, v1: number, y: number, dust: (v: number) => number, rub: (s: number) => number, col?: number) =>
+      tarmac(world, k, [[p(s, v0), s, v0], [p(s, v1), s, v1], [p(e, v1), e, v1], [p(e, v0), e, v0]], y, dust, rub, col);
+    for (let k = 1; k < lanes.length; k++) piece(kind, lanes[k - 1], lanes[k], Y.runway, edge, rubber);
+    // Shoulders: thinner, older asphalt that sand blows over. (Under the taxiways that join.)
+    for (const v of [-1, 1]) piece(TARMAC.taxi, v * r.hw, v * (r.hw + SHOULDER), Y.shoulder, (q) => (Math.abs(q) > r.hw + 1 ? 1 : 0.4), () => 0, SURF.asphalt);
   }
-  // Rubber: long thin streaks where the wheels touch down, thickest 300 to 600 m in, either side of the centre line.
-  for (const end of [0, 1]) for (let i = 0; i < 90; i++) {
-    const d = 180 + (rnd() + rnd()) * 0.5 * 760, L = 35 + rnd() * 110, v = (rnd() < 0.5 ? -1 : 1) * (1.6 + (rnd() + rnd()) * 4.2), hw = 0.12 + rnd() * 0.2;
-    const s0 = end ? r.thr[1] - d - L : r.thr[0] + d, g = RUNWAY_GREY * (0.42 + rnd() * 0.25);
-    if (s0 > 0 && s0 + L < r.len) rect(s0, s0 + L, v - hw, v + hw, Y.rubber, TARMAC, 1, [g, g, g]);
-  }
-  const paint = (s0: number, s1: number, v0: number, v1: number, c: RGB = WHITE) => rect(s0, s1, v0, v1, Y.paint, MAT.paint, 1, c);
+  // (Rubber blackens the paint too.)
+  const paint = (s0: number, s1: number, v0: number, v1: number, c: RGB = WHITE) => {
+    const k = 1 - 0.5 * rubber((s0 + s1) / 2) * Math.max(0, Math.min(1, (14 - Math.abs(v0 + v1) / 2) / 8));
+    rect(s0, s1, v0, v1, Y.paint, MAT.paint, 1, c.map((q) => q * k) as RGB);
+  };
   // Edge stripes, centre line.
   for (let s = 0; s < r.len; s += 64) for (const v of [-1, 1]) paint(s, Math.min(r.len, s + 64), v * (r.hw - 1.2) - 0.45, v * (r.hw - 1.2) + 0.45);
   for (let s = r.thr[0] + 80; s < r.thr[1] - 80; s += 50) paint(s, s + 30, -0.45, 0.45);

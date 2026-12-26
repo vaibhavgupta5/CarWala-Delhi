@@ -13,6 +13,8 @@ const TAU = Math.PI * 2;
 /** Exhaust flames: up to two tailpipes, an outer flame and a hot core at each. */
 const PIPES = 2;
 const FLAMES = PIPES * 2;
+/** Nose down, tail up. */
+const ACROSS = new THREE.Vector3(1, 0, 0);
 
 /**
  * A flame's shape: a teardrop along local −z (0 at the pipe, 1 at the tip), unit radius at
@@ -64,6 +66,9 @@ export class CarView {
   private tmpV = new THREE.Vector3();
   /** The car's mechanical damage 0..1 (set by the game every frame; drives the bonnet smoke). */
   damage = 0;
+  /** In water: how far below the (flat) ground it stands (m), and how much further the nose (slope). Set by Wading. */
+  sink = 0;
+  dip = 0;
   /** EVs have no exhaust. */
   private electric = false;
   /** Motorcycle: its rider comes off in a hard crash (the lean itself is in the sim's pose). */
@@ -197,6 +202,10 @@ export class CarView {
     this.qa.set(prev[q], prev[q + 1], prev[q + 2], prev[q + 3]);
     this.qb.set(curr[q], curr[q + 1], curr[q + 2], curr[q + 3]);
     this.quaternion.slerpQuaternions(this.qa, this.qb, alpha);
+    if (this.sink !== 0) {
+      this.position.y -= this.sink;
+      this.quaternion.multiply(this.qa.setFromAxisAngle(ACROSS, this.dip));
+    }
     this.root.position.copy(this.position);
     this.root.quaternion.copy(this.quaternion);
 
