@@ -104,13 +104,16 @@ jobs:
       - name: Is the live game the one just built?
         run: |
           want=$(grep -o '/assets/index-[^"]*\.js' .vercel/output/static/index.html | head -1)
+          # Map tiles are stored compressed and must say so exactly once, or no city loads.
+          tile() { curl -fsS -o /dev/null -D - -H 'Accept-Encoding: br' "$SITE/maps/starter/t_3_0.bin" | tr -d '\r' | grep -i '^content-encoding:' | cut -d' ' -f2-; }
+          live() {
+            case "$(curl -fsS "$SITE/?$1")" in *"$want"*) ;; *) return 1 ;; esac
+            curl -fsS -o /dev/null "$SITE$want" && [ "$(tile)" = br ]
+          }
+          # (Its files can take a few seconds to reach every server.)
           for i in $(seq 12); do
-            page=$(curl -fsS "$SITE/?$i" || true)
-            case "$page" in *"$want"*) break ;; esac
-            if [ "$i" = 12 ]; then echo "$SITE does not serve $want"; exit 1; fi
+            if live "$i"; then break; fi
+            if [ "$i" = 12 ]; then echo "$SITE does not serve $want, or its map"; exit 1; fi
             sleep 5
           done
-          curl -fsS -o /dev/null "$SITE$want"
-          # Map tiles are stored compressed and must say so exactly once, or no city loads.
-          test "$(curl -fsS -o /dev/null -D - -H 'Accept-Encoding: br' "$SITE/maps/starter/t_3_0.bin" | tr -d '\r' | grep -i '^content-encoding:' | cut -d' ' -f2-)" = br
           echo "Live: $SITE ($want)" | tee -a "$GITHUB_STEP_SUMMARY"
