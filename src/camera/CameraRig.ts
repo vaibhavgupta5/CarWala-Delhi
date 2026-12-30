@@ -67,6 +67,9 @@ export class CameraRig {
   fovBoost = 0;
   /** Camera shake amplitude (impacts), decays by itself. */
   shake = 0;
+  /** Respect the user's reduced-motion preference. */
+  private calm = typeof matchMedia !== 'undefined' &&
+    matchMedia('(prefers-reduced-motion: reduce)').matches;
   /** Chase distance and height multiplier (a tank needs the camera further out). */
   scale = 1;
   /** Chase cameras swing this far (rad, + = left) off the heading: a tank's turret aim. */
@@ -264,11 +267,13 @@ export class CameraRig {
       cam.lookAt(this.look);
     }
     if (this.shake > 0.001) {
-      // (Strapped in: the cabin is a hand's breadth away, so a knock moves the head far less.)
-      const k = this.shake * (seat ? 0.16 : 1);
-      cam.position.x += (Math.random() - 0.5) * k;
-      cam.position.y += (Math.random() - 0.5) * k;
-      cam.position.z += (Math.random() - 0.5) * k;
+      if (!this.calm) {
+        // (Strapped in: the cabin is a hand's breadth away, so a knock moves the head far less.)
+        const k = this.shake * (seat ? 0.16 : 1);
+        cam.position.x += (Math.random() - 0.5) * k;
+        cam.position.y += (Math.random() - 0.5) * k;
+        cam.position.z += (Math.random() - 0.5) * k;
+      }
       this.shake *= Math.exp(-dt * 7);
     }
     if (cam.position.y < this.floor) cam.position.y = this.floor;
