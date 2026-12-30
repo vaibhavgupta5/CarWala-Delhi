@@ -37,6 +37,7 @@ const CHECKS: Check[] = [
   { name: 'water-check', group: 'water', what: 'every vehicle floats and gets out of a flowing river' },
   { name: 'bigmap-check', group: 'map', what: 'search, fast travel and the dice land on a road' },
   { name: 'pack-check', group: 'map', what: 'the packed road file holds what world.json does' },
+  { name: 'words-check', group: 'words', what: 'translations: none left over from a text that changed, no value lost' },
   { name: 'net-smooth', group: 'online', what: 'other players move smoothly over a bad connection' },
   { name: 'race-bots', boxes: true, group: 'races', what: 'rivals finish races and the gangs chase', long: true },
   { name: 'crossings-check', group: 'traffic', what: 'traffic obeys level crossings and tolls', long: true },
