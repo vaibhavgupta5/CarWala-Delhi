@@ -14,6 +14,7 @@ export class NearGrass {
   readonly mesh: THREE.Mesh;
   private readonly at = new Float32Array(SIDE * SIDE * 4);
   private readonly attr: THREE.InstancedBufferAttribute;
+  private readonly range = { start: 0, count: 0 };
   private readonly geo = new THREE.InstancedBufferGeometry();
   private readonly mat: THREE.MeshStandardNodeMaterial;
   private cx = NaN; private cz = NaN;
@@ -37,7 +38,7 @@ export class NearGrass {
     }
     this.geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     this.geo.setAttribute('tip', new THREE.Float32BufferAttribute(tip, 2));
-    this.attr = new THREE.InstancedBufferAttribute(this.at, 4);
+    this.attr = new THREE.InstancedBufferAttribute(new Float32Array(this.at.length), 4);
     this.attr.setUsage(THREE.DynamicDrawUsage);
     this.geo.setAttribute('spot', this.attr);
     this.geo.instanceCount = SIDE * SIDE;
@@ -87,7 +88,21 @@ export class NearGrass {
       for (let i = i0; i < i0 + SIDE; i++) if (newRow || i < this.cx || i >= this.cx + SIDE) this.plant(i, j);
     }
     this.cx = i0; this.cz = j0;
-    this.attr.needsUpdate = true;
+    // Keep the wrapping grid in place, but only send tufts that grow. On the starting straight
+    // most of the square is road or pit lane, even when the camera is standing still.
+    const a = this.attr.array;
+    let n = 0;
+    for (let i = 0; i < this.at.length; i += 4) {
+      if (!this.at[i + 3]) continue;
+      a[n++] = this.at[i]; a[n++] = this.at[i + 1]; a[n++] = this.at[i + 2]; a[n++] = 1;
+    }
+    this.geo.instanceCount = n / 4;
+    if (n) {
+      this.attr.clearUpdateRanges();
+      this.range.count = n;
+      this.attr.updateRanges.push(this.range);
+      this.attr.needsUpdate = true;
+    }
   }
 
   dispose() { this.geo.dispose(); this.mat.dispose(); }
