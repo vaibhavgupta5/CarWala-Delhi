@@ -44,6 +44,10 @@ The checks run the real traffic, crowd and physics without a screen, with fixed 
 
 If you change something that is drawn or runs every frame, press <kbd>F3</kbd> and compare the frame rate before and after, in the same place, one right after the other. Put both numbers in the pull request.
 
+Every pull request is also compared with `main` on GitHub: the size of the download, the work the crowd and traffic do each frame, and how much is drawn at four places in the city. If something grew too much, the `performance` check fails and its summary shows which number. It can't measure the frame rate, because GitHub's machines have no graphics card, so your <kbd>F3</kbd> numbers still matter.
+
+Once a pull request is merged and the checks pass on `main`, the [live game](https://carwala-delhi.vercel.app) updates by itself.
+
 ## Good first changes
 
 | I want to | Start in |
