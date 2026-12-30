@@ -27,7 +27,7 @@ const LIMITS = {
   cpu: { most: 0.2, least: 0.05 }, // (ms: shared machines differ by a tenth from run to run)
   garbage: { most: 0.25, least: 1 }, // (kB per frame)
   draw: { most: 0.05, least: 8 },
-  triangles: { most: 0.05, least: 10 }, // (thousands)
+  triangles: { most: 0.08, least: 10 }, // (thousands; the same version differs by up to 5% from one visit to the next)
   memory: { most: 0.05, least: 10 }, // (meshes, textures)
 };
 type Limit = keyof typeof LIMITS;
