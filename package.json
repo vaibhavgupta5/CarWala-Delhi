@@ -4,6 +4,9 @@
   "license": "MIT",
   "version": "0.1.0",
   "type": "module",
+  "engines": {
+    "node": ">=23.6.0"
+  },
   "scripts": {
     "wasm": "node scripts/build-wasm.mjs",
     "dev": "npm run wasm && node scripts/map/build-all.ts --missing && vite",
