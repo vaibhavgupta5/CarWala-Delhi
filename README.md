@@ -133,14 +133,16 @@ Armed gangs on foot and in black SUVs, a gun truck with a heavy machine gun, and
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org) 23.6 or newer. The built physics and the city are already in the repository, so this is enough to run the game:
+You need [Node.js](https://nodejs.org) 23.6 or newer. The built physics and the city are already in the repository, so a shallow clone is enough to run the game:
 
 ```bash
-git clone https://github.com/vaibhavgupta5/CarWala-Delhi.git
+git clone --depth 1 https://github.com/vaibhavgupta5/CarWala-Delhi.git
 cd CarWala-Delhi
 npm install
 npx vite
 ```
+
+`--depth 1` downloads only the latest commit on `main`. It leaves out older commit history and other branches, and cuts the download from ~280 MB to ~160 MB. To fetch the full history later, run `git fetch --unshallow`.
 
 Then open http://localhost:5180.
 

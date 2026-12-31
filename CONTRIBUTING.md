@@ -7,11 +7,13 @@ Fixes, new cars, new neighbourhoods, better manners for the auto drivers: all we
 You need [Node.js](https://nodejs.org) 23.6 or newer. For the physics or the server you also need [Rust](https://rustup.rs).
 
 ```bash
-git clone https://github.com/vaibhavgupta5/CarWala-Delhi.git
+git clone --depth 1 https://github.com/vaibhavgupta5/CarWala-Delhi.git
 cd CarWala-Delhi
 npm install
 npx vite
 ```
+
+`--depth 1` downloads only the latest commit on `main`. It leaves out older commit history and other branches, and cuts the download from ~280 MB to ~160 MB. You can still branch, commit, and open pull requests from a shallow clone. To fetch the full history later for `git log` or `git blame`, run `git fetch --unshallow`.
 
 Open http://localhost:5180. That is all for work on the game itself: the built physics and the city are in the repository.
 
