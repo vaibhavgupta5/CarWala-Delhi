@@ -1589,6 +1589,8 @@ body.pad-nav :where(.menu, .garage, .metro-panel) :focus {
 .ui-panel.still, .still .title-brand { animation: none; }
 
 .ui-head {
+  /* (In a narrow window the subtitle goes under the title: the header grows for it, the body gives way.) */
+  flex: none;
   display: flex;
   align-items: center;
   gap: 4px 16px;
@@ -1836,6 +1838,9 @@ body.pad-nav .ui-prompts { display: flex; }
 .ui-range::-moz-range-track { height: 6px; background: rgba(255, 255, 255, 0.16); }
 .ui-range::-moz-range-progress { height: 6px; background: var(--t-rim); }
 .ui-range::-moz-range-thumb { width: 14px; height: 16px; background: #fff; border: 2px solid var(--t-ink); border-radius: 0; }
+
+/* ---- Hindi: its letters hang from one line, and spacing them out would tear that line apart ---- */
+:lang(hi) .menu * { letter-spacing: 0; }
 
 /* ---- Controls: keycaps ---- */
 .key-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }

@@ -3,11 +3,14 @@ import { defaultLook } from '../cars/CarModel';
 import { noUpgrades, type OwnedCar } from '../cars/upgrades';
 import { areaById } from '../world/zones';
 import type { WeatherKind } from '../env/Environment';
+import type { Language } from '../lang/lang';
 
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 export type SubtitleSize = 'normal' | 'large' | 'xl';
 
 export interface Settings {
+  /** The words on the screen (src/lang). */
+  language: Language;
   quality: Quality;
   dynamicRes: boolean;
   /** Sharp: SMAA (crisp, a little shimmer on thin lines). Smooth: temporal AA (stable, softer). */
@@ -67,7 +70,7 @@ export interface SaveData {
 }
 
 export const defaultSettings = (): Settings => ({
-  quality: 'ultra', dynamicRes: true, antialias: 'sharp', volume: 0.8, music: 0.5, streetTalk: 'gaali', subtitles: true, subtitleSize: 'normal', onlineVoices: true, colorblind: false, vibration: 0.7,
+  language: 'en', quality: 'ultra', dynamicRes: true, antialias: 'sharp', volume: 0.8, music: 0.5, streetTalk: 'gaali', subtitles: true, subtitleSize: 'normal', onlineVoices: true, colorblind: false, vibration: 0.7,
   preset: 0, timeScale: 1, weather: 'cycle', trafficDensity: 1, crowdDensity: 1, showPerf: false, raceMirror: true, raceHelp: 'full', keys: {},
   playerName: '',
 });

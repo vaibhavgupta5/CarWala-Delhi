@@ -54,6 +54,7 @@ Once a pull request is merged and the checks pass on `main`, the [live game](htt
 | --- | --- |
 | Add a place the dice can send you to | `src/world/lucky.ts`: one line, with a reason to go |
 | Add a line people say | `src/city/barkLines.ts`, then `node scripts/voice-check.ts` |
+| Translate a text of the menus, or add a language | `src/lang/hi.ts`; a new language is a file like it and a line in `src/lang/lang.ts`. Then `npm run check -- words` |
 | Change how people greet, haggle, or react to the player | `src/city/social.ts`, `src/city/manners.ts`, `src/city/gestures.ts` |
 | Change how a kind of vehicle drives in traffic | the `BEHAVIOUR` table in `src/city/trafficTypes.ts` |
 | Tune the gangs | the numbers at the top of `src/city/gangTypes.ts` |

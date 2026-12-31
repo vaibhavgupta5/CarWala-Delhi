@@ -46,6 +46,7 @@ import type { Wading } from './Wading';
 import { comeBackTo, type Guest, type Venue } from './Venue';
 import type { CarDef } from '../cars/catalog';
 import type { OwnedCar } from '../cars/upgrades';
+import { setLanguage } from '../lang/lang';
 
 export const SIM_HZ = 120;
 /** The ground slab moves in steps of this many metres: 20 repeats of its texture (createGroundMaterial). */
@@ -369,6 +370,8 @@ export class Game {
 
   applySettings() {
     const s = this.settings;
+    // (On the page too: screen readers and the style sheet go by it.)
+    document.documentElement.lang = setLanguage(s.language);
     this.post.dynamic = s.dynamicRes;
     this.post.setQuality(s.quality, s.antialias);
     this.reflections.enabled = s.quality === 'high' || s.quality === 'ultra';

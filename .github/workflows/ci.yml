@@ -20,7 +20,7 @@ jobs:
       - run: npm ci
       - run: npm run build:web
       # (crowd-sim times its frames, which means little on a shared machine: run that one at home.)
-      - run: npm run check -- crowd-check social-check traffic water map online
+      - run: npm run check -- crowd-check social-check traffic water map words online
   physics:
     runs-on: ubuntu-latest
     timeout-minutes: 30

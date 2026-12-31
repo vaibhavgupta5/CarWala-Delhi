@@ -13,6 +13,7 @@ import { BINDING_LABELS, readPad, type Action, type Control } from '../input/Inp
 import { icon, type Garage } from './Garage';
 import { arrowNav, h, keepScroll, keyName, padNav, rupees } from './dom';
 import { dataResourcesRow, titleResourcesCard } from './ResourcesCard';
+import { LANGUAGES, t, tc, type Language } from '../lang/lang';
 
 type Screen = 'title' | 'pause' | 'events' | 'settings' | 'controls' | 'data' | 'online' | 'race' | null;
 /** How "Circuit race" opens: against bots alone, or online (a new room, a friend's code, whoever is racing). */
@@ -250,12 +251,12 @@ export class Menu {
       h('header.ui-head', {},
         h('h2.ui-title', {}, title),
         sub ? h('span.ui-sub', {}, sub) : null,
-        h('button.ui-close', { onclick: close, title: this.screen === 'pause' ? 'Resume (Esc)' : 'Back (Esc)', ariaLabel: this.screen === 'pause' ? 'Resume' : 'Back', 'data-k': 'close', html: icon('close') })),
+        h('button.ui-close', { onclick: close, title: this.screen === 'pause' ? t('Resume (Esc)') : t('Back (Esc)'), ariaLabel: this.screen === 'pause' ? t('Resume') : t('Back'), 'data-k': 'close', html: icon('close') })),
       h('div.ui-body', {}, ...body),
       // The header's close button (and Esc / B) goes back: the footer holds only the screen's own actions.
       h(`footer.ui-foot${foot.length ? '' : '.bare'}`, {},
         ...foot,
-        h('div.ui-prompts', { ariaHidden: 'true' }, h('span', {}, h('kbd.pb.pb-a', {}, 'A'), 'Select'), h('span', {}, h('kbd.pb.pb-b', {}, 'B'), this.screen === 'pause' ? 'Resume' : 'Back'))),
+        h('div.ui-prompts', { ariaHidden: 'true' }, h('span', {}, h('kbd.pb.pb-a', {}, 'A'), t('Select')), h('span', {}, h('kbd.pb.pb-b', {}, 'B'), this.screen === 'pause' ? t('Resume') : t('Back')))),
     );
   }
 
@@ -541,45 +542,48 @@ export class Menu {
       return h('span.range', {}, input, out);
     };
     const row = (label: string, ctl: Node, hint?: string) => h('label.set-row', {}, h('span.set-label', {}, label, hint ? h('small', {}, hint) : null), ctl);
-    const q: [Quality, string][] = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']];
+    const q: [Quality, string][] = [['low', tc('quality', 'Low')], ['medium', tc('quality', 'Medium')], ['high', tc('quality', 'High')], ['ultra', tc('quality', 'Ultra')]];
     const first = select('quality', q);
     first.dataset.autofocus = '';
-    return this.panel('lg', '.settings', 'Settings', 'Saved as you change them', [
+    const min = (n: number) => t('{n} min', { n });
+    return this.panel('lg', '.settings', t('Settings'), t('Saved as you change them'), [
       h('div.set-cols', {},
         h('div', {},
-          h('h3.ui-group', {}, 'Graphics'),
-          row('Quality', first, 'Lower this if driving feels jerky'),
-          row('Edges', select('antialias', [['sharp', 'Sharp'], ['smooth', 'Smooth']]), 'Smooth is steadier but softer'),
-          row('Keep it smooth', toggle('dynamicRes'), 'Softens the picture when the frame rate drops'),
-          row('Show frame rate', toggle('showPerf')),
-          h('h3.ui-group', {}, 'Sound'),
-          row('Volume', range('volume', 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`)),
-          row('Menu music', range('music', 0, 1, 0.05, (v) => (v === 0 ? 'Off' : `${Math.round(v * 100)}%`)), 'The beat on the title screen'),
-          row('Online voices', toggle('onlineVoices'), 'Only for lines with no recorded voice. Sends that line to Google text-to-speech.'),
-          h('h3.ui-group', {}, 'Accessibility'),
-          row('Subtitles for NPCs', toggle('subtitles')),
-          row('Subtitle size', select('subtitleSize', [['normal', 'Normal'], ['large', 'Large'], ['xl', 'Extra large']])),
-          row('Colour-blind HUD', toggle('colorblind'), 'Blue and yellow markers'),
-          h('h3.ui-group', {}, 'Controller'),
-          row('Vibration', select('vibration', [[0, 'Off'], [0.4, 'Light'], [0.7, 'Normal'], [1, 'Strong']]), 'Crashes, landings, kerbs, rough road, wheelspin, ABS, gear changes'),
+          // In both languages, for whoever can't read the one it is in.
+          row('Language · भाषा', select('language', (Object.keys(LANGUAGES) as Language[]).map((id) => [id, LANGUAGES[id].name])), t('Hindi is on this page only, so far')),
+          h('h3.ui-group', {}, t('Graphics')),
+          row(t('Quality'), first, t('Lower this if driving feels jerky')),
+          row(t('Edges'), select('antialias', [['sharp', tc('edges', 'Sharp')], ['smooth', tc('edges', 'Smooth')]]), t('Smooth is steadier but softer')),
+          row(t('Keep it smooth'), toggle('dynamicRes'), t('Softens the picture when the frame rate drops')),
+          row(t('Show frame rate'), toggle('showPerf')),
+          h('h3.ui-group', {}, t('Sound')),
+          row(t('Volume'), range('volume', 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`)),
+          row(t('Menu music'), range('music', 0, 1, 0.05, (v) => (v === 0 ? t('Off') : `${Math.round(v * 100)}%`)), t('The beat on the title screen')),
+          row(t('Online voices'), toggle('onlineVoices'), t('Only for lines with no recorded voice. Sends that line to Google text-to-speech.')),
+          h('h3.ui-group', {}, t('Accessibility')),
+          row(t('Subtitles for NPCs'), toggle('subtitles')),
+          row(t('Subtitle size'), select('subtitleSize', [['normal', tc('size', 'Normal')], ['large', tc('size', 'Large')], ['xl', tc('size', 'Extra large')]])),
+          row(t('Colour-blind HUD'), toggle('colorblind'), t('Blue and yellow markers')),
+          h('h3.ui-group', {}, t('Controller')),
+          row(t('Vibration'), select('vibration', [[0, t('Off')], [0.4, tc('vibration', 'Light')], [0.7, tc('vibration', 'Normal')], [1, tc('vibration', 'Strong')]]), t('Crashes, landings, kerbs, rough road, wheelspin, ABS, gear changes')),
         ),
         h('div', {},
-          h('h3.ui-group', {}, 'Driving'),
-          row('Handling', select('preset', [[0, 'Arcade'], [1, 'Simulation'], [2, 'Drift']]), 'Arcade is the easiest to drive'),
-          row('Driving help in races', select('raceHelp', [['full', 'Easy'], ['brakes', 'Brakes only'], ['off', 'Off']]), 'Easy slows down for corners and helps you turn'),
-          row('Rear-view mirror in races', toggle('raceMirror'), `${this.game.input.hint('mirror') || 'A key'} switches it while racing`),
-          h('h3.ui-group', {}, 'City'),
-          row('Street language', select('streetTalk', [['clean', 'Clean'], ['dilli', 'Dilli (rude)'], ['gaali', 'Full gaali (18+)']]), 'What NPCs shout when you hit or cut them off'),
-          row('Traffic', range('trafficDensity', 0, 1.6, 0.1, (v) => (v === 0 ? 'Off' : `${v.toFixed(1)}×`))),
-          row('Pedestrians', range('crowdDensity', 0, 1.6, 0.1, (v) => (v === 0 ? 'Off' : `${v.toFixed(1)}×`))),
-          row('Weather', select('weather', [['cycle', 'Changing'], ...WEATHER_KINDS.map((w) => [w, WEATHER_LABELS[w]] as [Settings['weather'], string])])),
-          row('Day length', select('timeScale', [[0, 'Time stopped'], [0.5, '48 min'], [1, '24 min'], [2, '12 min'], [6, '4 min']]), 'Real minutes per day'),
-          h('h3.ui-group', {}, 'Cheats'),
-          h('div.set-row', {}, h('span.set-label', {}, 'Money', h('small', {}, `You have ${rupees(g.save.data.coins)}`)),
-            h('button.ui-btn', { 'data-k': 'cheat:money', onclick: () => { this.prog.addCoins(MONEY_CHEAT); g.save.touch(); this.render('cheat:money'); } }, `Add ${rupees(MONEY_CHEAT)}`)),
+          h('h3.ui-group', {}, t('Driving')),
+          row(t('Handling'), select('preset', [[0, tc('handling', 'Arcade')], [1, tc('handling', 'Simulation')], [2, tc('handling', 'Drift')]]), t('Arcade is the easiest to drive')),
+          row(t('Driving help in races'), select('raceHelp', [['full', tc('help', 'Easy')], ['brakes', tc('help', 'Brakes only')], ['off', t('Off')]]), t('Easy slows down for corners and helps you turn')),
+          row(t('Rear-view mirror in races'), toggle('raceMirror'), t('{key} switches it while racing', { key: this.game.input.hint('mirror') || t('A key') })),
+          h('h3.ui-group', {}, t('City')),
+          row(t('Street language'), select('streetTalk', [['clean', tc('street', 'Clean')], ['dilli', tc('street', 'Dilli (rude)')], ['gaali', tc('street', 'Full gaali (18+)')]]), t('What NPCs shout when you hit or cut them off')),
+          row(t('Traffic'), range('trafficDensity', 0, 1.6, 0.1, (v) => (v === 0 ? t('Off') : `${v.toFixed(1)}×`))),
+          row(t('Pedestrians'), range('crowdDensity', 0, 1.6, 0.1, (v) => (v === 0 ? t('Off') : `${v.toFixed(1)}×`))),
+          row(t('Weather'), select('weather', [['cycle', tc('weather', 'Changing')], ...WEATHER_KINDS.map((w) => [w, tc('weather', WEATHER_LABELS[w])] as [Settings['weather'], string])])),
+          row(t('Day length'), select('timeScale', [[0, t('Time stopped')], [0.5, min(48)], [1, min(24)], [2, min(12)], [6, min(4)]]), t('Real minutes per day')),
+          h('h3.ui-group', {}, t('Cheats')),
+          h('div.set-row', {}, h('span.set-label', {}, t('Money'), h('small', {}, t('You have {money}', { money: rupees(g.save.data.coins) }))),
+            h('button.ui-btn', { 'data-k': 'cheat:money', onclick: () => { this.prog.addCoins(MONEY_CHEAT); g.save.touch(); this.render('cheat:money'); } }, t('Add {money}', { money: rupees(MONEY_CHEAT) }))),
         ),
       ),
-    ], [h('button.ui-btn.ghost', { 'data-k': 'controls', onclick: () => this.show('controls') }, 'Controls…'), h('button.ui-btn.ghost', { 'data-k': 'data', onclick: () => this.show('data') }, 'Data & downloads…')]);
+    ], [h('button.ui-btn.ghost', { 'data-k': 'controls', onclick: () => this.show('controls') }, t('Controls…')), h('button.ui-btn.ghost', { 'data-k': 'data', onclick: () => this.show('data') }, t('Data & downloads…'))]);
   }
 
   private controls() {

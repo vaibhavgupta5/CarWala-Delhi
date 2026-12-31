@@ -43,6 +43,7 @@ flowchart TD
 | `src/env` | Sky, weather, lakes and rivers | `Environment.ts`, `WaterMap.ts` |
 | `src/render` | Renderer, picture quality, smoke, skid marks | `createRenderer.ts`, `Post.ts` |
 | `src/ui` | Menus, garage, HUD, radar and big map | `Menu.ts`, `Garage.ts`, `BigMap.ts` |
+| `src/lang` | The words of the menus in other languages; the English in the code is the key | `lang.ts`, `hi.ts` |
 | `src/net` | Online rooms, other players' cars | `Net.ts` |
 | `src/circuit` | Buddh International Circuit: road, colliders, stands, pits, pit crews | `Circuit.ts`, `Track.ts` |
 | `src/race` | Circuit races: rules, tyres, weather, computer drivers, pit stops, menus, effects, mirror | `RaceSession.ts`, `types.ts` |
