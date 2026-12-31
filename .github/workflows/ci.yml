@@ -7,7 +7,8 @@ permissions:
   contents: read
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # (On main, a deploy under way is left to finish.)
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   game:
     runs-on: ubuntu-latest
@@ -35,3 +36,84 @@ jobs:
           key: cargo-${{ hashFiles('crates/*/Cargo.lock') }}
       - run: npm ci
       - run: npm test
+
+  # Is the game heavier with this change? Against main as it is now, on the same machine (scripts/perf-compare.ts).
+  performance:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env: { CARWALA_PACK: inplace } # (As the live site gets it.)
+    steps:
+      # The change merged into main, with main itself as its first parent.
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - id: touched
+        name: Does it touch the game?
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- src public crates index.html package.json package-lock.json vite.config.ts scripts/perf-compare.ts; then
+            echo "Only words, checks or tools changed: nothing to measure." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "game=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.touched.outputs.game
+        run: |
+          git worktree add ../before HEAD^1
+          npm ci && npm run build:web
+          cd ../before && npm ci && npm run build:web
+      - if: steps.touched.outputs.game
+        run: node scripts/perf-compare.ts ../before
+
+  # After a merge into main, once the checks above have passed: build the site, then put it live.
+  # The build runs the repository's code and never sees the key; the deploy has the key and runs none of that code.
+  site:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.VERCEL_PROJECT_ID != ''
+    needs: [game, physics]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Build for Vercel
+        run: |
+          mkdir -p .vercel
+          echo '{"projectId":"local","orgId":"local","settings":{"framework":"vite"}}' > .vercel/project.json
+          npx --yes vercel@69.8.0 build --prod --yes
+      - uses: actions/upload-artifact@v4
+        with: { name: site, path: .vercel/output, include-hidden-files: true, retention-days: 3, compression-level: 0 }
+  deploy:
+    needs: site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: { name: production, url: 'https://carwala-delhi.vercel.app' }
+    env:
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      SITE: https://carwala-delhi.vercel.app
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { name: site, path: .vercel/output }
+      - name: Put it live
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: npx --yes vercel@69.8.0 deploy --prebuilt --prod --yes --token "$VERCEL_TOKEN"
+      - name: Is the live game the one just built?
+        run: |
+          want=$(grep -o '/assets/index-[^"]*\.js' .vercel/output/static/index.html | head -1)
+          # Map tiles are stored compressed and must say so exactly once, or no city loads.
+          tile() { curl -fsS -o /dev/null -D - -H 'Accept-Encoding: br' "$SITE/maps/starter/t_3_0.bin" | tr -d '\r' | grep -i '^content-encoding:' | cut -d' ' -f2-; }
+          live() {
+            case "$(curl -fsS "$SITE/?$1")" in *"$want"*) ;; *) return 1 ;; esac
+            curl -fsS -o /dev/null "$SITE$want" && [ "$(tile)" = br ]
+          }
+          # (Its files can take a few seconds to reach every server.)
+          for i in $(seq 12); do
+            if live "$i"; then break; fi
+            if [ "$i" = 12 ]; then echo "$SITE does not serve $want, or its map"; exit 1; fi
+            sleep 5
+          done
+          echo "Live: $SITE ($want)" | tee -a "$GITHUB_STEP_SUMMARY"

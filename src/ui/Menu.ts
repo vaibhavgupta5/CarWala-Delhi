@@ -562,6 +562,7 @@ export class Menu {
           row(t('Online voices'), toggle('onlineVoices'), t('Only for lines with no recorded voice. Sends that line to Google text-to-speech.')),
           h('h3.ui-group', {}, t('Accessibility')),
           row(t('Subtitles for NPCs'), toggle('subtitles')),
+          row(t('Subtitle size'), select('subtitleSize', [['normal', tc('size', 'Normal')], ['large', tc('size', 'Large')], ['xl', tc('size', 'Extra large')]])),
           row(t('Colour-blind HUD'), toggle('colorblind'), t('Blue and yellow markers')),
           h('h3.ui-group', {}, t('Controller')),
           row(t('Vibration'), select('vibration', [[0, t('Off')], [0.4, tc('vibration', 'Light')], [0.7, tc('vibration', 'Normal')], [1, tc('vibration', 'Strong')]]), t('Crashes, landings, kerbs, rough road, wheelspin, ABS, gear changes')),

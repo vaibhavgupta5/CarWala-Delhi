@@ -398,6 +398,7 @@ export class Game {
     this.input.setBindings(s.keys);
     this.refreshKeyHints();
     document.body.classList.toggle('colorblind', s.colorblind);
+    document.body.dataset.subtitleSize = s.subtitleSize;
   }
 
   /** Builds the current car (model, upgrades, look) in the sim and the view. `body` false: only what is under its skin has changed. */

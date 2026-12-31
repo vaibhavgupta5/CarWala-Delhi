@@ -345,12 +345,28 @@ body.cursor-idle #game { cursor: none; }
   max-width: min(640px, 80vw);
   padding: 8px 16px;
   font-size: 17px;
+  line-height: 1.25;
   text-align: center;
   background: rgba(10, 10, 12, 0.7);
   border-radius: 6px;
   pointer-events: none;
   opacity: 0;
   transition: opacity 200ms;
+}
+
+body[data-subtitle-size='large'] .subtitle {
+  font-size: clamp(20px, 3.3vh, 23px);
+}
+
+body[data-subtitle-size='xl'] .subtitle {
+  font-size: clamp(23px, 4.1vh, 28px);
+}
+
+@media (min-width: 960px) {
+  body[data-subtitle-size='large'] .subtitle,
+  body[data-subtitle-size='xl'] .subtitle {
+    max-width: min(720px, calc(100vw - 540px));
+  }
 }
 
 .subtitle.show {

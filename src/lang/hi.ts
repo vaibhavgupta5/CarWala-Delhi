@@ -44,6 +44,10 @@ export const hi: Words = {
 
   Accessibility: 'देखने-सुनने में मदद',
   'Subtitles for NPCs': 'लोगों की बातें लिखकर दिखाएँ',
+  'Subtitle size': 'सबटाइटल का साइज़',
+  'size|Normal': 'नॉर्मल',
+  'size|Large': 'बड़ा',
+  'size|Extra large': 'बहुत बड़ा',
   'Colour-blind HUD': 'कलर-ब्लाइंड HUD',
   'Blue and yellow markers': 'नीले और पीले निशान',
 
